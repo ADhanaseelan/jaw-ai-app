@@ -33,15 +33,37 @@ with sync_playwright() as p:
         assert not wide, f"{name} scrolls sideways"
         page.screenshot(path=f"{SHOTS}/{i}-{name}.png")
     page.click("nav a[href='#camera']")
-    page.check("input.switch")
-    page.screenshot(path="/tmp/popup.png")
-    page.click("button.accept")
-    assert page.is_visible("[role=status]")
+    assert not page.is_visible("[role=dialog]") and not page.is_visible("input.switch"), "camera is not view only"
     page.click("nav a[href='#reports']")
-    pass
+    page.screenshot(path="/tmp/r-graph.png")
+    page.click("button.tab:has-text('List')")
+    rows = lambda: page.eval_on_selector_all("tbody tr td:nth-child(2)", "els => els.map(e => +e.textContent.replace(',', ''))")
+    page.click("button.sort:has-text('Tonnes')")
+    assert rows() == sorted(rows()), "ascending sort failed"
+    page.click("button.sort:has-text('Tonnes')")
+    assert rows() == sorted(rows(), reverse=True), "descending sort failed"
+    page.click("button.tab:has-text('Month')")
+    assert len(rows()) == 14, "December should have 14 days"
+    page.click("button.tab:has-text('Custom')")
+    page.fill("input[type=date] >> nth=0", "2026-12-12")
+    page.fill("input[type=date] >> nth=1", "2026-12-01")
+    assert page.is_visible("[role=alert]"), "reversed dates accepted"
+    page.fill("input[type=date] >> nth=0", "2026-10-01")
+    page.fill("input[type=date] >> nth=1", "2026-12-14")
+    assert len(rows()) == 75
+    page.screenshot(path="/tmp/r-list.png")
     with page.expect_download() as info:
         page.click("button.dark")
     info.value.save_as("/tmp/report.pdf")
+    page.click("button.tab:has-text('Graph')")
+    page.screenshot(path="/tmp/r-custom.png")
+    page.click("nav a[href='#settings']")
+    page.click("button.tab:has-text('Dark')")
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    for name in ["dashboard", "camera", "reports", "settings"]:
+        page.click(f"nav a[href='#{name}']")
+        page.wait_for_selector(f"nav a[href='#{name}'][aria-current]")
+        page.screenshot(path=f"/tmp/dark-{name}.png")
     page.click("nav a[href='#settings']")
     page.click("button.user-btn")
     page.screenshot(path="/tmp/menu.png")

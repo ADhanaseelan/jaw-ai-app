@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Session, Login, Dashboard, Alerts, Camera, Reports, Settings, Nav } from './screens';
+import { Session, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
+import Reports from './Reports';
 import './style.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
@@ -10,6 +11,8 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* ignore */ } },
 };
+
+document.documentElement.dataset.theme = store.get('theme') || 'light';
 
 function App() {
   const [user, setUser] = useState(() => store.get('user'));

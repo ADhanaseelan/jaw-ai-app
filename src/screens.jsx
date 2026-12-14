@@ -1,8 +1,7 @@
 import { createContext } from 'preact';
-import { useContext, useEffect, useState } from 'preact/hooks';
-import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Download } from 'lucide-preact';
-import { isSample, machine, live, alerts, matrix, reports, reasons, showMotorRow } from './data';
-import { downloadReport } from './report';
+import { useContext, useState } from 'preact/hooks';
+import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
+import { isSample, machine, live, alerts, matrix, showMotorRow } from './data';
 
 const TABS = {
   dashboard: ['Dashboard', LayoutGrid],
@@ -44,7 +43,7 @@ function UserMenu() {
   );
 }
 
-function Screen({ title, sub, popup, children }) {
+export function Screen({ title, sub, popup, children }) {
   return (
     <>
       <header>
@@ -129,7 +128,7 @@ const Feed = () => (
   </div>
 );
 
-const Metric = ({ label, value, unit, note }) => (
+export const Metric = ({ label, value, unit, note }) => (
   <div class="card metric"><span>{label}</span><b>{value} <i>{unit}</i></b><span>{note}</span></div>
 );
 
@@ -231,39 +230,12 @@ export function Alerts() {
 }
 
 export function Camera() {
-  const [connected, setConnected] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(''), 4000);
-    return () => clearTimeout(timer);
-  }, [message]);
-
-  // Demo switch. With a real controller, set these from the connection status.
-  const connect = (on) => { setConnected(on); setAsking(on); setMessage(''); };
-  const answer = (text) => { setAsking(false); setMessage(text); };
-
-  const popup = asking ? (
-    <div class="sheet" role="dialog" aria-label="AI suggestion">
-      <div><b>AI suggestion</b><br />Big rock found. Stop the feeder.</div>
-      <div class="grid2">
-        <button class="accept" onClick={() => answer('Accepted (demo). No command was sent to the machine.')}>Accept</button>
-        <button class="outline" onClick={() => answer('Suggestion ignored (demo).')}>Ignore</button>
-      </div>
-    </div>
-  ) : message ? <div class="sheet toast" role="status">{message}</div> : null;
-
   return (
-    <Screen title="Camera module" sub="Live view · AI detection" popup={popup}>
+    <Screen title="Camera" sub="Live view only">
       <Feed />
-      <label class="card row">
-        <span><b>Machine device</b><br /><span class="muted">{connected ? 'Connected (demo)' : 'Not connected'}</span></span>
-        <input type="checkbox" role="switch" class="switch" checked={connected} onChange={(e) => connect(e.currentTarget.checked)} />
-      </label>
-      <h2>Decision matrix</h2>
-      <div class="card flush">
+      <span class="muted center">Demo picture. The live camera is not connected yet.</span>
+      <details class="card">
+        <summary>Decision matrix</summary>
         <table class="small">
           <thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
           <tbody>
@@ -272,50 +244,7 @@ export function Camera() {
             ))}
           </tbody>
         </table>
-      </div>
-    </Screen>
-  );
-}
-
-export function Reports() {
-  const [period, setPeriod] = useState('Day');
-  const [error, setError] = useState('');
-  const r = reports[period];
-  const max = Math.max(...r.bars.map((b) => b[1]));
-  const download = () => {
-    setError('');
-    downloadReport(period).catch((e) => {
-      if (!/cancel/i.test(e?.message)) setError('Could not create the report. Try again.');
-    });
-  };
-  return (
-    <Screen title="Reports and analytics" sub="Day, week and month">
-      <div class="grid3">
-        {Object.keys(reports).map((p) => (
-          <button key={p} class={p === period ? 'tab on' : 'tab'} aria-pressed={p === period} onClick={() => setPeriod(p)}>{p}</button>
-        ))}
-      </div>
-      <div class="grid3">
-        <Metric label="Production" value={r.tonnes} unit="t" note="total" />
-        <Metric label="Runtime" value={r.run} unit="h" note="total" />
-        <Metric label="Downtime" value={r.down} unit="h" note="total" />
-      </div>
-      <div class="card">
-        <h2>Production · {r.unit} (t)</h2>
-        <div class="chart">
-          {r.bars.map(([label, v]) => (
-            <div key={label}><span>{v}</span><div style={{ height: `${Math.round((v / max) * 85)}px` }} /><span class="muted">{label}</span></div>
-          ))}
-        </div>
-      </div>
-      <div class="card">
-        <h2>Downtime reasons</h2>
-        {reasons.map(([name, p]) => (
-          <div class="reason" key={name}><div class="row"><span>{name}</span><b>{p}%</b></div><div class="bar thin"><div style={{ width: `${p}%` }} /></div></div>
-        ))}
-      </div>
-      {error && <p class="bad" role="alert">{error}</p>}
-      <button class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Download report (PDF)</button>
+      </details>
     </Screen>
   );
 }
@@ -334,10 +263,30 @@ const Info = ({ title, note, value }) => (
   <div class="card row"><span><b>{title}</b><br /><span class="muted">{note}</span></span><b class="nowrap">{value}</b></div>
 );
 
+function Appearance({ store }) {
+  const [theme, setTheme] = useState(() => store.get('theme') || 'light');
+  const choose = (value) => {
+    setTheme(value);
+    store.set('theme', value);
+    document.documentElement.dataset.theme = value;
+  };
+  return (
+    <div class="segment">
+      {[['light', 'Light', Sun], ['dark', 'Dark', Moon]].map(([value, label, ThemeIcon]) => (
+        <button type="button" key={value} class={theme === value ? 'tab on' : 'tab'} aria-pressed={theme === value} onClick={() => choose(value)}>
+          <ThemeIcon size={18} aria-hidden="true" /> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Settings({ store }) {
   const { user } = useContext(Session);
   return (
     <Screen title="Settings" sub={`Signed in as ${user}`}>
+      <h2>Appearance</h2>
+      <Appearance store={store} />
       <h2>Notifications</h2>
       <Toggle store={store} id="push" title="Push notification" note="Starts when the server is connected" />
       <Toggle store={store} id="sound" title="Alarm sound" note="Starts when the server is connected" />
