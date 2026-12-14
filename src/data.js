@@ -7,7 +7,7 @@ export const machine = { plant: 'Plant 1', name: 'Jaw Crusher 01' };
 export const showMotorRow = false;
 
 export const live = {
-  feeder: 'PARTIALLY FULL', confidence: 96.8, hzTarget: 37, control: 'SUGGEST ONLY',
+  feeder: 'PARTIALLY FULL', confidence: 96.8, hzTarget: 37, mode: 'MANUAL', // machine control status: 'AUTO' or 'MANUAL', read from the controller
   running: true, since: '09:10', updated: '14:02',
   hz: 38.5, hzMin: 25, hzMax: 50,
   amps: 142, ampsLimit: 180,

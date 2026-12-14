@@ -165,8 +165,6 @@ export function Dashboard() {
           <b class="state-name">{live.feeder}</b>
           <div class="row"><span class="muted">AI Confidence</span><b>{live.confidence}%</b></div>
           <div class="bar thin go"><div style={{ width: `${live.confidence}%` }} /></div>
-          <span class="muted">Auto Control (VFD)</span>
-          <span class="pill">{live.control}</span>
         </div>
       </div>
       <div class="card vfd">
@@ -181,11 +179,23 @@ export function Dashboard() {
           <Metric label="Downtime Today" value={live.downtime} unit="h" note={`${live.stops} stops`} />
         </div>
       )}
-      <div class="card">
-        <span class="muted">Production Today</span>
-        <div class="row"><div class="big">{live.tonnes} <i>tonnes</i> <span aria-label="approximately">≈</span></div><span class="chip">{live.tph} TPH</span></div>
-        <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
-        <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
+      <div class="grid2 today">
+        <div class="card">
+          <span class="muted">Production Today</span>
+          <div class="big">{live.tonnes} <i>tonnes</i> <span aria-label="approximately">≈</span></div>
+          <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
+          <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
+          <span class="muted">Rate: {live.tph} TPH</span>
+        </div>
+        <div class="card">
+          <span class="muted">Machine Control</span>
+          <ul class="modes">
+            {['AUTO', 'MANUAL'].map((m) => (
+              <li key={m} class={live.mode === m ? 'on' : ''} aria-current={live.mode === m ? 'true' : undefined}>{m === 'AUTO' ? 'Auto' : 'Manual'}</li>
+            ))}
+          </ul>
+          <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : 'Operator controls the feeder'}</span>
+        </div>
       </div>
       <div class="card latest">
         <div class="row"><h2>Latest alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
@@ -335,7 +345,7 @@ export function Settings({ store }) {
       <Info title="Current limit" note="Warn above this value" value={`${live.ampsLimit} A`} />
       <Info title="Feeder frequency" note="Minimum and maximum" value={`${live.hzMin}–${live.hzMax} Hz`} />
       <h2>AI and camera</h2>
-      <Info title="Control mode" note="Operator accepts each action" value="Suggest only" />
+      <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : 'Manual'} />
       <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : 'Connected'} />
     </Screen>
   );
