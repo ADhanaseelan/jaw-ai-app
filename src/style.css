@@ -76,8 +76,11 @@ form input:not([type]), form input[type="password"] { height: 48px; border: 1px 
 /* Restyle: branded header, soft cards, active pill in the navigation */
 header { padding-top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); padding-bottom: 12px; border-radius: 0 0 14px 14px; }
 .brands { display: block; width: 100%; max-width: 270px; height: auto; }
-.bell { color: #fff; position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; }
-.bell::after { content: ''; position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #e5433a; }
+.user { position: relative; flex: none; }
+.user-btn { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: #fff; }
+.backdrop { position: fixed; inset: 0; z-index: 10; }
+.menu { position: absolute; right: 0; top: 50px; z-index: 11; min-width: 180px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(23, 32, 43, .25); overflow-wrap: anywhere; }
+.menu button { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--bad); }
 .title { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
 .title h1 { font-size: 28px; font-weight: 800; font-style: italic; color: var(--navy); }
 .title h1 em { color: #e5433a; }

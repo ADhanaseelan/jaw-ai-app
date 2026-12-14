@@ -43,7 +43,9 @@ with sync_playwright() as p:
         page.click("button.dark")
     info.value.save_as("/tmp/report.pdf")
     page.click("nav a[href='#settings']")
-    page.click("button.link")
+    page.click("button.user-btn")
+    page.screenshot(path="/tmp/menu.png")
+    page.click(".menu button")
     assert page.is_visible("#uid"), "logout failed"
     browser.close()
 server.shutdown()

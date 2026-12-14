@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
-import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, Lock, Eye, EyeOff, ChevronRight, Download } from 'lucide-preact';
+import { createContext } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
+import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Download } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, reports, reasons, showMotorRow } from './data';
 import { downloadReport } from './report';
 
@@ -21,12 +22,34 @@ export const Nav = ({ active }) => (
 
 const Brands = () => <img class="brands" src="./brands.png" alt="Nithil Innovations and Kannan Blue Metals" />;
 
+// The signed-in user and the logout action, provided by main.jsx.
+export const Session = createContext(null);
+
+function UserMenu() {
+  const { user, onLogout } = useContext(Session);
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="user">
+      <button type="button" class="user-btn" aria-label="Account" aria-expanded={open} onClick={() => setOpen(!open)}><CircleUserRound size={28} strokeWidth={1.6} aria-hidden="true" /></button>
+      {open && (
+        <>
+          <div class="backdrop" onClick={() => setOpen(false)} />
+          <div class="menu">
+            <span class="muted">Signed in as <b>{user}</b></span>
+            <button type="button" onClick={onLogout}><LogOut size={18} aria-hidden="true" /> Log out</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Screen({ title, sub, popup, children }) {
   return (
     <>
       <header>
         <Brands />
-        <a class="bell" href="#alerts" aria-label="Alerts, new"><Bell size={24} strokeWidth={1.8} aria-hidden="true" /></a>
+        <UserMenu />
       </header>
       <main>
         {title && (
@@ -301,7 +324,8 @@ const Info = ({ title, note, value }) => (
   <div class="card row"><span><b>{title}</b><br /><span class="muted">{note}</span></span><b class="nowrap">{value}</b></div>
 );
 
-export function Settings({ user, onLogout, store }) {
+export function Settings({ store }) {
+  const { user } = useContext(Session);
   return (
     <Screen title="Settings" sub={`Signed in as ${user}`}>
       <h2>Notifications</h2>
@@ -313,7 +337,6 @@ export function Settings({ user, onLogout, store }) {
       <h2>AI and camera</h2>
       <Info title="Control mode" note="Operator accepts each action" value="Suggest only" />
       <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : 'Connected'} />
-      <button class="link" onClick={onLogout}>Log out</button>
     </Screen>
   );
 }

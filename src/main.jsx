@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Login, Dashboard, Alerts, Camera, Reports, Settings, Nav } from './screens';
+import { Session, Login, Dashboard, Alerts, Camera, Reports, Settings, Nav } from './screens';
 import './style.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
@@ -30,10 +30,12 @@ function App() {
   const Page = PAGES[key];
   const logout = () => { store.set('user', null); location.replace('#'); setUser(null); };
   return (
-    <div class="shell">
-      <Page user={user} onLogout={logout} store={store} />
-      <Nav active={key} />
-    </div>
+    <Session.Provider value={{ user, onLogout: logout }}>
+      <div class="shell">
+        <Page key={key} store={store} />
+        <Nav active={key} />
+      </div>
+    </Session.Provider>
   );
 }
 
