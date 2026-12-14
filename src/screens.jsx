@@ -19,7 +19,7 @@ export const Nav = ({ active }) => (
   </nav>
 );
 
-const Brand = () => <span class="brand"><img src="./logo.png" alt="Nithil Innovations" /></span>;
+const Brand = () => <span class="brand"><img src="./logo-light.png" alt="Nithil Innovations" /></span>;
 
 // The signed-in user and the logout action, provided by main.jsx.
 export const Session = createContext(null);
@@ -63,7 +63,13 @@ export function Screen({ title, sub, popup, children }) {
   );
 }
 
-const LoginLogo = () => <img class="login-logo" src="./logo.png" alt="Nithil Innovations" />;
+// Dark text for the light theme, white text for the dark theme.
+const LoginLogo = () => (
+  <>
+    <img class="login-logo on-light" src="./logo.png" alt="Nithil Innovations" />
+    <img class="login-logo on-dark" src="./logo-light.png" alt="Nithil Innovations" />
+  </>
+);
 
 const LoginArt = () => (
   <svg class="art" aria-hidden="true" viewBox="0 0 260 170">

@@ -114,7 +114,6 @@ main > .cam { height: 210px; }
 .login { background: #fff; }
 .login form { min-height: 100%; justify-content: center; gap: 12px; padding: calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 28px calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
 .login form > * { flex-shrink: 0; }
-.login-logo { display: block; align-self: center; max-width: 220px; max-height: 72px; }
 .art { display: block; width: 100%; max-width: 280px; max-height: 24dvh; align-self: center; }
 .login h1 { font-size: 30px; color: var(--navy); }
 .lead { color: var(--muted); font-size: 14px; margin-top: -8px; }
@@ -220,8 +219,10 @@ main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
 :root[data-theme="dark"] .note { background: #223140; color: var(--ink); }
 :root[data-theme="dark"] .pill { background: #3a2d14; }
 
-/* Nithil Innovations logo: a white plate keeps its black text readable on navy and in dark mode */
-.brand { display: flex; background: #fff; border-radius: 10px; padding: 5px 10px; }
-.brand img { display: block; height: 38px; width: auto; }
-.login-logo { width: 220px; height: auto; max-height: none; background: #fff; border-radius: 12px; padding: 8px 12px; }
-@media (orientation: landscape) and (max-height: 500px) { .brand img { height: 30px; } }
+/* Nithil Innovations logo, transparent background */
+.brand { display: flex; }
+.brand img { display: block; height: 42px; width: auto; }
+.login-logo { display: block; align-self: center; width: 220px; height: auto; }
+.login-logo.on-dark, :root[data-theme="dark"] .login-logo.on-light { display: none; }
+:root[data-theme="dark"] .login-logo.on-dark { display: block; }
+@media (orientation: landscape) and (max-height: 500px) { .brand img { height: 32px; } }
