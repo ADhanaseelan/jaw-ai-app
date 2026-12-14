@@ -210,7 +210,9 @@ nav a { min-width: 0; font-size: clamp(9px, 2.9vw, 11px); }
 details summary { min-height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; cursor: pointer; }
 details summary::after { content: '+'; font-size: 18px; }
 details[open] summary::after { content: '-'; }
-main > .cam { height: clamp(220px, 45dvh, 420px); }
+/* Same shape as the picture (422 x 284), so nothing is cut off or zoomed. */
+main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
+@media (orientation: landscape) { main > .cam { align-self: center; width: min(100%, 90dvh); } }
 
 /* Dark mode */
 :root[data-theme="dark"] { color-scheme: dark; --navy: #3a6ab0; --ink: #e7edf3; --muted: #9fb0c0; --line: #2b3a4a; --ok: #6fd58f; --warn: #f0b354; --bad: #ff8f86; }

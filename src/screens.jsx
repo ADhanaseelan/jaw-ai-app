@@ -234,7 +234,7 @@ export function Camera() {
     <Screen title="Camera" sub="Live view only">
       <Feed />
       <span class="muted center">Demo picture. The live camera is not connected yet.</span>
-      <details class="card">
+      <details class="card" open>
         <summary>Decision matrix</summary>
         <table class="small">
           <thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
