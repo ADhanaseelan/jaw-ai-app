@@ -3,7 +3,11 @@
 export const isSample = true;
 export const machine = { plant: 'Plant 1', name: 'Jaw Crusher 01' };
 
+// Set to true to show Motor Current, Runtime and Downtime on the dashboard again.
+export const showMotorRow = false;
+
 export const live = {
+  feeder: 'PARTIALLY FULL', confidence: 96.8, hzTarget: 37, control: 'SUGGEST ONLY',
   running: true, since: '09:10', updated: '14:02',
   hz: 38.5, hzMin: 25, hzMax: 50,
   amps: 142, ampsLimit: 180,

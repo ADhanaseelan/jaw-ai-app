@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { isSample, machine, live, alerts, matrix, reports, reasons } from './data';
+import { isSample, machine, live, alerts, matrix, reports, reasons, showMotorRow } from './data';
 import { downloadReport } from './report';
 
 const ICONS = {
@@ -7,7 +7,7 @@ const ICONS = {
   alerts: ['Alerts', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
   camera: ['Camera', 'M3 7h12v10H3zM15 10l6-3v10l-6-3z'],
   reports: ['Reports', 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-7'],
-  settings: ['Settings', 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'],
+  settings: ['Settings', 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM10 3h4l.5 2.5 2 1.2 2.4-.9 2 3.4-1.9 1.700v2.200l1.900 1.700-2 3.4-2.4-.9-2 1.200L14 21h-4l-.5-2.500-2-1.200-2.4.9-2-3.4 1.900-1.700v-2.200L3.100 9.200l2-3.4 2.4.9 2-1.200z'],
 };
 
 const Icon = ({ d }) => (
@@ -22,25 +22,23 @@ export const Nav = ({ active }) => (
   </nav>
 );
 
+const Brands = () => <img class="brands" src="./brands.png" alt="Nithil Innovations and Kannan Blue Metals" />;
+
 function Screen({ title, sub, children }) {
   return (
     <>
       <header>
-        <div><h1>{title}</h1><small>{sub}</small></div>
-        {isSample && <span class="badge">SAMPLE DATA</span>}
+        <Brands />
+        <a class="bell" href="#alerts" aria-label="Alerts, new"><Icon d={ICONS.alerts[1]} /></a>
       </header>
-      <main>{children}</main>
+      <main>
+        <div class="title">
+          <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
+          {isSample && <span class="chip">Sample data</span>}
+        </div>
+        {children}
+      </main>
     </>
-  );
-}
-
-// Put your logo at public/logo.png. Until then a placeholder box is shown.
-function Logo() {
-  const [missing, setMissing] = useState(false);
-  return (
-    <div class="logo">
-      {missing ? 'COMPANY LOGO' : <img src="./logo.png" alt="Company logo" onError={() => setMissing(true)} />}
-    </div>
   );
 }
 
@@ -57,7 +55,7 @@ export function Login({ onLogin }) {
   return (
     <div class="shell login">
       <div class="hero">
-        <Logo />
+        <Brands />
         <h1>Jaw AI</h1>
         <p>Smart monitoring for jaw crushers</p>
         <svg aria-hidden="true" viewBox="0 0 342 150">
@@ -81,39 +79,72 @@ export function Login({ onLogin }) {
 }
 
 const Feed = () => (
-  <svg class="feed" role="img" aria-label="Illustration of the camera view with one AI detection box" viewBox="0 0 366 190">
-    <path d="M40 0L150 190H95L0 30V0zM326 0L216 190H271L366 30V0z" fill="#3A474A" />
-    <path d="M95 140l25-30 35 8 15 30-30 20-32-6zM165 100l30-18 38 20-8 34-40 6zM205 150l30-12 18 25-25 18-24-8zM130 170l30-14 28 18-6 16h-44z" fill="#8B8F8C" />
-    <rect x="160" y="78" width="78" height="68" fill="none" stroke="#FF9B3D" stroke-width="2.5" />
-    <rect x="160" y="62" width="92" height="16" fill="#FF9B3D" /><text x="164" y="74" font-size="11" fill="#15282C" font-weight="700">Big rock 91%</text>
-    <circle cx="18" cy="172" r="5" fill="#FF5A4D" /><text x="28" y="176" font-size="11" fill="#fff" font-weight="700">DEMO</text>
-  </svg>
+  <div class="cam">
+    <img src="./feed.jpg" alt="Sample camera picture: big rock detected, 91 percent" />
+    <span>● DEMO</span>
+  </div>
 );
 
 const Metric = ({ label, value, unit, note }) => (
   <div class="card metric"><span>{label}</span><b>{value} <i>{unit}</i></b><span>{note}</span></div>
 );
 
+// Half-circle gauge: the green arc shows where the frequency sits inside its range.
+function Gauge() {
+  const pct = Math.max(0, Math.min(100, ((live.hz - live.hzMin) / (live.hzMax - live.hzMin)) * 100));
+  return (
+    <div class="gauge">
+      <svg aria-hidden="true" viewBox="0 0 160 86">
+        <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#dde3ea" />
+        <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />
+      </svg>
+      <span>VFD FREQUENCY</span>
+      <b>{live.hz} <i>Hz</i></b>
+    </div>
+  );
+}
+
 export function Dashboard() {
   const pct = Math.min(100, Math.round((live.tonnes / live.target) * 100));
+  const [time, name] = alerts[0];
   return (
-    <Screen title="Jaw AI" sub={`${machine.plant} · ${machine.name}`}>
-      <div class="card row">
-        <div><span class="muted">Running status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {live.running ? 'RUNNING' : 'STOPPED'}</div></div>
-        <div class="muted right">Since {live.since}<br />Updated {live.updated}</div>
+    <Screen title="Jaw AI" sub="AI-Powered Crusher Automation">
+      <div class="plant">{machine.plant} · {machine.name}</div>
+      <div class={`card row state ${live.running ? '' : 'off'}`}>
+        <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {live.running ? 'RUNNING' : 'STOPPED'}</div></div>
+        <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
+        <div class="stamp"><span class="muted">Updated</span><b>{live.updated}</b></div>
       </div>
-      <a href="#camera" aria-label="Open camera"><Feed /></a>
       <div class="grid2">
-        <Metric label="VFD frequency" value={live.hz} unit="Hz" note={`Feeder · range ${live.hzMin}–${live.hzMax}`} />
-        <Metric label="Motor current" value={live.amps} unit="A" note={`Limit ${live.ampsLimit} A`} />
-        <Metric label="Runtime today" value={live.runtime} unit="hrs" note="Shift from 09:00" />
-        <Metric label="Downtime today" value={live.downtime} unit="hrs" note={`${live.stops} stops`} />
+        <a class="camlink" href="#camera" aria-label="Open camera"><Feed /></a>
+        <div class="card feeder">
+          <span class="muted">AI FEEDER STATUS</span>
+          <b class="state-name">{live.feeder}</b>
+          <div class="row"><span class="muted">AI Confidence</span><b>{live.confidence}%</b></div>
+          <div class="bar thin go"><div style={{ width: `${live.confidence}%` }} /></div>
+          <span class="muted">Auto Control (VFD)</span>
+          <span class="pill">{live.control}</span>
+        </div>
       </div>
+      <div class="card vfd">
+        <div class="stamp"><span class="muted">Target</span><b>{live.hzTarget.toFixed(1)} Hz</b></div>
+        <Gauge />
+        <div class="stamp"><span class="muted">Range</span><b>{live.hzMin}–{live.hzMax} Hz</b></div>
+      </div>
+      {showMotorRow && (
+        <div class="grid3">
+          <Metric label="Motor Current" value={live.amps} unit="A" note={`Limit: ${live.ampsLimit} A`} />
+          <Metric label="Runtime Today" value={live.runtime} unit="h" note="Shift from 09:00" />
+          <Metric label="Downtime Today" value={live.downtime} unit="h" note={`${live.stops} stops`} />
+        </div>
+      )}
       <div class="card">
-        <div class="row"><h2>Production today</h2><span class="muted">Target {live.target.toLocaleString()} t</span></div>
-        <div class="big">{live.tonnes} <i>tonnes · {live.tph} TPH</i></div>
-        <div class="bar"><div style={{ width: `${pct}%` }} /></div>
+        <span class="muted">Production Today</span>
+        <div class="row"><div class="big">{live.tonnes} <i>tonnes</i></div><span class="chip">{live.tph} TPH</span></div>
+        <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
+        <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
       </div>
+      <a class="banner" href="#alerts"><Icon d={ICONS.alerts[1]} /><b>{name} · {time}</b><span aria-hidden="true">›</span></a>
     </Screen>
   );
 }
