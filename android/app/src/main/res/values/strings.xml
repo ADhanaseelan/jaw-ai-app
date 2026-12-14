@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Jaw AI</string>
+    <string name="title_activity_main">Jaw AI</string>
+    <string name="package_name">com.jawai.monitor</string>
+    <string name="custom_url_scheme">com.jawai.monitor</string>
+</resources>
