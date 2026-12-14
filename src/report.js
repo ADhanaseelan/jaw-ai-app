@@ -30,7 +30,7 @@ function makePdf(report, rows) {
 
   rect(0, 752, 595, 90, NAVY);
   text(40, 806, `Jaw AI - ${report.mode} Report`, 22, WHITE, true);
-  text(40, 786, `${report.title}  |  Nithil Innovations  |  Kannan Blue Metals`, 11, WHITE);
+  text(40, 786, `${report.title}  |  Nithil Innovations`, 11, WHITE);
   text(40, 768, `${machine.plant}, ${machine.name}  |  Generated ${new Date().toLocaleString('en-GB')}`, 10, WHITE);
 
   const { totals } = report;

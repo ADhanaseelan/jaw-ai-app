@@ -19,7 +19,7 @@ export const Nav = ({ active }) => (
   </nav>
 );
 
-const Brands = () => <img class="brands" src="./brands.png" alt="Nithil Innovations and Kannan Blue Metals" />;
+const Brand = () => <span class="brand"><img src="./logo.png" alt="Nithil Innovations" /></span>;
 
 // The signed-in user and the logout action, provided by main.jsx.
 export const Session = createContext(null);
@@ -47,7 +47,7 @@ export function Screen({ title, sub, popup, children }) {
   return (
     <>
       <header>
-        <Brands />
+        <Brand />
         <UserMenu />
       </header>
       <main>
@@ -63,13 +63,7 @@ export function Screen({ title, sub, popup, children }) {
   );
 }
 
-// To use your own logo on the login page, save it as public/logo.png.
-function LoginLogo() {
-  const [missing, setMissing] = useState(false);
-  return missing
-    ? <div class="logo-fallback"><Brands /></div>
-    : <img class="login-logo" src="./logo.png" alt="Company logo" onError={() => setMissing(true)} />;
-}
+const LoginLogo = () => <img class="login-logo" src="./logo.png" alt="Nithil Innovations" />;
 
 const LoginArt = () => (
   <svg class="art" aria-hidden="true" viewBox="0 0 260 170">

@@ -65,8 +65,6 @@ input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: va
 .hero h1 { font-size: 30px; }
 .hero p { font-size: 14px; color: #d5dce4; }
 .hero svg { display: block; width: 100%; max-width: 342px; height: auto; max-height: 20dvh; }
-.logo { width: 200px; height: 72px; background: #fff; color: var(--muted); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
-.logo img { max-width: 90%; max-height: 85%; }
 form { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px; width: 100%; max-width: 480px; margin: 0 auto; }
 form label { font-size: 13px; font-weight: 700; }
 form input:not([type]), form input[type="password"] { height: 48px; border: 1px solid #8a949f; border-radius: 10px; padding: 0 14px; font-size: 16px; background: #fff; margin-bottom: 6px; }
@@ -75,7 +73,6 @@ form input:not([type]), form input[type="password"] { height: 48px; border: 1px 
 
 /* Restyle: branded header, soft cards, active pill in the navigation */
 header { padding-top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); padding-bottom: 12px; border-radius: 0 0 14px 14px; }
-.brands { display: block; width: 100%; max-width: 270px; height: auto; }
 .user { position: relative; flex: none; }
 .user-btn { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: #fff; }
 .backdrop { position: fixed; inset: 0; z-index: 10; }
@@ -109,7 +106,6 @@ header { padding-top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset
 nav { border-radius: 16px 16px 0 0; }
 nav a { border-radius: 10px; }
 nav a[aria-current] { background: var(--navy); color: #fff; }
-.hero .brands { max-width: 300px; }
 .hero { background: var(--navy); }
 .camlink { display: grid; }
 main > .cam { height: 210px; }
@@ -119,8 +115,6 @@ main > .cam { height: 210px; }
 .login form { min-height: 100%; justify-content: center; gap: 12px; padding: calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 28px calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
 .login form > * { flex-shrink: 0; }
 .login-logo { display: block; align-self: center; max-width: 220px; max-height: 72px; }
-.logo-fallback { align-self: center; background: var(--navy); border-radius: 14px; padding: 10px 14px; }
-.logo-fallback .brands { width: 250px; }
 .art { display: block; width: 100%; max-width: 280px; max-height: 24dvh; align-self: center; }
 .login h1 { font-size: 30px; color: var(--navy); }
 .lead { color: var(--muted); font-size: 14px; margin-top: -8px; }
@@ -150,7 +144,6 @@ input[type="checkbox"].switch:checked::after { left: 23px; }
 /* Responsive: small phones, large phones, tablets and landscape */
 .shell { width: 100%; }
 header { padding-left: max(16px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px))); padding-right: max(16px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px))); }
-.brands { min-width: 0; max-width: min(270px, 75vw); }
 main { padding-left: max(12px, calc((100% - 640px) / 2)); padding-right: max(12px, calc((100% - 640px) / 2)); }
 nav { padding-left: max(4px, calc((100% - 640px) / 2)); padding-right: max(4px, calc((100% - 640px) / 2)); }
 nav a { min-width: 0; font-size: clamp(9px, 2.9vw, 11px); }
@@ -172,7 +165,6 @@ nav a { min-width: 0; font-size: clamp(9px, 2.9vw, 11px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   header { padding-top: 6px; padding-bottom: 6px; }
-  .brands { max-width: 200px; }
   nav { padding-top: 2px; padding-bottom: 2px; }
   nav a { min-height: 40px; gap: 0; }
   .sheet { bottom: 56px; }
@@ -217,7 +209,7 @@ main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
 /* Dark mode */
 :root[data-theme="dark"] { color-scheme: dark; --navy: #3a6ab0; --ink: #e7edf3; --muted: #9fb0c0; --line: #2b3a4a; --ok: #6fd58f; --warn: #f0b354; --bad: #ff8f86; }
 :root[data-theme="dark"] body { background: #0f1720; }
-:root[data-theme="dark"] header, :root[data-theme="dark"] .logo-fallback { background: #1c3146; }
+:root[data-theme="dark"] header { background: #1c3146; }
 :root[data-theme="dark"] :is(.card, nav, .menu, .sheet, .login, .tab, .outline) { background: #18232f; }
 :root[data-theme="dark"] :is(h2, .title h1, .login h1, .state-name, a:not(nav a), .tab, .outline) { color: #cfe0ff; }
 :root[data-theme="dark"] .title h1 em { color: #ff6b62; }
@@ -227,3 +219,9 @@ main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
 :root[data-theme="dark"] .state.off, :root[data-theme="dark"] a.banner { background: #2d1a1b; border-color: #5a2d2e; }
 :root[data-theme="dark"] .note { background: #223140; color: var(--ink); }
 :root[data-theme="dark"] .pill { background: #3a2d14; }
+
+/* Nithil Innovations logo: a white plate keeps its black text readable on navy and in dark mode */
+.brand { display: flex; background: #fff; border-radius: 10px; padding: 5px 10px; }
+.brand img { display: block; height: 38px; width: auto; }
+.login-logo { width: 220px; height: auto; max-height: none; background: #fff; border-radius: 12px; padding: 8px 12px; }
+@media (orientation: landscape) and (max-height: 500px) { .brand img { height: 30px; } }
