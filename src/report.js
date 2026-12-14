@@ -14,7 +14,8 @@ const AMBER = '0.604 0.325 0';
 
 function makePdf(period) {
   const r = reports[period];
-  const ops = [];
+  let ops = [];
+  const pages = [ops];
   const esc = (v) => String(v).replace(/[^\x20-\x7e]/g, '-').replace(/[\\()]/g, '\\$&');
   const rect = (x, y, w, h, color) => ops.push(`${color} rg ${x} ${y} ${w} ${h} re f`);
   const text = (x, y, value, size = 11, color = INK, bold = false) =>
@@ -57,12 +58,21 @@ function makePdf(period) {
 
   // The alert list holds today's alerts, so it belongs to the Day report only.
   if (period === 'Day') {
+    // The alerts start on their own page so that a long list is not cut off.
+    ops = [];
+    pages.push(ops);
+    y = 800;
     text(40, y, "Today's alerts", 13, NAVY, true);
     y -= 26;
     rect(40, y - 6, 515, 20, NAVY);
     [['Time', 48], ['Alarm name', 130], ['Type', 440]].forEach(([h, x]) => text(x, y, h, 10, WHITE, true));
     y -= 22;
     alerts.forEach(([time, name, type], i) => {
+      if (y < 60) {
+        ops = [];
+        pages.push(ops);
+        y = 800;
+      }
       if (i % 2) rect(40, y - 6, 515, 20, LIGHT);
       text(48, y, time);
       text(130, y, name);
@@ -71,18 +81,26 @@ function makePdf(period) {
     });
   }
 
-  if (isSample) text(40, 32, 'Demo report: sample data, not actual plant readings.', 9, GREY);
+  if (isSample) {
+    pages.forEach((page) => {
+      ops = page;
+      text(40, 32, 'Demo report: sample data, not actual plant readings.', 9, GREY);
+    });
+  }
 
-  const stream = ops.join('\n');
   const font = (name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`;
+  // Objects 1-4 are shared; each page then adds a page object and its content.
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`,
     font('Helvetica'),
     font('Helvetica-Bold'),
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
   ];
+  pages.forEach((page, i) => {
+    const stream = page.join('\n');
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
   let pdf = '%PDF-1.4\n';
   const offsets = objs.map((o, i) => {
     const at = pdf.length;

@@ -22,6 +22,14 @@ export const alerts = [
   ['11:41', 'Metal detected', 'Alarm'],
   ['10:18', 'Camera lens dusty', 'Warning'],
   ['09:34', 'Jaw blocked (bridging)', 'Alarm'],
+  ['09:28', 'Jaw nearly full', 'Warning'],
+  ['09:25', 'Feeder speed reduced', 'Warning'],
+  ['09:21', 'Big rock at jaw mouth', 'Alarm'],
+  ['09:18', 'Low feed', 'Warning'],
+  ['09:15', 'Motor current high', 'Warning'],
+  ['09:13', 'Camera connection lost', 'Alarm'],
+  ['09:12', 'Camera connected again', 'Warning'],
+  ['09:10', 'Crusher started without feed', 'Warning'],
 ];
 
 export const matrix = [

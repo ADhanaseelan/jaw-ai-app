@@ -127,10 +127,9 @@ function Gauge() {
 
 export function Dashboard() {
   const pct = Math.min(100, Math.round((live.tonnes / live.target) * 100));
-  const [time, name] = alerts[0];
+  const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
-      <div class="plant">{machine.plant} · {machine.name}</div>
       <div class={`card row state ${live.running ? '' : 'off'}`}>
         <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {live.running ? 'RUNNING' : 'STOPPED'}</div></div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
@@ -161,11 +160,18 @@ export function Dashboard() {
       )}
       <div class="card">
         <span class="muted">Production Today</span>
-        <div class="row"><div class="big"><span aria-label="approximately">≈</span> {live.tonnes} <i>tonnes</i></div><span class="chip">{live.tph} TPH</span></div>
+        <div class="row"><div class="big">{live.tonnes} <i>tonnes</i> <span aria-label="approximately">≈</span></div><span class="chip">{live.tph} TPH</span></div>
         <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
         <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
       </div>
-      <a class="banner" href="#alerts"><Bell size={20} aria-hidden="true" /><b>{name} · {time}</b><ChevronRight class="go-on" size={20} aria-hidden="true" /></a>
+      <div class="card latest">
+        <div class="row"><h2>Latest alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
+        <ul>
+          {latest.map(([time, name, type]) => (
+            <li key={time}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
+          ))}
+        </ul>
+      </div>
     </Screen>
   );
 }
