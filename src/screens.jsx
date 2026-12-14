@@ -1,78 +1,99 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, Lock, Eye, EyeOff, ChevronRight, Download } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, reports, reasons, showMotorRow } from './data';
 import { downloadReport } from './report';
 
-const ICONS = {
-  dashboard: ['Dashboard', 'M4 4h6v8H4zM14 4h6v5h-6zM14 13h6v7h-6zM4 16h6v4H4z'],
-  alerts: ['Alerts', 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4'],
-  camera: ['Camera', 'M3 7h12v10H3zM15 10l6-3v10l-6-3z'],
-  reports: ['Reports', 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-7'],
-  settings: ['Settings', 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM10 3h4l.5 2.5 2 1.2 2.4-.9 2 3.4-1.9 1.700v2.200l1.900 1.700-2 3.4-2.4-.9-2 1.200L14 21h-4l-.5-2.500-2-1.200-2.4.9-2-3.4 1.900-1.700v-2.200L3.100 9.200l2-3.4 2.4.9 2-1.200z'],
+const TABS = {
+  dashboard: ['Dashboard', LayoutGrid],
+  alerts: ['Alerts', Bell],
+  camera: ['Camera', Video],
+  reports: ['Reports', ChartColumn],
+  settings: ['Settings', Gear],
 };
-
-const Icon = ({ d }) => (
-  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>
-);
 
 export const Nav = ({ active }) => (
   <nav>
-    {Object.entries(ICONS).map(([key, [label, d]]) => (
-      <a key={key} href={`#${key}`} aria-current={key === active ? 'page' : undefined}><Icon d={d} /><span>{label}</span></a>
+    {Object.entries(TABS).map(([key, [label, TabIcon]]) => (
+      <a key={key} href={`#${key}`} aria-current={key === active ? 'page' : undefined}><TabIcon size={22} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></a>
     ))}
   </nav>
 );
 
 const Brands = () => <img class="brands" src="./brands.png" alt="Nithil Innovations and Kannan Blue Metals" />;
 
-function Screen({ title, sub, children }) {
+function Screen({ title, sub, popup, children }) {
   return (
     <>
       <header>
         <Brands />
-        <a class="bell" href="#alerts" aria-label="Alerts, new"><Icon d={ICONS.alerts[1]} /></a>
+        <a class="bell" href="#alerts" aria-label="Alerts, new"><Bell size={24} strokeWidth={1.8} aria-hidden="true" /></a>
       </header>
       <main>
-        <div class="title">
-          <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
-          {isSample && <span class="chip">Sample data</span>}
-        </div>
+        {title && (
+          <div class="title">
+            <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
+          </div>
+        )}
         {children}
       </main>
+      {popup}
     </>
   );
 }
 
+// To use your own logo on the login page, save it as public/logo.png.
+function LoginLogo() {
+  const [missing, setMissing] = useState(false);
+  return missing
+    ? <div class="logo-fallback"><Brands /></div>
+    : <img class="login-logo" src="./logo.png" alt="Company logo" onError={() => setMissing(true)} />;
+}
+
+const LoginArt = () => (
+  <svg class="art" aria-hidden="true" viewBox="0 0 260 170">
+    <circle cx="130" cy="88" r="78" fill="#e6ebf0" />
+    <rect x="86" y="14" width="88" height="150" rx="14" fill="#fff" stroke="#1c3146" stroke-width="5" />
+    <rect x="116" y="22" width="28" height="5" rx="2.5" fill="#1c3146" />
+    <path d="M100 52h16l16 52h-16zM160 52h-16l-16 52h16z" fill="#1c3146" />
+    <path d="M119 52l13-6 11 9-5 12-15 1z" fill="#9aa8b6" /><path d="M126 76l9-3 6 8-8 7-8-4z" fill="#c4ced8" />
+    <rect x="104" y="120" width="52" height="8" rx="4" fill="#c4ced8" /><rect x="104" y="136" width="52" height="12" rx="6" fill="#1c3146" />
+    <path d="M200 46l22 8v18c0 16-10 25-22 30-12-5-22-14-22-30V54z" fill="#1c3146" /><path d="M190 72l8 8 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M42 150c-2-26 8-40 22-44-2 20-8 34-22 44zM44 152c-16-8-24-22-22-40 14 6 22 20 22 40z" fill="#9aa8b6" />
+    <path d="M24 164h212" stroke="#c4ced8" stroke-width="3" stroke-linecap="round" />
+  </svg>
+);
+
 export function Login({ onLogin }) {
   const [id, setId] = useState('');
   const [pwd, setPwd] = useState('');
+  const [show, setShow] = useState(false);
   const [keep, setKeep] = useState(false);
   const [error, setError] = useState('');
   const submit = (e) => {
     e.preventDefault();
-    if (!id.trim() || !pwd) return setError('Enter your user ID and password.');
+    if (!id.trim() || !pwd) return setError('Enter your username and password.');
     onLogin(id.trim(), keep);
   };
   return (
     <div class="shell login">
-      <div class="hero">
-        <Brands />
-        <h1>Jaw AI</h1>
-        <p>Smart monitoring for jaw crushers</p>
-        <svg aria-hidden="true" viewBox="0 0 342 150">
-          <path d="M30 0h55l62 150h-55zM312 0h-55l-62 150h55z" fill="#F2A93B" />
-          <path d="M58 14l20 8M70 44l20 8M83 74l20 8M95 104l20 8M284 14l-20 8M272 44l-20 8M259 74l-20 8M247 104l-20 8" stroke="#243447" stroke-width="5" stroke-linecap="round" />
-          <path d="M134 34l36-16 34 22-10 34-44 4z" fill="#C9CED3" /><path d="M153 92l26-8 16 20-20 16-22-8z" fill="#9AA3AC" /><path d="M164 130l12-3 8 11-10 9-11-6z" fill="#C9CED3" />
-        </svg>
-      </div>
       <form onSubmit={submit} noValidate>
-        <label for="uid">User ID</label>
-        <input id="uid" autocomplete="username" autocapitalize="none" placeholder="Enter your user ID" value={id} onInput={(e) => setId(e.currentTarget.value)} />
-        <label for="pwd">Password</label>
-        <input id="pwd" type="password" autocomplete="current-password" placeholder="Enter your password" value={pwd} onInput={(e) => setPwd(e.currentTarget.value)} />
-        <label class="keep"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} />Keep me signed in</label>
+        <LoginLogo />
+        <LoginArt />
+        <h1>Login</h1>
+        <p class="lead">Please sign in to continue.</p>
+        <div class="field">
+          <User size={18} aria-hidden="true" />
+          <input id="uid" aria-label="Username" autocomplete="username" autocapitalize="none" placeholder="Username" value={id} onInput={(e) => setId(e.currentTarget.value)} />
+        </div>
+        <div class="field">
+          <Lock size={18} aria-hidden="true" />
+          <input id="pwd" aria-label="Password" type={show ? 'text' : 'password'} autocomplete="current-password" placeholder="Password" value={pwd} onInput={(e) => setPwd(e.currentTarget.value)} />
+          <button type="button" class="eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <Eye size={18} /> : <EyeOff size={18} />}</button>
+        </div>
+        <label class="remind">Remind me next time<input type="checkbox" role="switch" class="switch" checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
         {error && <p class="bad" role="alert">{error}</p>}
-        <button class="primary">Sign in</button>
-        <p class="muted center">{isSample ? 'Demo version: any user ID and password will work.' : 'Forgot password? Contact your plant admin.'}</p>
+        <button class="signin">Sign In</button>
+        {isSample && <p class="muted center">Demo version</p>}
       </form>
     </div>
   );
@@ -108,7 +129,7 @@ export function Dashboard() {
   const pct = Math.min(100, Math.round((live.tonnes / live.target) * 100));
   const [time, name] = alerts[0];
   return (
-    <Screen title="Jaw AI" sub="AI-Powered Crusher Automation">
+    <Screen>
       <div class="plant">{machine.plant} · {machine.name}</div>
       <div class={`card row state ${live.running ? '' : 'off'}`}>
         <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {live.running ? 'RUNNING' : 'STOPPED'}</div></div>
@@ -140,11 +161,11 @@ export function Dashboard() {
       )}
       <div class="card">
         <span class="muted">Production Today</span>
-        <div class="row"><div class="big">{live.tonnes} <i>tonnes</i></div><span class="chip">{live.tph} TPH</span></div>
+        <div class="row"><div class="big"><span aria-label="approximately">≈</span> {live.tonnes} <i>tonnes</i></div><span class="chip">{live.tph} TPH</span></div>
         <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
         <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
       </div>
-      <a class="banner" href="#alerts"><Icon d={ICONS.alerts[1]} /><b>{name} · {time}</b><span aria-hidden="true">›</span></a>
+      <a class="banner" href="#alerts"><Bell size={20} aria-hidden="true" /><b>{name} · {time}</b><ChevronRight class="go-on" size={20} aria-hidden="true" /></a>
     </Screen>
   );
 }
@@ -171,19 +192,37 @@ export function Alerts() {
 }
 
 export function Camera() {
-  const [result, setResult] = useState('');
-  return (
-    <Screen title="Camera module" sub="Live view · AI detection">
-      <Feed />
-      <div class="card suggest">
-        <div><b>AI suggestion:</b> Big rock found. Stop the feeder.</div>
-        {result ? <p class="muted" role="status">{result}</p> : (
-          <div class="grid2">
-            <button class="accept" onClick={() => setResult('Demo only: accepted. No command was sent to the machine.')}>Accept</button>
-            <button class="outline" onClick={() => setResult('Demo only: suggestion ignored.')}>Ignore</button>
-          </div>
-        )}
+  const [connected, setConnected] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  // Demo switch. With a real controller, set these from the connection status.
+  const connect = (on) => { setConnected(on); setAsking(on); setMessage(''); };
+  const answer = (text) => { setAsking(false); setMessage(text); };
+
+  const popup = asking ? (
+    <div class="sheet" role="dialog" aria-label="AI suggestion">
+      <div><b>AI suggestion</b><br />Big rock found. Stop the feeder.</div>
+      <div class="grid2">
+        <button class="accept" onClick={() => answer('Accepted (demo). No command was sent to the machine.')}>Accept</button>
+        <button class="outline" onClick={() => answer('Suggestion ignored (demo).')}>Ignore</button>
       </div>
+    </div>
+  ) : message ? <div class="sheet toast" role="status">{message}</div> : null;
+
+  return (
+    <Screen title="Camera module" sub="Live view · AI detection" popup={popup}>
+      <Feed />
+      <label class="card row">
+        <span><b>Machine device</b><br /><span class="muted">{connected ? 'Connected (demo)' : 'Not connected'}</span></span>
+        <input type="checkbox" role="switch" class="switch" checked={connected} onChange={(e) => connect(e.currentTarget.checked)} />
+      </label>
       <h2>Decision matrix</h2>
       <div class="card flush">
         <table class="small">
@@ -237,7 +276,7 @@ export function Reports() {
         ))}
       </div>
       {error && <p class="bad" role="alert">{error}</p>}
-      <button class="dark" onClick={download}>Download report (PDF)</button>
+      <button class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Download report (PDF)</button>
     </Screen>
   );
 }

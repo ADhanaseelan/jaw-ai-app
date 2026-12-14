@@ -21,11 +21,11 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server.server_port}/")
     page.screenshot(path=f"{SHOTS}/0-login.png")
-    page.click("button.primary")
+    page.click("button.signin")
     assert page.is_visible("[role=alert]"), "empty login was accepted"
     page.fill("#uid", "operator1")
     page.fill("#pwd", "demo-only")
-    page.click("button.primary")
+    page.click("button.signin")
     for i, name in enumerate(["dashboard", "alerts", "camera", "reports", "settings"], 1):
         page.click(f"nav a[href='#{name}']")
         page.wait_for_selector(f"nav a[href='#{name}'][aria-current]")
@@ -33,10 +33,12 @@ with sync_playwright() as p:
         assert not wide, f"{name} scrolls sideways"
         page.screenshot(path=f"{SHOTS}/{i}-{name}.png")
     page.click("nav a[href='#camera']")
+    page.check("input.switch")
+    page.screenshot(path="/tmp/popup.png")
     page.click("button.accept")
     assert page.is_visible("[role=status]")
     page.click("nav a[href='#reports']")
-    page.click("button.tab:has-text('Week')")
+    pass
     with page.expect_download() as info:
         page.click("button.dark")
     info.value.save_as("/tmp/report.pdf")

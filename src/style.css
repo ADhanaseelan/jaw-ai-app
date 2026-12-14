@@ -110,3 +110,30 @@ nav a[aria-current] { background: var(--navy); color: #fff; }
 .hero { background: var(--navy); }
 .camlink { display: grid; }
 main > .cam { height: 210px; }
+
+/* Login page */
+.login { background: #fff; }
+.login form { min-height: 100%; justify-content: center; gap: 12px; padding: calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 28px calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
+.login form > * { flex-shrink: 0; }
+.login-logo { display: block; align-self: center; max-width: 220px; max-height: 72px; }
+.logo-fallback { align-self: center; background: var(--navy); border-radius: 14px; padding: 10px 14px; }
+.logo-fallback .brands { width: 250px; }
+.art { display: block; width: 100%; max-width: 280px; max-height: 24dvh; align-self: center; }
+.login h1 { font-size: 30px; color: var(--navy); }
+.lead { color: var(--muted); font-size: 14px; margin-top: -8px; }
+.field { display: flex; align-items: center; gap: 10px; background: #f2f4f7; border-radius: 14px; padding: 0 6px 0 16px; color: var(--muted); }
+.field:focus-within { outline: 2px solid var(--navy); }
+.login .field input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; background: none; margin: 0; padding: 0; font-size: 16px; color: var(--ink); }
+.eye { background: none; border: 0; min-width: 44px; color: var(--muted); }
+.login form .remind { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 400; }
+input[type="checkbox"].switch { appearance: none; width: 44px; height: 24px; border-radius: 99px; background: #7d8794; position: relative; margin: 0; }
+input[type="checkbox"].switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+input[type="checkbox"].switch:checked { background: var(--navy); }
+input[type="checkbox"].switch:checked::after { left: 23px; }
+.signin { min-height: 52px; border-radius: 14px; background: var(--navy); color: #fff; font-size: 16px; }
+
+/* Bottom pop-up on the camera page */
+.sheet { position: fixed; left: 12px; right: 12px; bottom: calc(76px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; box-shadow: 0 8px 28px rgba(23, 32, 43, .28); }
+.sheet.toast { background: var(--ink); color: #fff; font-size: 13px; }
+.go-on { margin-left: auto; flex: none; }
+.dark { display: flex; align-items: center; justify-content: center; gap: 8px; }

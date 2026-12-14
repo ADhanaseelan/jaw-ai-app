@@ -18,6 +18,7 @@
     "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/share": "^8.0.3",
+    "lucide-preact": "^1.91.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
