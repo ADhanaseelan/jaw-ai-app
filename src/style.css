@@ -377,78 +377,35 @@ form.limits { padding: 12px; max-width: none; margin: 0; }
 @media (max-width: 339px) { .telemetry-times { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 
-/* Needle-style VFD frequency dial, based on the supplied speedometer reference. */
-.vfd .speed-gauge { max-width: 205px; min-width: 150px; margin: 0 auto; }
-.speed-gauge .speed-gauge-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  fill: none;
-  stroke-width: initial;
-  stroke-linecap: initial;
+/* Needle-free VFD dial: green / neutral / orange-red, matching supplied reference. */
+.vfd .color-gauge { flex: 1 1 48%; max-width: 225px; min-width: 140px; margin: 0 auto; }
+.color-gauge .color-gauge-svg {
+  display: block; width: 100%; height: auto; fill: none;
+  overflow: visible; stroke: none;
 }
-.speed-gauge .speed-track {
-  stroke: #dce5eb;
-  stroke-width: 14;
-  stroke-linecap: round;
-  fill: none;
+.color-gauge .color-gauge-svg path {
+  fill: none; stroke-width: 23; stroke-linecap: butt;
 }
-.speed-gauge .speed-fill {
-  stroke: #51c6b0;
-  stroke-width: 14;
-  stroke-linecap: round;
-  fill: none;
+.color-gauge .color-gauge-green { stroke: #299b61; }
+.color-gauge .color-gauge-neutral { stroke: #d7dee1; }
+.color-gauge .color-gauge-hot { stroke: #ef7040; }
+.color-gauge .color-gauge-value {
+  fill: var(--ink); stroke: none; font-size: 26px;
+  font-weight: 800; font-variant-numeric: tabular-nums;
 }
-.speed-gauge .speed-tick {
-  stroke: #7f919d;
-  stroke-width: 1.5;
-  stroke-linecap: round;
+.color-gauge .color-gauge-unit { font-size: 13px; font-weight: 700; }
+.color-gauge .color-gauge-subtitle {
+  fill: var(--muted); stroke: none; font-size: 10px;
+  font-weight: 700; letter-spacing: .5px;
 }
-.speed-gauge .speed-tick-label {
-  fill: #526574;
-  stroke: none;
-  font-size: 10px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
+.color-gauge small {
+  display: block; margin-top: -9px;
+  text-align: center; font-size: 10px; line-height: 1.4;
 }
-.speed-gauge .speed-needle {
-  stroke: #234156;
-  stroke-width: 5;
-  stroke-linecap: round;
-  filter: drop-shadow(0 1px 2px rgba(17, 35, 47, .22));
-}
-.speed-gauge .speed-center { fill: #f7fbfd; stroke: #51c6b0; stroke-width: 3; }
-.speed-gauge .speed-center-dot { fill: #234156; stroke: none; }
-.speed-gauge .speed-value {
-  fill: #1b3445;
-  stroke: none;
-  font-size: 23px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.speed-gauge .speed-unit { font-size: 12px; font-weight: 700; }
-.gauge.speed-gauge .speed-caption {
-  display: block;
-  margin-top: -21px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .07em;
-}
-.speed-gauge small { color: var(--muted); font-size: 9px; line-height: 1.3; }
-:root[data-theme="dark"] .speed-gauge .speed-track { stroke: #354650; }
-:root[data-theme="dark"] .speed-gauge .speed-fill { stroke: #62d9b9; }
-:root[data-theme="dark"] .speed-gauge .speed-tick { stroke: #8fa6b1; }
-:root[data-theme="dark"] .speed-gauge .speed-tick-label { fill: #c3d0d6; }
-:root[data-theme="dark"] .speed-gauge .speed-needle { stroke: #e5eef2; }
-:root[data-theme="dark"] .speed-gauge .speed-center {
-  fill: #21333d;
-  stroke: #62d9b9;
-}
-:root[data-theme="dark"] .speed-gauge .speed-center-dot { fill: #e5eef2; }
-:root[data-theme="dark"] .speed-gauge .speed-value { fill: #edf4f7; }
+:root[data-theme="dark"] .color-gauge .color-gauge-green { stroke: #42ba81; }
+:root[data-theme="dark"] .color-gauge .color-gauge-neutral { stroke: #8095a1; }
+:root[data-theme="dark"] .color-gauge .color-gauge-hot { stroke: #ed7950; }
 @media (max-width: 370px) {
-  .vfd .speed-gauge { min-width: 120px; }
+  .vfd .color-gauge { min-width: 120px; }
   .vfd .stamp { flex-basis: 23%; }
 }
