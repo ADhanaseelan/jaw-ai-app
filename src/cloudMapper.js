@@ -20,7 +20,8 @@ export function applyCloudData(source) {
     feeder: detecting ? l.feeder?.aiState ?? null : null,
     confidence: detecting ? l.feeder?.confidence ?? null : null,
     mode: machineOnline ? l.vfd?.mode ?? null : null,
-    hz: machineOnline && v.connected === true ? l.vfd?.outputHz ?? null : null,
+    // A source-reported value, NOT proof that the physical drive is connected.
+    hz: machineOnline ? l.vfd?.outputHz ?? null : null,
     hzTarget: machineOnline ? l.vfd?.commandHz ?? null : null,
     hzMin: null, hzMax: null,
     amps: machineOnline ? l.crusher?.motorCurrentA ?? null : null,
@@ -48,6 +49,8 @@ export function applyCloudData(source) {
   reasons.splice(0, reasons.length);
   Object.assign(status, {
     cloudMode: true, simulated: false,
+    syncAge: source?.age_seconds ?? null,
+    vfdHardwareConnected: v.connected === true,
     online: { plc: machineOnline, ai: detecting, camera: fresh && c.cam_status === 'live' },
     error: !fresh ? 'Gateway offline — last synchronized snapshot is stale'
       : !machineOnline ? 'Original machine connection offline'
