@@ -232,3 +232,130 @@ main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
 .cam p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #fff; font-size: 13px; }
 .signin:disabled { opacity: .6; }
 form.limits { padding: 12px; max-width: none; margin: 0; }
+
+
+/*
+ * Dark theme refinement — slate/steel palette.
+ * Visual-only overrides. Light mode and app behavior remain unchanged.
+ * Keep the brand header recognizable without neon blue accents.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #527e98;
+  --ink: #e6eef0;
+  --muted: #a1b4be;
+  --line: #31424c;
+  --ok: #7dc59a;
+  --warn: #e1b676;
+  --bad: #ed9790;
+  --amber: #e0b576;
+}
+:root[data-theme="dark"] body { background: #111b22; color: var(--ink); }
+:root[data-theme="dark"] header {
+  background: #182a35;
+  border-bottom: 1px solid #2c4551;
+  border-radius: 0 0 12px 12px;
+}
+:root[data-theme="dark"] :is(.card, nav, .menu, .sheet, .login, .tab, .outline) {
+  background: #1c2a33;
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .card {
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .13);
+}
+:root[data-theme="dark"] :is(h2, .title h1, .login h1, .state-name) {
+  color: #deeaed;
+}
+:root[data-theme="dark"] a:not(nav a) { color: #9fc6d8; }
+:root[data-theme="dark"] :is(.muted, .stamp .muted, th, .legend) { color: var(--muted); }
+:root[data-theme="dark"] nav {
+  background: #17252e;
+  border-top-color: #36505e;
+}
+:root[data-theme="dark"] nav a { color: #a4b8c2; }
+:root[data-theme="dark"] nav a[aria-current] {
+  background: #31556b;
+  color: #f5fafc;
+  box-shadow: inset 0 0 0 1px #456b7f;
+}
+:root[data-theme="dark"] .state {
+  background: #1d352d;
+  border-color: #3a604a;
+}
+:root[data-theme="dark"] .state.off {
+  background: #382829;
+  border-color: #754b4d;
+}
+:root[data-theme="dark"] .status.ok { color: #8dd9a8; }
+:root[data-theme="dark"] .status.bad { color: #f0a7a0; }
+:root[data-theme="dark"] .vfd, :root[data-theme="dark"] .feeder {
+  background: #1f3038;
+}
+:root[data-theme="dark"] .metric b,
+:root[data-theme="dark"] .big,
+:root[data-theme="dark"] .gauge b { color: #f0f6f7; }
+:root[data-theme="dark"] .bar { background: #344650; }
+:root[data-theme="dark"] .bar > div { background: #729eb2; }
+:root[data-theme="dark"] .bar.go > div,
+:root[data-theme="dark"] .bar.thin.go > div { background: #65ad86; }
+:root[data-theme="dark"] .modes li {
+  background: #202f38;
+  border-color: #3b515d;
+  color: #b2c2cb;
+}
+:root[data-theme="dark"] .modes li.on {
+  background: #315366;
+  border-color: #608498;
+  color: #fff;
+}
+:root[data-theme="dark"] .note { background: #263b47; }
+:root[data-theme="dark"] .pill { background: #413727; color: #efd09b; }
+:root[data-theme="dark"] .field,
+:root[data-theme="dark"] .chip { background: #263641; }
+:root[data-theme="dark"] .field:focus-within { outline-color: #729ab0; }
+:root[data-theme="dark"] .login .field input,
+:root[data-theme="dark"] .date :is(input, select),
+:root[data-theme="dark"] form input[type="number"] {
+  color: #eef4f6;
+  background-color: #263641;
+  border-color: #47606b;
+}
+:root[data-theme="dark"] .login .field input::placeholder { color: #a2b4bc; }
+:root[data-theme="dark"] .signin,
+:root[data-theme="dark"] .dark,
+:root[data-theme="dark"] .tab.on {
+  background: #426c83;
+  border-color: #557e92;
+  color: #fff;
+}
+:root[data-theme="dark"] :is(.tab, .outline) {
+  color: #c4d7df;
+}
+:root[data-theme="dark"] input[type="checkbox"] { accent-color: #729eaf; }
+:root[data-theme="dark"] input[type="checkbox"].switch:checked { background: #648fa4; }
+:root[data-theme="dark"] .linechart .actual { stroke: #87b6d4; }
+:root[data-theme="dark"] .linechart .target { stroke: #e0b47b; }
+:root[data-theme="dark"] .linechart circle.actual,
+:root[data-theme="dark"] .key-actual { fill: #87b6d4; background: #87b6d4; }
+:root[data-theme="dark"] .linechart circle.target,
+:root[data-theme="dark"] .key-target { fill: #e0b47b; background: #e0b47b; }
+:root[data-theme="dark"] .linechart .band { fill: rgba(135, 182, 212, .13); }
+:root[data-theme="dark"] .legend .key-band { background: rgba(135, 182, 212, .25); }
+:root[data-theme="dark"] .offline,
+:root[data-theme="dark"] .banner {
+  background: #372a2c;
+  border-color: #775357;
+  color: #f2b1ad;
+}
+:root[data-theme="dark"] .cam {
+  background: #10191e;
+  border: 1px solid #3a515d;
+}
+:root[data-theme="dark"] .menu {
+  box-shadow: 0 12px 28px rgba(0,0,0,.33);
+}
+:root[data-theme="dark"] :is(button, input, select, a):focus-visible {
+  outline: 2px solid #a1c9db;
+  outline-offset: 2px;
+}
