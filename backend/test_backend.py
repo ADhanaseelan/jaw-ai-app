@@ -101,7 +101,43 @@ def test_modbus():
     asyncio.run(run())
 
 
+def test_gateway():
+    """PLC (test Modbus server) -> gateway -> backend over real HTTP."""
+    import threading
+    import time
+
+    import uvicorn
+    from pymodbus.server import ModbusTcpServer
+    from pymodbus.simulator import DataType, SimData, SimDevice
+
+    import gateway
+
+    web = uvicorn.Server(uvicorn.Config(api.app, port=15021, log_level="error"))
+    thread = threading.Thread(target=web.run, daemon=True)
+    thread.start()
+    while not web.started:
+        time.sleep(0.05)
+    config.MODBUS_HOST, config.MODBUS_PORT = "127.0.0.1", 15022
+
+    async def run():
+        device = SimDevice(1, [SimData(0, values=[1, 385, 1420, 1, 0, 2345], datatype=DataType.REGISTERS)])
+        server = ModbusTcpServer(device, address=("127.0.0.1", 15022))
+        task = asyncio.create_task(server.serve_forever())
+        await asyncio.sleep(0.3)
+        mapping = {"running": {"address": 0}, "hz": {"address": 1, "scale": 0.1}, "amps": {"address": 2, "scale": 0.1},
+                   "auto": {"address": 3}, "tonnes_total": {"address": 4, "words": 2, "scale": 0.1}}
+        await gateway.run("http://127.0.0.1:15021", mapping, rounds=1)
+        await server.shutdown()
+        task.cancel()
+
+    asyncio.run(run())
+    live = api.engine.snapshot()["live"]
+    web.should_exit = True
+    thread.join(5)
+    assert (live["running"], live["hz"], live["amps"], live["mode"]) == (True, 38.5, 142.0, "AUTO"), live
+
+
 if __name__ == "__main__":
-    for test in (test_counting_and_alerts, test_api, test_modbus):
+    for test in (test_counting_and_alerts, test_api, test_modbus, test_gateway):
         test()
         print("passed:", test.__name__)
