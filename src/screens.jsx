@@ -164,7 +164,7 @@ function Gauge() {
         <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#dde3ea" />
         {pct > 0 && <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />}
       </svg>
-      <span>ACTUAL VFD FREQUENCY</span>
+      <span>REPORTED OUTPUT Hz</span>
       <b>{live.hz ?? '--'} <i>Hz</i></b>
     </div>
   );
@@ -179,7 +179,7 @@ export function Dashboard() {
       <div class={`card row state ${live.running ? '' : 'off'}`}>
         <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {state}</div></div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
-        <div class="stamp"><span class="muted">Updated</span><b>{live.updated}</b></div>
+        <div class="stamp"><span class="muted">Updated</span><b>{live.updated}</b>{status.cloudMode && <span class="muted">{Number.isFinite(status.syncAge) ? `${Math.round(status.syncAge)}s behind` : "Sync age unknown"}</span>}</div>
       </div>
       <div class="grid2">
         <a class="camlink" href="#camera" aria-label="Open camera"><Feed /></a>
@@ -193,7 +193,7 @@ export function Dashboard() {
       <div class="card vfd">
         <div class="stamp"><span class="muted">Command</span><b>{live.hzTarget?.toFixed(1) ?? "N/A"} Hz</b></div>
         <Gauge />
-        <div class="stamp"><span class="muted">Range</span><b>{live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax}` : "N/A"} Hz</b></div>
+        <div class="stamp"><span class="muted">Hardware VFD</span><b>{status.cloudMode ? (status.vfdHardwareConnected ? "Connected" : "Disconnected") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b></div>
       </div>
       {(showMotorRow || status.cloudMode) && (
         <div class="grid3">
@@ -232,7 +232,7 @@ export function Dashboard() {
         </>
       )}
       <div class="card latest">
-        <div class="row"><h2>Latest alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
+        <div class="row"><h2>Recent alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
         <ul>
           {!latest.length && <li><span class="muted">No alerts today</span></li>}
           {latest.map(([time, name, type, id]) => (
@@ -247,9 +247,9 @@ export function Dashboard() {
 export function Alerts() {
   const count = (t) => alerts.filter((a) => a[2] === t).length;
   return (
-    <Screen title="Alerts" sub="Table list and notification">
+    <Screen title="Alerts" sub="Recent source alert history">
       {alerts.length > 0 && <div class="note"><b>Latest · {alerts[0][0]}</b><br />{alerts[0][1]}<br /><a href="#camera">View camera</a></div>}
-      <div class="row"><h2>Alert list · today</h2><span class="muted">{count('Alarm')} alarms · {count('Warning')} warnings</span></div>
+      <div class="row"><h2>Recent alert list</h2><span class="muted">{count('Alarm')} alarms · {count('Warning')} warnings</span></div>
       <div class="card flush">
         <table>
           <thead><tr><th>S.No</th><th>Time</th><th>Alarm name</th><th>Type</th></tr></thead>
