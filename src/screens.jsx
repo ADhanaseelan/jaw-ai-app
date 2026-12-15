@@ -2,7 +2,7 @@ import { createContext } from 'preact';
 import { useContext, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, showMotorRow, status } from './data';
-import { saveSettings, useCameraFrame } from './api';
+import { useCameraFrame } from './api';
 
 const TABS = {
   dashboard: ['Dashboard', LayoutGrid],
@@ -156,7 +156,7 @@ export const Metric = ({ label, value, unit, note }) => (
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
 function Gauge() {
-  const known = live.hz != null && live.hzMax > live.hzMin;
+  const known = Number.isFinite(live.hz) && Number.isFinite(live.hzMax) && Number.isFinite(live.hzMin) && live.hzMax > live.hzMin;
   const pct = known ? Math.max(0, Math.min(100, ((live.hz - live.hzMin) / (live.hzMax - live.hzMin)) * 100)) : 0;
   return (
     <div class="gauge">
@@ -166,13 +166,14 @@ function Gauge() {
       </svg>
       <span>REPORTED OUTPUT Hz</span>
       <b>{live.hz ?? '--'} <i>Hz</i></b>
+      <small class="muted">{live.hzMax != null ? `Scale: ${live.hzMin ?? 0}–${live.hzMax} Hz` : 'Manual max not available'}</small>
     </div>
   );
 }
 
 export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
-  const state = live.running == null ? 'NO DATA' : live.running ? 'RUNNING' : 'STOPPED';
+  const state = live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
@@ -193,13 +194,12 @@ export function Dashboard() {
       <div class="card vfd">
         <div class="stamp"><span class="muted">Command</span><b>{live.hzTarget?.toFixed(1) ?? "N/A"} Hz</b></div>
         <Gauge />
-        <div class="stamp"><span class="muted">Hardware VFD</span><b>{status.cloudMode ? (status.vfdHardwareConnected ? "Connected" : "Disconnected") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b></div>
+        <div class="stamp"><span class="muted">{status.cloudMode ? "Manual setting" : "Range"}</span><b>{status.cloudMode ? (live.manualHz != null ? `${live.manualHz} Hz` : "N/A") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b>{status.cloudMode && <span class="muted">{status.vfdHardwareConnected ? "Drive connected" : "Drive unverified"}</span>}</div>
       </div>
       {(showMotorRow || status.cloudMode) && (
-        <div class="grid3">
-          <Metric label="Motor Current" value={live.amps ?? "N/A"} unit={live.amps != null ? "A" : ""} note={live.ampsLimit > 0 ? `Limit: ${live.ampsLimit} A` : "Limit unavailable"} />
-          <Metric label="Runtime Today" value={live.runtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed telemetry" : "Shift from 09:00"} />
-          <Metric label="Downtime Today" value={live.downtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed telemetry" : `${live.stops} stops`} />
+        <div class="grid2 telemetry-times">
+          <Metric label="Runtime" value={live.runtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed running time" : "Running time (HH:MM:SS)"} />
+          <Metric label="Downtime" value={live.downtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed stopped time" : "Stopped time (HH:MM:SS)"} />
         </div>
       )}
       <div class="grid2 today">
@@ -234,7 +234,7 @@ export function Dashboard() {
       <div class="card latest">
         <div class="row"><h2>Recent alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
         <ul>
-          {!latest.length && <li><span class="muted">No alerts today</span></li>}
+          {!latest.length && <li><span class="muted">No recent alerts</span></li>}
           {latest.map(([time, name, type, id]) => (
             <li key={id ?? time}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
           ))}
@@ -245,6 +245,12 @@ export function Dashboard() {
 }
 
 export function Alerts() {
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
+  const totalPages = Math.max(1, Math.ceil(alerts.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const start = (currentPage - 1) * pageSize;
+  const visibleAlerts = alerts.slice(start, start + pageSize);
   const count = (t) => alerts.filter((a) => a[2] === t).length;
   return (
     <Screen title="Alerts" sub="Recent source alert history">
@@ -254,11 +260,16 @@ export function Alerts() {
         <table>
           <thead><tr><th>S.No</th><th>Time</th><th>Alarm name</th><th>Type</th></tr></thead>
           <tbody>
-            {alerts.map(([time, name, type, id], i) => (
-              <tr key={id ?? time}><td>{i + 1}</td><td>{time}</td><td>{name}</td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td></tr>
+            {visibleAlerts.map(([time, name, type, id], i) => (
+              <tr key={id ?? time}><td>{start + i + 1}</td><td>{time}</td><td>{name}</td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td></tr>
             ))}
           </tbody>
         </table>
+      </div>
+      <div class="card alert-pagination" role="navigation" aria-label="Alert pages">
+        <button type="button" class="tab" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span class="muted">Page {currentPage} of {totalPages} · {alerts.length} alerts</span>
+        <button type="button" class="tab" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
       </div>
       <span class="muted">Equipment: {machine.name}</span>
     </Screen>
@@ -319,41 +330,6 @@ function Appearance({ store }) {
   );
 }
 
-const FIELDS = [
-  ['amps_limit', 'ampsLimit', 'Current limit (A)'],
-  ['hz_min', 'hzMin', 'Minimum frequency (Hz)'],
-  ['hz_target', 'hzTarget', 'Target frequency (Hz)'],
-  ['hz_max', 'hzMax', 'Maximum frequency (Hz)'],
-  ['target_tonnes', 'target', 'Daily target (tonnes)'],
-];
-
-// Live mode, admin only. These limits are used by the app and alerts; they are not sent to the PLC.
-function LimitsForm() {
-  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map(([key, from]) => [key, live[from]])));
-  const [message, setMessage] = useState('');
-  const save = async (e) => {
-    e.preventDefault();
-    setMessage('Saving...');
-    try {
-      await saveSettings(Object.fromEntries(FIELDS.map(([key]) => [key, Number(values[key])])));
-      setMessage('Saved.');
-    } catch (problem) {
-      setMessage(problem.message);
-    }
-  };
-  return (
-    <form class="card limits" onSubmit={save}>
-      {FIELDS.map(([key, , label]) => (
-        <label class="date" key={key}>{label}
-          <input type="number" inputmode="decimal" step="any" value={values[key]} onInput={(e) => { const value = e.currentTarget.value; setValues((v) => ({ ...v, [key]: value })); }} />
-        </label>
-      ))}
-      <button class="dark">Save limits</button>
-      <span class="muted" role="status">{message || 'These limits are not sent to the machine.'}</span>
-    </form>
-  );
-}
-
 export function Settings({ store }) {
   const { user } = useContext(Session);
   return (
@@ -363,13 +339,6 @@ export function Settings({ store }) {
       <h2>Notifications</h2>
       <Toggle store={store} id="push" title="Push notification" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
       <Toggle store={store} id="sound" title="Alarm sound" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
-      <h2>Machine limits</h2>
-      {!isSample && status.role === 'admin' && !status.cloudMode && live.ampsLimit > 0 ? <LimitsForm /> : (
-        <>
-          <Info title="Current limit" note="Warn above this value" value={live.ampsLimit != null ? `${live.ampsLimit} A` : 'N/A'} />
-          <Info title="Feeder frequency" note="Minimum and maximum" value={live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : 'N/A'} />
-        </>
-      )}
       <h2>AI and camera</h2>
       <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : live.mode === 'MANUAL' ? 'Manual' : 'No data'} />
       <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : status.online.camera ? 'Connected' : 'Offline'} />
