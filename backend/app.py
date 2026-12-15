@@ -8,9 +8,9 @@ import time
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 import config
 import sources
@@ -43,14 +43,24 @@ def make_token(user, role, seconds):
     return f"{payload.decode()}.{sign(payload)}"
 
 
-def current_user(authorization: str = Header("")):
-    token = authorization.removeprefix("Bearer ")
+def verify(token):
+    """Returns the signed-in user for a valid, unexpired token, else None."""
     payload, _, signature = token.partition(".")
     if payload and hmac.compare_digest(signature.encode(), sign(payload.encode()).encode()):
-        data = json.loads(base64.urlsafe_b64decode(payload))
-        if data["e"] > time.time() and data["u"] in config.USERS:
-            return {"name": data["u"], "role": data["r"]}
-    raise HTTPException(401, "Please sign in again")
+        try:
+            data = json.loads(base64.urlsafe_b64decode(payload))
+            if data["e"] > time.time() and data["u"] in config.USERS:
+                return {"name": data["u"], "role": data["r"], "exp": data["e"]}
+        except (ValueError, KeyError):
+            pass
+    return None
+
+
+def current_user(authorization: str = Header("")):
+    user = verify(authorization.removeprefix("Bearer "))
+    if not user:
+        raise HTTPException(401, "Please sign in again")
+    return user
 
 
 class Login(BaseModel):
@@ -166,3 +176,90 @@ def ingest_plc(body: PlcReading):
         raise HTTPException(409, "Set SOURCE=push to send PLC readings here")
     engine.update_plc(body.model_dump())
     return {"ok": True}
+
+
+# ---- WebSocket: PC sender -> server -> app -------------------------------------
+def is_sender(headers):
+    return config.SOURCE != "sim" and hmac.compare_digest(headers.get("x-ingest-key", "").encode(), config.INGEST_KEY.encode())
+
+
+@app.websocket("/ws/pc")
+async def ws_pc(ws: WebSocket):
+    """The plant PC sends JSON {"type": "plc"|"ai", ...} and JPEG pictures (binary messages)."""
+    if not is_sender(ws.headers):
+        await ws.close(4403)
+        return
+    await ws.accept()
+    bad = 0
+    try:
+        while True:
+            message = await ws.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+            try:
+                if message.get("bytes") is not None:
+                    jpeg = message["bytes"]
+                    if len(jpeg) > 1_000_000 or not jpeg.startswith(b"\xff\xd8"):
+                        raise ValueError("send a JPEG picture under 1 MB")
+                    engine.update_frame(jpeg)
+                    continue
+                data = json.loads(message["text"])
+                kind = data.pop("type")
+                if kind == "plc":
+                    if config.SOURCE != "push":
+                        raise ValueError("set SOURCE=push to send PLC readings")
+                    engine.update_plc(PlcReading(**data).model_dump())
+                elif kind == "ai":
+                    body = AiResult(**data)
+                    engine.update_ai(body.feeder, body.confidence, [d.model_dump() for d in body.detections])
+                else:
+                    raise ValueError("unknown type")
+            except (ValueError, KeyError, TypeError, ValidationError) as error:
+                bad += 1
+                await ws.send_text(json.dumps({"error": str(error)[:120]}))
+                if bad >= 20:
+                    await ws.close(4400)
+                    break
+    except WebSocketDisconnect:
+        pass
+
+
+app_clients = 0
+
+
+@app.websocket("/ws/app")
+async def ws_app(ws: WebSocket):
+    """The phone app. First message must be {"token": "..."}; then the server pushes data."""
+    global app_clients
+    await ws.accept()
+    try:
+        user = verify(str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", "")))
+    except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
+        user = None
+    if not user or app_clients >= 100:
+        await ws.close(4401 if not user else 4429)
+        return
+    app_clients += 1
+    sent_frame, last_data, last_frame = -1, 0.0, 0.0
+    try:
+        while True:
+            now = time.time()
+            if now > user["exp"]:
+                await ws.close(4401)
+                break
+            if now - last_data >= 2:
+                await ws.send_text(json.dumps({**engine.snapshot(), "role": user["role"]}))
+                last_data = now
+            with engine.lock:
+                frame, seq, live_camera = engine.frame, engine.frame_seq, engine.online("camera", now)
+            if live_camera and frame and seq != sent_frame and now - last_frame >= 0.5:
+                await ws.send_bytes(frame)
+                sent_frame, last_frame = seq, now
+            try:  # also notices when the phone disconnects
+                await asyncio.wait_for(ws.receive_text(), 0.25)
+            except asyncio.TimeoutError:
+                pass
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        app_clients -= 1

@@ -33,6 +33,7 @@ class Engine:
         self.plc = {}
         self.ai = {}
         self.frame = None
+        self.frame_seq = 0
         self.seen = {"plc": 0, "ai": 0, "camera": 0}
         self.was_online = {"plc": False, "camera": False}
         self.last_tick = None
@@ -98,6 +99,7 @@ class Engine:
     def update_frame(self, jpeg, now=None):
         with self.lock:
             self.frame = jpeg
+            self.frame_seq += 1
             self.seen["camera"] = now or time.time()
 
     # ---- regular processing --------------------------------------------------

@@ -35,3 +35,5 @@ Lambda-la maasam 10 lakh request free. Phone app screen-la irukkum bodhu mattum 
 CloudShell-la `cd jaw-ai-app && git pull && bash backend/lambda/deploy.sh`
 
 Test (AWS thevai illa): `python test_lambda.py`
+
+**Gavanam:** Lambda-la WebSocket illa; indha version polling mattum. Latest design (WebSocket) EC2-la: [../deploy/README.md](../deploy/README.md). `pc_sender.py` Lambda-oda work aagaadhu.

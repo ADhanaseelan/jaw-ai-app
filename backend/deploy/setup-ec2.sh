@@ -37,7 +37,7 @@ Wants=network-online.target
 [Service]
 User=$(id -un)
 WorkingDirectory=$APP
-ExecStart=$APP/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8000
+ExecStart=$APP/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8000 --ws-max-size 2000000
 Restart=always
 RestartSec=5
 

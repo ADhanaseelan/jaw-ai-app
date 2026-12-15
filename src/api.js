@@ -53,72 +53,104 @@ export async function saveSettings(values) {
   await refresh();
 }
 
-// Copies the newest server data into the objects the screens read.
-export async function refresh() {
-  const data = await (await request('/api/live')).json();
+function applySnapshot(data) {
   Object.assign(live, data.live);
   Object.assign(machine, data.machine);
   alerts.splice(0, alerts.length, ...data.alerts.map((a) => [a.time, a.name, a.type, a.id]));
   reasons.splice(0, reasons.length, ...data.reasons);
   Object.assign(status, { online: data.online, simulated: data.simulated, role: data.role, error: '' });
   setRange(data.today, data.firstDay);
+  if (!data.online.camera) setFrame(null);
 }
 
-// Fetches every 5 seconds while signed in and the app is on screen (saves Lambda requests). Returns a number that changes with each update.
+// One-off fetch (used after saving limits; the server also pushes new data every 2 seconds).
+export async function refresh() {
+  applySnapshot(await (await request('/api/live')).json());
+}
+
+// The newest camera picture, shared by every screen that shows it.
+const frameListeners = new Set();
+let frameUrl = null;
+function setFrame(url) {
+  if (frameUrl) URL.revokeObjectURL(frameUrl);
+  frameUrl = url;
+  frameListeners.forEach((listener) => listener(url));
+}
+
+// Live link to the server (WebSocket). It sends data every 2 seconds and a picture about twice a second.
+// If nothing arrives for 8 seconds, or the link drops, the values are cleared and it reconnects.
 export function useLiveData(active) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!API_URL || !active) return undefined;
     let stopped = false;
+    let current = 0;
+    let retry = 0;
     let timer;
-    const poll = async () => {
-      if (document.hidden) {
-        timer = setTimeout(poll, 1000);
-        return;
-      }
-      try {
-        await refresh();
-      } catch (error) {
-        // Never keep showing old values as if they were live.
-        Object.assign(live, { running: null, hz: null, amps: null, mode: null, feeder: null, confidence: null, since: '--:--' });
-        Object.assign(status, { online: { plc: false, ai: false, camera: false }, error: error.message });
-      }
-      if (stopped) return;
+    let watchdog;
+    let socket;
+
+    const lost = (message) => {
+      current += 1; // ignore anything the old connection still says
+      clearTimeout(watchdog);
+      try { socket?.close(); } catch { /* already closed */ }
+      // Never keep showing old values as if they were live.
+      Object.assign(live, { running: null, hz: null, amps: null, mode: null, feeder: null, confidence: null, since: '--:--' });
+      Object.assign(status, { online: { plc: false, ai: false, camera: false }, error: message });
+      setFrame(null);
       setVersion((v) => v + 1);
-      timer = setTimeout(poll, 5000);
+      timer = setTimeout(connect, Math.min(1000 * 2 ** retry, 15000));
+      retry += 1;
     };
-    poll();
-    return () => { stopped = true; clearTimeout(timer); };
+
+    function connect() {
+      if (stopped) return;
+      current += 1;
+      const id = current;
+      socket = new WebSocket(`${API_URL.replace(/^http/, 'ws')}/ws/app`);
+      const arm = () => {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => id === current && lost('No data from the server. Reconnecting...'), 8000);
+      };
+      arm();
+      socket.onopen = () => socket.send(JSON.stringify({ token }));
+      socket.onmessage = (event) => {
+        if (id !== current) return;
+        retry = 0;
+        arm();
+        if (typeof event.data === 'string') {
+          applySnapshot(JSON.parse(event.data));
+          setVersion((v) => v + 1);
+        } else {
+          setFrame(URL.createObjectURL(event.data));
+        }
+      };
+      socket.onclose = (event) => {
+        if (id !== current) return;
+        if (event.code === 4401) { current += 1; clearTimeout(watchdog); onExpired(); return; }
+        lost('Cannot reach the server. Reconnecting...');
+      };
+    }
+
+    connect();
+    return () => {
+      stopped = true;
+      current += 1;
+      clearTimeout(timer);
+      clearTimeout(watchdog);
+      try { socket?.close(); } catch { /* already closed */ }
+    };
   }, [active]);
   return version;
 }
 
 // The newest camera picture as an image address, or null when the camera is offline.
 export function useCameraFrame() {
-  const [url, setUrl] = useState(null);
+  const [url, setUrl] = useState(frameUrl);
   useEffect(() => {
-    if (!API_URL) return undefined;
-    let stopped = false;
-    let timer;
-    let current = null;
-    const poll = async () => {
-      if (document.hidden) {
-        timer = setTimeout(poll, 1000);
-        return undefined;
-      }
-      let next = null;
-      try {
-        next = URL.createObjectURL(await (await request('/api/camera/frame')).blob());
-      } catch { /* offline */ }
-      if (stopped) return next && URL.revokeObjectURL(next);
-      setUrl(next);
-      if (current) URL.revokeObjectURL(current);
-      current = next;
-      timer = setTimeout(poll, 3000);
-      return undefined;
-    };
-    poll();
-    return () => { stopped = true; clearTimeout(timer); if (current) URL.revokeObjectURL(current); };
+    frameListeners.add(setUrl);
+    setUrl(frameUrl);
+    return () => frameListeners.delete(setUrl);
   }, []);
   return url;
 }

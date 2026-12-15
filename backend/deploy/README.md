@@ -1,7 +1,6 @@
 # Backend-a AWS EC2-la podradhu
 
-    PLC ─> plant PC (gateway.py) ──┐
-    Camera ─> AI (ai_agent.py) ────┼─ HTTPS ─> EC2 (backend) <─ HTTPS ─ phone app
+    PLC + Camera + AI ─> plant PC (pc_sender.py) ══ WebSocket (wss) ══> EC2 FastAPI ══ WebSocket (wss) ══> phone app
 
 ## Selavu (mudhalla padinga)
 - Pudhu AWS account-ku $100 credit (innum $100 varai earn pannalaam). **Free plan 6 maasam illa credit theerum varai**, apparam account close aagum (upgrade panna kaasu).
@@ -37,16 +36,26 @@ PC-la project root `.env.local`:
 
 Mudhalla `SOURCE=sim` (test values). Idhu work aana apparam real data.
 
-## 4. Real data
+## 4. Real data (PC sender)
 Server-la `nano jaw-ai-app/backend/.env` > `SOURCE=push` > `sudo systemctl restart jaw-ai`.
 
-Plant PC-la `backend/.env`:
+Plant PC-la (`backend` folder):
+
+    pip install -r requirements-sender.txt
+    pip install opencv-python            (camera-ku)
+    pip install ultralytics              (YOLO model use panna mattum)
+
+`backend/.env`:
 
     SERVER_URL=https://<unga-address>
     INGEST_KEY=<server .env-la irukkura adhe key>
     MODBUS_HOST=<PLC IP>
+    CAMERA_URL=rtsp://user:password@camera-ip:554/stream     (webcam-na 0)
+    MODEL_PATH=best.pt                                       (venumna)
 
-`modbus_map.json` ready panni `python gateway.py`. Camera-ku `ai_agent.py` (`SERVER_URL`, `INGEST_KEY` set pannunga).
+PLC-ku `modbus_map.json` (example-a copy pannunga). Apparam `python pc_sender.py`. `pc_sender.py`-la `CLASS_TO_STATE`-la unga model class names maathunga.
+
+Link vittu pona thaane thirumba connect aagum. `modbus_map.json` illana PLC skip; `CAMERA_URL` illana camera skip.
 
 ## Update / log
     cd jaw-ai-app && git pull && sudo systemctl restart jaw-ai

@@ -47,18 +47,10 @@ Browser-la test panna (`npm run dev`): `.env.local`-la `VITE_API_URL=http://loca
 | auto | 1 = Auto, 0 = Manual |
 | tonnes_total | belt weigher total (koodite pogum number) |
 
-PLC illaama gateway/ESP32 irundha: `SOURCE=push` > `POST /api/ingest/plc`.
+Server cloud-la irundhaa `SOURCE=push` use pannunga (`pc_sender.py` PLC-a plant PC-la padikkum).
 
-## 4. Camera + AI model
-`ai_agent.py` oru template. `CLASS_TO_STATE`-la **unga model class names** podunga, apparam:
-
-    pip install opencv-python ultralytics requests
-    set INGEST_KEY=<.env-la irukkura key>
-    set MODEL_PATH=best.pt
-    set CAMERA_URL=rtsp://user:password@camera-ip:554/stream
-    python ai_agent.py
-
-`SOURCE=sim`-la irukkumbodhu idha run panna koodadhu (simulator values mix aagum).
+## 4. Camera + AI model (plant PC)
+`pc_sender.py` PLC + camera + AI-a ore WebSocket-la server-ku anuppum. Steps: [deploy/README.md](deploy/README.md) (4. Real data). `SOURCE=sim`-la idhu connect aagaadhu.
 
 ## Cloud
 - AWS Lambda: [lambda/README.md](lambda/README.md)
@@ -70,7 +62,9 @@ PLC illaama gateway/ESP32 irundha: `SOURCE=push` > `POST /api/ingest/plc`.
 | POST | /api/auth/login | ellarum |
 | GET | /api/live, /api/reports, /api/camera/frame | login pannavanga |
 | PUT | /api/settings | admin |
-| POST | /api/ingest/ai, /frame, /plc | `X-Ingest-Key` |
+| POST | /api/ingest/ai, /frame, /plc | `X-Ingest-Key` (simple scripts-ku) |
+| WebSocket | /ws/pc | PC sender, `X-Ingest-Key` header |
+| WebSocket | /ws/app | phone app, first message `{"token": ...}` |
 
 ## Theriya vendiyadhu
 - Alerts, downtime, runtime, stops ellam backend **run aagumbodhu mattum** record aagum.

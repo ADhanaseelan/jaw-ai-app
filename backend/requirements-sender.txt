@@ -1,0 +1,6 @@
+websockets>=14
+pymodbus>=3.10
+tzdata
+# Camera (optional):
+# opencv-python
+# ultralytics   (only if you run a YOLO model)

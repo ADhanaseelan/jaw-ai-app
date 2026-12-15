@@ -101,16 +101,58 @@ def test_modbus():
     asyncio.run(run())
 
 
-def test_gateway():
-    """PLC (test Modbus server) -> gateway -> backend over real HTTP."""
+def test_websockets():
+    """PC -> server -> app, through the two WebSockets."""
+    import json
+
+    from starlette.websockets import WebSocketDisconnect
+
+    key = {"X-Ingest-Key": "i" * 20}
+    with TestClient(api.app) as client:
+        token = client.post("/api/auth/login", json={"username": "admin", "password": "admin-pass-1"}).json()["token"]
+        for headers in ({}, {"X-Ingest-Key": "x" * 20}):  # the PC link needs the key
+            try:
+                with client.websocket_connect("/ws/pc", headers=headers):
+                    raise AssertionError("PC link opened without the right key")
+            except WebSocketDisconnect:
+                pass
+        with client.websocket_connect("/ws/app") as app_ws:  # the app link needs a valid token
+            app_ws.send_text(json.dumps({"token": "wrong"}))
+            try:
+                app_ws.receive_text()
+                raise AssertionError("app link opened with a bad token")
+            except WebSocketDisconnect as closed:
+                assert closed.code == 4401
+        with client.websocket_connect("/ws/pc", headers=key) as pc:
+            pc.send_text(json.dumps({"type": "plc", "running": True, "hz": 38.5, "amps": 142, "mode": "AUTO",
+                                     "tonnes_total": 10}))
+            pc.send_text(json.dumps({"type": "ai", "feeder": "BIG ROCK", "confidence": 91,
+                                     "detections": [{"label": "rock", "confidence": 91}]}))
+            pc.send_bytes(b"\xff\xd8picture")
+            pc.send_text(json.dumps({"type": "ai", "feeder": "MAYBE", "confidence": 5}))  # refused, link stays open
+            assert "error" in json.loads(pc.receive_text())
+            pc.send_bytes(b"not a picture")
+            assert "error" in json.loads(pc.receive_text())
+            with client.websocket_connect("/ws/app") as app_ws:
+                app_ws.send_text(json.dumps({"token": token}))
+                data = json.loads(app_ws.receive_text())
+                assert (data["live"]["hz"], data["live"]["mode"], data["live"]["feeder"], data["role"]) == (
+                    38.5, "AUTO", "BIG ROCK", "admin"), data
+                assert data["online"] == {"plc": True, "ai": True, "camera": True}, data["online"]
+                assert app_ws.receive_bytes() == b"\xff\xd8picture"
+
+
+def test_sender():
+    """The real pc_sender code: test Modbus PLC -> WebSocket -> real server."""
     import threading
     import time
 
     import uvicorn
+    import websockets
     from pymodbus.server import ModbusTcpServer
     from pymodbus.simulator import DataType, SimData, SimDevice
 
-    import gateway
+    import pc_sender
 
     web = uvicorn.Server(uvicorn.Config(api.app, port=15021, log_level="error"))
     thread = threading.Thread(target=web.run, daemon=True)
@@ -126,18 +168,26 @@ def test_gateway():
         await asyncio.sleep(0.3)
         mapping = {"running": {"address": 0}, "hz": {"address": 1, "scale": 0.1}, "amps": {"address": 2, "scale": 0.1},
                    "auto": {"address": 3}, "tonnes_total": {"address": 4, "words": 2, "scale": 0.1}}
-        await gateway.run("http://127.0.0.1:15021", mapping, rounds=1)
+        async with websockets.connect("ws://127.0.0.1:15021/ws/pc", additional_headers={"X-Ingest-Key": "i" * 20}) as ws:
+            await pc_sender.plc_loop(ws, mapping, rounds=1)
+            if os.path.exists("/tmp/test.avi"):  # camera: a short test video
+                os.environ["CAMERA_URL"] = "/tmp/test.avi"
+                await pc_sender.camera_loop(ws, rounds=1)
+            await asyncio.sleep(0.3)
         await server.shutdown()
         task.cancel()
 
     asyncio.run(run())
     live = api.engine.snapshot()["live"]
+    frame = api.engine.frame
     web.should_exit = True
     thread.join(5)
     assert (live["running"], live["hz"], live["amps"], live["mode"]) == (True, 38.5, 142.0, "AUTO"), live
+    if os.path.exists("/tmp/test.avi"):
+        assert frame.startswith(b"\xff\xd8") and len(frame) > 500, "camera picture was not sent"
 
 
 if __name__ == "__main__":
-    for test in (test_counting_and_alerts, test_api, test_modbus, test_gateway):
+    for test in (test_counting_and_alerts, test_api, test_modbus, test_websockets, test_sender):
         test()
         print("passed:", test.__name__)
