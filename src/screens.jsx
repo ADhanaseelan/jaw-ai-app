@@ -156,17 +156,72 @@ export const Metric = ({ label, value, unit, note }) => (
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
 function Gauge() {
-  const known = Number.isFinite(live.hz) && Number.isFinite(live.hzMax) && Number.isFinite(live.hzMin) && live.hzMax > live.hzMin;
-  const pct = known ? Math.max(0, Math.min(100, ((live.hz - live.hzMin) / (live.hzMax - live.hzMin)) * 100)) : 0;
+  // Use the actual configured range when the source supplies it.
+  // Otherwise 0–100 is a labeled visual reference scale, NOT a machine limit.
+  const configured = Number.isFinite(live.hzMax) &&
+    Number.isFinite(live.hzMin) && live.hzMax > live.hzMin;
+  const min = configured ? live.hzMin : 0;
+  const max = configured ? live.hzMax : 100;
+  const valueKnown = Number.isFinite(live.hz);
+  const ratio = valueKnown
+    ? Math.max(0, Math.min(1, (live.hz - min) / (max - min)))
+    : 0;
+  const cx = 120;
+  const cy = 119;
+  const radius = 82;
+  const startAngle = 135;
+  const sweep = 270;
+  const point = (angle, r) => ({
+    x: cx + r * Math.cos(angle * Math.PI / 180),
+    y: cy + r * Math.sin(angle * Math.PI / 180),
+  });
+  const arc = (from, to, r) => {
+    const a = point(from, r);
+    const b = point(to, r);
+    return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+  };
+  const angle = startAngle + sweep * ratio;
+  const tip = point(angle, 60);
+  const ticks = Array.from({ length: 6 }, (_, i) => min + ((max - min) * i) / 5);
+  const labelValue = (v) => Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1)));
+
   return (
-    <div class="gauge">
-      <svg aria-hidden="true" viewBox="0 0 160 86">
-        <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#dde3ea" />
-        {pct > 0 && <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />}
+    <div class="gauge speed-gauge" role="img" aria-label={valueKnown
+      ? `Reported output ${live.hz} hertz. ${configured ? `Configured range ${min} to ${max} hertz.` : 'Reference scale; configured maximum unavailable.'}`
+      : 'Reported output unavailable'}>
+      <svg viewBox="0 0 240 206" aria-hidden="true" class="speed-gauge-svg">
+        <path class="speed-track" d={arc(startAngle, startAngle + sweep, radius)} />
+        {valueKnown && ratio > 0 && (
+          <path class="speed-fill" d={arc(startAngle, angle, radius)} />
+        )}
+        {ticks.map((tick, i) => {
+          const a = startAngle + (sweep * i) / 5;
+          const inner = point(a, 69);
+          const outer = point(a, 74);
+          const labelPoint = point(a, 54);
+          return (
+            <g key={i}>
+              <line class="speed-tick" x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} />
+              <text class="speed-tick-label" x={labelPoint.x} y={labelPoint.y}
+                textAnchor="middle" dominantBaseline="middle">{labelValue(tick)}</text>
+            </g>
+          );
+        })}
+        {valueKnown && (
+          <line class="speed-needle" x1={cx} y1={cy}
+            x2={tip.x} y2={tip.y} />
+        )}
+        <circle class="speed-center" cx={cx} cy={cy} r="9" />
+        <circle class="speed-center-dot" cx={cx} cy={cy} r="3.5" />
+        <text class="speed-value" x={cx} y="175" textAnchor="middle">
+          {valueKnown ? Number(live.hz).toFixed(1) : '--'}
+          <tspan class="speed-unit"> Hz</tspan>
+        </text>
       </svg>
-      <span>REPORTED OUTPUT Hz</span>
-      <b>{live.hz ?? '--'} <i>Hz</i></b>
-      <small class="muted">{live.hzMax != null ? `Scale: ${live.hzMin ?? 0}–${live.hzMax} Hz` : 'Manual max not available'}</small>
+      <span class="speed-caption">REPORTED OUTPUT</span>
+      <small class="muted">{configured
+        ? `Configured scale ${labelValue(min)}–${labelValue(max)} Hz`
+        : '0–100 Hz reference scale · Drive max unavailable'}</small>
     </div>
   );
 }
