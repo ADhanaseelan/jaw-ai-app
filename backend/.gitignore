@@ -2,3 +2,9 @@ __pycache__/
 *.db
 .env
 modbus_map.json
+
+latest_data.json
+*.db-wal
+*.db-shm
+*.bak
+*.before-*.bak
