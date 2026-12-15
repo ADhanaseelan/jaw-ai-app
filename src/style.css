@@ -377,35 +377,43 @@ form.limits { padding: 12px; max-width: none; margin: 0; }
 @media (max-width: 339px) { .telemetry-times { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 
-/* Needle-free VFD dial: green / neutral / orange-red, matching supplied reference. */
-.vfd .color-gauge { flex: 1 1 48%; max-width: 225px; min-width: 140px; margin: 0 auto; }
-.color-gauge .color-gauge-svg {
-  display: block; width: 100%; height: auto; fill: none;
-  overflow: visible; stroke: none;
+/* Dynamic Hz semicircle based on actual source maximum; no needle. */
+.vfd .frequency-gauge {
+  flex: 1 1 52%; min-width: 130px; max-width: 230px;
+  margin: 0 auto; text-align: center;
 }
-.color-gauge .color-gauge-svg path {
-  fill: none; stroke-width: 23; stroke-linecap: butt;
+.frequency-gauge .frequency-gauge-svg {
+  display: block; width: 100%; height: auto;
+  overflow: visible; fill: none;
 }
-.color-gauge .color-gauge-green { stroke: #299b61; }
-.color-gauge .color-gauge-neutral { stroke: #d7dee1; }
-.color-gauge .color-gauge-hot { stroke: #ef7040; }
-.color-gauge .color-gauge-value {
-  fill: var(--ink); stroke: none; font-size: 26px;
-  font-weight: 800; font-variant-numeric: tabular-nums;
+.frequency-gauge .frequency-gauge-track,
+.frequency-gauge .frequency-gauge-progress {
+  fill: none; stroke-width: 17; stroke-linecap: round;
 }
-.color-gauge .color-gauge-unit { font-size: 13px; font-weight: 700; }
-.color-gauge .color-gauge-subtitle {
+.frequency-gauge .frequency-gauge-track { stroke: #e0e7e9; }
+.frequency-gauge .frequency-gauge-progress {
+  transition: stroke-dasharray .35s ease-out, stroke .35s ease-out;
+}
+.frequency-gauge .frequency-gauge-number {
+  fill: var(--ink); stroke: none; font-size: 27px;
+  font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.frequency-gauge .frequency-gauge-unit { font-size: 13px; font-weight: 600; }
+.frequency-gauge .frequency-gauge-label {
   fill: var(--muted); stroke: none; font-size: 10px;
   font-weight: 700; letter-spacing: .5px;
 }
-.color-gauge small {
-  display: block; margin-top: -9px;
-  text-align: center; font-size: 10px; line-height: 1.4;
+.frequency-gauge-details {
+  display: flex; justify-content: space-between; gap: 4px;
+  margin-top: -5px; font-size: 9px; font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
-:root[data-theme="dark"] .color-gauge .color-gauge-green { stroke: #42ba81; }
-:root[data-theme="dark"] .color-gauge .color-gauge-neutral { stroke: #8095a1; }
-:root[data-theme="dark"] .color-gauge .color-gauge-hot { stroke: #ed7950; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #3b505c; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #f0f5f6; }
 @media (max-width: 370px) {
-  .vfd .color-gauge { min-width: 120px; }
-  .vfd .stamp { flex-basis: 23%; }
+  .vfd .frequency-gauge { min-width: 115px; }
+  .frequency-gauge-details { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frequency-gauge .frequency-gauge-progress { transition: none; }
 }
