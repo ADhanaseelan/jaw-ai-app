@@ -164,14 +164,14 @@ function Gauge() {
         <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#dde3ea" />
         {pct > 0 && <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />}
       </svg>
-      <span>VFD FREQUENCY</span>
+      <span>ACTUAL VFD FREQUENCY</span>
       <b>{live.hz ?? '--'} <i>Hz</i></b>
     </div>
   );
 }
 
 export function Dashboard() {
-  const pct = live.target ? Math.min(100, Math.round((live.tonnes / live.target) * 100)) : 0;
+  const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
   const state = live.running == null ? 'NO DATA' : live.running ? 'RUNNING' : 'STOPPED';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
@@ -191,23 +191,23 @@ export function Dashboard() {
         </div>
       </div>
       <div class="card vfd">
-        <div class="stamp"><span class="muted">Target</span><b>{live.hzTarget.toFixed(1)} Hz</b></div>
+        <div class="stamp"><span class="muted">Command</span><b>{live.hzTarget?.toFixed(1) ?? "N/A"} Hz</b></div>
         <Gauge />
-        <div class="stamp"><span class="muted">Range</span><b>{live.hzMin}–{live.hzMax} Hz</b></div>
+        <div class="stamp"><span class="muted">Range</span><b>{live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax}` : "N/A"} Hz</b></div>
       </div>
-      {showMotorRow && (
+      {(showMotorRow || status.cloudMode) && (
         <div class="grid3">
-          <Metric label="Motor Current" value={live.amps} unit="A" note={`Limit: ${live.ampsLimit} A`} />
-          <Metric label="Runtime Today" value={live.runtime} unit="h" note="Shift from 09:00" />
-          <Metric label="Downtime Today" value={live.downtime} unit="h" note={`${live.stops} stops`} />
+          <Metric label="Motor Current" value={live.amps ?? "N/A"} unit={live.amps != null ? "A" : ""} note={live.ampsLimit > 0 ? `Limit: ${live.ampsLimit} A` : "Limit unavailable"} />
+          <Metric label="Runtime Today" value={live.runtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed telemetry" : "Shift from 09:00"} />
+          <Metric label="Downtime Today" value={live.downtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed telemetry" : `${live.stops} stops`} />
         </div>
       )}
       <div class="grid2 today">
         <div class="card">
           <span class="muted">Production Today</span>
-          <div class="big">{live.tonnes} <i>tonnes</i> <span aria-label="approximately">≈</span></div>
-          <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
-          <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
+          <div class="big">{live.tonnes ?? "N/A"} <i>tonnes</i> <span aria-label="approximately">≈</span></div>
+          <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct == null ? "N/A" : `${pct}%`}</b></div>
+          <span class="muted">Target: {live.target?.toLocaleString('en-US') ?? 'N/A'} t</span>
           <span class="muted">Rate: {live.tph ?? '--'} TPH</span>
         </div>
         <div class="card">
@@ -220,6 +220,17 @@ export function Dashboard() {
           <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : live.mode === 'MANUAL' ? 'Operator controls the feeder' : 'No data from the machine'}</span>
         </div>
       </div>
+      {status.cloudMode && (
+        <>
+          <h2>Analytics &amp; OEE</h2>
+          <div class="grid2">
+            <Metric label="Availability" value={live.availability ?? 'N/A'} unit={live.availability != null ? '%' : ''} note="Observed telemetry only" />
+            <Metric label="Performance" value={live.performance ?? 'N/A'} unit={live.performance != null ? '%' : ''} note={live.performanceNote || 'Basis unavailable'} />
+            <Metric label="Quality" value={live.quality ?? 'N/A'} unit={live.quality != null ? '%' : ''} note="Production quality" />
+            <Metric label="Overall OEE" value={live.oee ?? 'N/A'} unit={live.oee != null ? '%' : ''} note={live.oee == null ? 'Insufficient data' : 'Equipment effectiveness'} />
+          </div>
+        </>
+      )}
       <div class="card latest">
         <div class="row"><h2>Latest alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
         <ul>
@@ -353,10 +364,10 @@ export function Settings({ store }) {
       <Toggle store={store} id="push" title="Push notification" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
       <Toggle store={store} id="sound" title="Alarm sound" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
       <h2>Machine limits</h2>
-      {!isSample && status.role === 'admin' && live.ampsLimit > 0 ? <LimitsForm /> : (
+      {!isSample && status.role === 'admin' && !status.cloudMode && live.ampsLimit > 0 ? <LimitsForm /> : (
         <>
-          <Info title="Current limit" note="Warn above this value" value={`${live.ampsLimit} A`} />
-          <Info title="Feeder frequency" note="Minimum and maximum" value={`${live.hzMin}–${live.hzMax} Hz`} />
+          <Info title="Current limit" note="Warn above this value" value={live.ampsLimit != null ? `${live.ampsLimit} A` : 'N/A'} />
+          <Info title="Feeder frequency" note="Minimum and maximum" value={live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : 'N/A'} />
         </>
       )}
       <h2>AI and camera</h2>
