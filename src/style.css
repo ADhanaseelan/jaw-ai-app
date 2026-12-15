@@ -359,3 +359,19 @@ form.limits { padding: 12px; max-width: none; margin: 0; }
   outline: 2px solid #a1c9db;
   outline-offset: 2px;
 }
+
+/* Monitoring detail polish: mobile-friendly, consistent with both themes. */
+.telemetry-times { gap: 10px; }
+.telemetry-times .metric { min-height: 102px; justify-content: center; }
+.telemetry-times .metric b { font-variant-numeric: tabular-nums; font-size: clamp(17px, 5vw, 24px); letter-spacing: -.035em; }
+.gauge small { display: block; font-size: 10px; margin-top: 3px; }
+.vfd .stamp { flex: 0 1 25%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.vfd .stamp b { font-size: clamp(11px, 3.5vw, 14px); }
+.vfd .gauge { flex: 1 1 50%; }
+.alert-pagination { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.alert-pagination button { min-width: 70px; min-height: 40px; padding: 0 8px; font-size: 12px; }
+.alert-pagination button:disabled { opacity: .38; cursor: not-allowed; }
+.alert-pagination .muted { text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.download-success { color: var(--ok); font-size: 13px; overflow-wrap: anywhere; }
+:root[data-theme="dark"] .alert-pagination button:not(:disabled) { color: #dce9ed; }
+@media (max-width: 339px) { .telemetry-times { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
