@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { alerts, live, machine, reasons, status } from './data';
 import { setRange } from './reportData';
+import { applyCloudData } from './cloudMapper';
 
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -54,6 +55,13 @@ export async function saveSettings(values) {
 }
 
 function applySnapshot(data) {
+  if (data.source) {
+    applyCloudData(data.source);
+    status.role = data.role;
+    status.online.camera = data.source.gateway_online === true && data.online?.camera === true;
+    if (!status.online.camera) setFrame(null);
+    return;
+  }
   Object.assign(live, data.live);
   Object.assign(machine, data.machine);
   alerts.splice(0, alerts.length, ...data.alerts.map((a) => [a.time, a.name, a.type, a.id]));
