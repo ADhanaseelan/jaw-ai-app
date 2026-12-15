@@ -13,7 +13,7 @@ export function applyCloudData(source) {
   const duration = seconds => {
     if (!Number.isFinite(seconds)) return null;
     const mins = Math.floor(seconds / 60);
-    return `${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
+    return `${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor((seconds%3600)/60)).padStart(2,'0')}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;
   };
   Object.assign(live, {
     running: state === 'RUNNING' ? true : state === 'STOPPED' ? false : null,
@@ -23,7 +23,10 @@ export function applyCloudData(source) {
     // A source-reported value, NOT proof that the physical drive is connected.
     hz: machineOnline ? l.vfd?.outputHz ?? null : null,
     hzTarget: machineOnline ? l.vfd?.commandHz ?? null : null,
-    hzMin: null, hzMax: null,
+    manualHz: machineOnline ? l.vfd?.manualHz ?? null : null,
+    hzMin: machineOnline ? l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null : null,
+    // Only a configured maximum can drive the gauge, never a guessed max.
+    hzMax: machineOnline ? l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null : null,
     amps: machineOnline ? l.crusher?.motorCurrentA ?? null : null,
     ampsLimit: null,
     runtime: duration(a.runtimeAvailable ? a.runtimeSec : null),
