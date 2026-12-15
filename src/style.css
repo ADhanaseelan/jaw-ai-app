@@ -393,7 +393,8 @@ form.limits { padding: 12px; max-width: none; margin: 0; }
 .frequency-gauge .frequency-gauge-track { stroke: #e0e7e9; }
 .frequency-gauge .frequency-gauge-progress {
   stroke-dashoffset: 0;
-  transition: stroke-dasharray .65s cubic-bezier(.2, .75, .25, 1), stroke .55s ease;
+  /* Arc position is frame-animated in Gauge; only color needs CSS transition. */
+  transition: stroke .3s ease;
   will-change: stroke-dasharray;
 }
 .frequency-gauge .frequency-gauge-number {
