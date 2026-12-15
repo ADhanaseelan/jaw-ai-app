@@ -194,11 +194,15 @@ function Gauge() {
     return () => cancelAnimationFrame(frameId);
   }, [targetHz]);
 
-  const maxKnown = Number.isFinite(live.hzMax) && live.hzMax > 0;
-  const min = Number.isFinite(live.hzMin) && live.hzMin < live.hzMax ? live.hzMin : 0;
-  const hasScale = maxKnown && live.hzMax > min;
-  const percent = Number.isFinite(animatedHz) && hasScale
-    ? Math.max(0, Math.min(100, ((animatedHz - min) / (live.hzMax - min)) * 100))
+  // Source configured max wins. Older screens displayed a 52 Hz range, so
+  // use 52 Hz only as a VISUAL reference when source max is absent.
+  // This avoids a permanently empty arc without claiming a verified drive limit.
+  const configuredMax = Number.isFinite(live.hzMax) && live.hzMax > 0 ? live.hzMax : null;
+  const displayMax = configuredMax ?? 52;
+  const min = configuredMax && Number.isFinite(live.hzMin) && live.hzMin < configuredMax
+    ? live.hzMin : 0;
+  const percent = Number.isFinite(animatedHz)
+    ? Math.max(0, Math.min(100, ((animatedHz - min) / (displayMax - min)) * 100))
     : null;
   // Relative colors are visual feedback, not certified safety limits.
   const color = percent == null ? '#7f98a5'
@@ -208,7 +212,7 @@ function Gauge() {
   return (
     <div class="gauge frequency-gauge" role="img"
       aria-label={outputKnown
-        ? `Reported output ${live.hz} Hz${hasScale ? `, ${Math.round(Math.max(0, Math.min(100, ((live.hz - min) / (live.hzMax - min)) * 100)))} percent of configured ${live.hzMax} Hz scale` : ', max frequency unavailable'}`
+        ? `Reported output ${live.hz} Hz. ${configuredMax ? `Configured maximum ${configuredMax} Hz.` : 'Progress uses a 52 Hz visual reference, not a verified drive limit.'}`
         : 'Reported output frequency unavailable'}>
       <svg class="frequency-gauge-svg" viewBox="0 0 260 150" aria-hidden="true">
         <path class="frequency-gauge-track"
