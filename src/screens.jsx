@@ -156,47 +156,38 @@ export const Metric = ({ label, value, unit, note }) => (
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
 function Gauge() {
-  // Scale only against a real configured maximum from the source.
-  // Unknown max => no percentage/filled arc (never guess a machine limit).
+  // Animate the semicircle as incoming source Hz changes.
+  // Use only a real configured max for the fill percentage.
   const outputKnown = Number.isFinite(live.hz);
   const maxKnown = Number.isFinite(live.hzMax) && live.hzMax > 0;
   const min = Number.isFinite(live.hzMin) && live.hzMin < live.hzMax ? live.hzMin : 0;
-  const rangeKnown = maxKnown && live.hzMax > min;
-  const progress = outputKnown && rangeKnown
+  const hasScale = maxKnown && live.hzMax > min;
+  const percent = outputKnown && hasScale
     ? Math.max(0, Math.min(100, ((live.hz - min) / (live.hzMax - min)) * 100))
     : null;
-  // Visual operating bands, not certified machine/safety limits.
-  const progressColor = progress == null ? 'transparent'
-    : progress <= 35 ? '#27ba8b'
-    : progress <= 70 ? '#e0b94f'
-    : '#f08045';
+  // These colors describe relative fill, not confirmed safety thresholds.
+  const color = percent == null ? '#7f98a5'
+    : percent <= 35 ? '#25b987'
+    : percent <= 70 ? '#e6bb4a' : '#ef8247';
 
   return (
     <div class="gauge frequency-gauge" role="img"
       aria-label={outputKnown
-        ? `Reported output ${live.hz} hertz. ${rangeKnown ? `${Math.round(progress)} percent of configured ${live.hzMax} hertz scale.` : 'Maximum frequency unavailable.'}`
+        ? `Reported output ${live.hz} Hz${hasScale ? `, ${Math.round(percent)} percent of configured ${live.hzMax} Hz scale` : ', max frequency unavailable'}`
         : 'Reported output frequency unavailable'}>
-      <svg class="frequency-gauge-svg" viewBox="0 0 260 155" aria-hidden="true">
-        <path class="frequency-gauge-track" d="M 24 125 A 106 106 0 0 1 236 125"
-          pathLength="100" />
-        {progress != null && progress > 0 && (
-          <path class="frequency-gauge-progress" d="M 24 125 A 106 106 0 0 1 236 125"
-            pathLength="100" stroke={progressColor}
-            strokeDasharray={`${progress} 100`} />
-        )}
-        <text class="frequency-gauge-number" x="130" y="104" textAnchor="middle">
+      <svg class="frequency-gauge-svg" viewBox="0 0 260 150" aria-hidden="true">
+        <path class="frequency-gauge-track"
+          d="M 24 125 A 106 106 0 0 1 236 125" pathLength="100" />
+        <path class="frequency-gauge-progress"
+          d="M 24 125 A 106 106 0 0 1 236 125"
+          pathLength="100"
+          stroke={color}
+          strokeDasharray={`${percent ?? 0} 100`} />
+        <text class="frequency-gauge-number" x="130" y="113" textAnchor="middle">
           {outputKnown ? live.hz.toFixed(1) : '--'}
           <tspan class="frequency-gauge-unit"> Hz</tspan>
         </text>
-        <text class="frequency-gauge-label" x="130" y="126" textAnchor="middle">
-          REPORTED OUTPUT
-        </text>
       </svg>
-      <div class="frequency-gauge-details">
-        <span>{rangeKnown ? `Min ${min} Hz` : 'Min —'}</span>
-        <span>{rangeKnown && progress != null ? `${Math.round(progress)}%` : 'Scale unavailable'}</span>
-        <span>{rangeKnown ? `Max ${live.hzMax} Hz` : 'Max —'}</span>
-      </div>
     </div>
   );
 }
