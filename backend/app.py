@@ -248,11 +248,14 @@ async def ws_app(ws: WebSocket):
                 await ws.close(4401)
                 break
             if now - last_data >= 2:
-                await ws.send_text(json.dumps({**engine.snapshot(), "role": user["role"]}))
+                snapshot = {**engine.snapshot(), "role": user["role"]}
+                if user["name"] == "admin":
+                    snapshot["source"] = await asyncio.to_thread(latest_cloud_data, "plant-001")
+                await ws.send_text(json.dumps(snapshot))
                 last_data = now
             with engine.lock:
                 frame, seq, live_camera = engine.frame, engine.frame_seq, engine.online("camera", now)
-            if live_camera and frame and seq != sent_frame and now - last_frame >= 0.5:
+            if user["name"] == "admin" and live_camera and frame and seq != sent_frame and now - last_frame >= 0.5:
                 await ws.send_bytes(frame)
                 sent_frame, last_frame = seq, now
             try:  # also notices when the phone disconnects
@@ -263,3 +266,14 @@ async def ws_app(ws: WebSocket):
         pass
     finally:
         app_clients -= 1
+
+# Current plant authorization is deliberately admin-only. Multi-plant auth pending.
+from cloud_receiver import router as sync_router
+from mobile_cloud import latest_cloud_data
+app.include_router(sync_router)
+
+@app.get("/api/cloud/latest")
+def cloud_latest(user=Depends(current_user)):
+    if user["name"] != "admin":
+        raise HTTPException(403, "Plant access denied")
+    return latest_cloud_data("plant-001")
