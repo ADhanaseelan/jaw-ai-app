@@ -226,3 +226,9 @@ main > .cam { height: auto; min-height: 0; aspect-ratio: 422 / 284; }
 .login-logo.on-dark, :root[data-theme="dark"] .login-logo.on-light { display: none; }
 :root[data-theme="dark"] .login-logo.on-dark { display: block; }
 @media (orientation: landscape) and (max-height: 500px) { .brand img { height: 32px; } }
+
+/* Live mode */
+.offline { background: #fdecec; border: 1px solid #f3c9c9; color: #a32119; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.cam p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: #fff; font-size: 13px; }
+.signin:disabled { opacity: .6; }
+form.limits { padding: 12px; max-width: none; margin: 0; }

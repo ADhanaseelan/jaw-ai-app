@@ -2,7 +2,9 @@
 
 Preact + Vite + Capacitor 8. Android target API 36, minimum API 24.
 
-**Status: demo.** All data is sample data, any login works, and no command is sent to a machine.
+**Rendu mode:** `VITE_API_URL` illana **demo** (sample data, endha login-um work aagum). Address kudutha **live** (backend-la irundhu data, real login). Endha mode-laiyum machine-ku command pogaadhu.
+
+Backend run panna: [backend/README.md](backend/README.md)
 
 ## Computer-la run panna
 Node 22 venum.

@@ -3,3 +3,5 @@ dist/
 *.jks
 *.keystore
 .env
+.env.local
+.env.*.local

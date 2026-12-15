@@ -1,9 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-preact';
 import { Screen, Metric } from './screens';
 import LineChart from './LineChart';
-import { getReport, months, TODAY, FIRST_DAY } from './reportData';
-import { reasons } from './data';
+import { describe, fromServer, sampleReport, months, TODAY, FIRST_DAY } from './reportData';
+import { reasons, isSample } from './data';
+import { getReportData } from './api';
 import { downloadReport } from './report';
 
 const Tabs = ({ items, value, onChange, small }) => (
@@ -13,6 +14,32 @@ const Tabs = ({ items, value, onChange, small }) => (
     ))}
   </div>
 );
+
+// Demo: built on the phone. Live: fetched from the server and refreshed every 30 seconds.
+function useReport(mode, params) {
+  const [result, setResult] = useState({});
+  const choice = isSample ? null : describe(mode, params);
+  const key = choice ? `${mode}|${choice.days[0]}|${choice.days[choice.days.length - 1]}` : '';
+  useEffect(() => {
+    if (!key) return undefined;
+    let stopped = false;
+    const [, start, end] = key.split('|');
+    const load = () => getReportData(mode, start, end)
+      .then((data) => { if (!stopped) setResult({ key, data }); })
+      .catch((e) => { if (!stopped) setResult({ key, error: e.message }); });
+    load();
+    const timer = setInterval(load, 30000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [key]);
+  if (isSample) {
+    const report = sampleReport(mode, params, reasons);
+    return { report, message: report ? '' : 'invalid' };
+  }
+  if (!choice) return { report: null, message: 'invalid' };
+  if (result.key !== key) return { report: null, message: 'Loading report...' };
+  if (result.error) return { report: null, message: result.error };
+  return { report: fromServer(choice, result.data), message: '' };
+}
 
 const DateField = ({ label, value, onChange }) => (
   <label class="date">{label}
@@ -25,12 +52,12 @@ export default function Reports() {
   const [view, setView] = useState('Graph');
   const [day, setDay] = useState(TODAY);
   const [month, setMonth] = useState(TODAY.slice(0, 7));
-  const [from, setFrom] = useState('2026-12-01');
+  const [from, setFrom] = useState(() => (`${TODAY.slice(0, 7)}-01` < FIRST_DAY ? FIRST_DAY : `${TODAY.slice(0, 7)}-01`));
   const [to, setTo] = useState(TODAY);
   const [sort, setSort] = useState({ by: 'key', up: true });
   const [error, setError] = useState('');
 
-  const report = getReport(mode, { day, month, from, to });
+  const { report, message } = useReport(mode, { day, month, from, to });
   const sorted = report && [...report.rows].sort((a, b) => {
     const order = a[sort.by] < b[sort.by] ? -1 : a[sort.by] > b[sort.by] ? 1 : 0;
     return sort.up ? order : -order;
@@ -75,7 +102,9 @@ export default function Reports() {
       </div>
 
       {!report ? (
-        <p class="bad" role="alert">Choose valid dates. “From” must not be after “To”.</p>
+        message === 'invalid'
+          ? <p class="bad" role="alert">Choose valid dates. “From” must not be after “To”.</p>
+          : <p class="muted center" role="status">{message}</p>
       ) : (
         <>
           <div class="grid3">
@@ -90,7 +119,7 @@ export default function Reports() {
             <>
               <div class="card">
                 <h2>Production and target</h2>
-                <LineChart rows={report.rows} />
+                {report.rows.length ? <LineChart rows={report.rows} /> : <p class="muted">No data for these dates.</p>}
                 <div class="legend">
                   <span><i class="key-band" />Most downtime</span>
                   <span><i class="key-actual" />Production</span>
@@ -99,7 +128,8 @@ export default function Reports() {
               </div>
               <div class="card">
                 <h2>Downtime reasons</h2>
-                {reasons.map(([name, p]) => (
+                {!report.reasons.length && <span class="muted">No downtime recorded.</span>}
+                {report.reasons.map(([name, p]) => (
                   <div class="reason" key={name}><div class="row"><span>{name}</span><b>{p}%</b></div><div class="bar thin"><div style={{ width: `${p}%` }} /></div></div>
                 ))}
               </div>

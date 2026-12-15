@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { machine, reasons, alerts, isSample } from './data';
+import { machine, alerts, isSample, status } from './data';
 import { niceMax } from './LineChart';
 import { TODAY } from './reportData';
 
@@ -43,7 +43,7 @@ function makePdf(report, rows) {
 
   // Graph: production (blue) against target (red), in time order.
   text(40, 645, 'Production and target (t)', 13, NAVY, true);
-  const max = niceMax(Math.max(...report.rows.flatMap((r) => [r.tonnes, r.target])) * 1.05);
+  const max = niceMax(Math.max(100, ...report.rows.flatMap((r) => [r.tonnes, r.target])) * 1.05);
   const n = report.rows.length;
   const px = (i) => (n === 1 ? 312 : 80 + (i * 465) / (n - 1));
   const py = (v) => 470 + (v / max) * 155;
@@ -54,6 +54,7 @@ function makePdf(report, rows) {
   const gap = Math.max(1, Math.ceil(n / 7));
   report.rows.forEach((r, i) => { if (i % gap === 0) text(px(i) - 14, 455, r.label, 9, GREY); });
   [['target', RED], ['tonnes', BLUE]].forEach(([key, color]) => {
+    if (n === 0) return;
     if (n === 1) rect(px(0) - 3, py(report.rows[0][key]) - 3, 6, 6, color);
     else line(report.rows.map((r, i) => [px(i), py(r[key])]), color);
   });
@@ -84,16 +85,16 @@ function makePdf(report, rows) {
   };
 
   table('Production list', [[report.column, 48], ['Tonnes', 230], ['Downtime (h)', 400]], rows.map((r) => [r.label, r.tonnes.toLocaleString('en-US'), r.down]));
-  table('Downtime reasons', [['Reason', 48], ['Share', 230]], reasons.map(([k, v]) => [k, `${v}%`]));
-  // The sample alert list holds today's alerts only.
+  table('Downtime reasons', [['Reason', 48], ['Share', 230]], report.reasons.map(([k, v]) => [k, `${v}%`]));
+  // The alert list holds today's alerts only.
   if (report.mode === 'Day' && report.days[0] === TODAY) {
-    table("Today's alerts", [['Time', 48], ['Alarm name', 130], ['Type', 440]], alerts);
+    table("Today's alerts", [['Time', 48], ['Alarm name', 130], ['Type', 440]], alerts.map((a) => a.slice(0, 3)));
   }
 
-  if (isSample) {
+  if (isSample || status.simulated) {
     pages.forEach((page) => {
       ops = page;
-      text(40, 32, 'Demo report: sample data, not actual plant readings.', 9, GREY);
+      text(40, 32, 'Demo report: sample or simulated data, not actual plant readings.', 9, GREY);
     });
   }
 

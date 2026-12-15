@@ -1,7 +1,10 @@
 // SAMPLE report history. Replace dayRecord() and hourRows() with your server's data;
 // getReport() and the Reports screen can stay as they are.
-export const TODAY = '2026-12-14';
-export const FIRST_DAY = '2026-09-16';
+// In live mode setRange() moves these to the server's dates.
+const live = Boolean(import.meta.env.VITE_API_URL);
+const deviceDay = new Date().toLocaleDateString('en-CA');
+export let TODAY = live ? deviceDay : '2026-12-14';
+export let FIRST_DAY = live ? deviceDay : '2026-09-16';
 
 const DAY_TARGET = 1200;
 const HOUR_TARGET = 150;
@@ -45,35 +48,48 @@ export function daysBetween(from, to) {
   return list;
 }
 
-export const months = [...new Set(daysBetween(FIRST_DAY, TODAY).map((d) => d.slice(0, 7)))]
+const listMonths = () => [...new Set(daysBetween(FIRST_DAY, TODAY).map((d) => d.slice(0, 7)))]
   .map((value) => ({ value, label: format(`${value}-01`, { month: 'long', year: 'numeric' }) }));
+export let months = listMonths();
 
-// Returns null when the chosen dates are not usable.
-export function getReport(mode, { day, month, from, to }) {
+export function setRange(today, firstDay) {
+  if (today === TODAY && firstDay === FIRST_DAY) return;
+  TODAY = today;
+  FIRST_DAY = firstDay;
+  months = listMonths();
+}
+
+// The chosen dates and title. Returns null when the dates are not usable.
+export function describe(mode, { day, month, from, to }) {
   const inRange = (d) => d >= FIRST_DAY && d <= TODAY;
-  let days;
-  let title;
-  if (mode === 'Day') {
-    if (!inRange(day)) return null;
-    days = [day];
-    title = long(day);
-  } else if (mode === 'Month') {
-    days = daysBetween(FIRST_DAY, TODAY).filter((d) => d.startsWith(month));
-    title = months.find((m) => m.value === month).label;
-  } else {
-    if (!inRange(from) || !inRange(to) || from > to) return null;
-    days = daysBetween(from, to);
-    title = `${long(from)} to ${long(to)}`;
+  if (mode === 'Day') return inRange(day) ? { mode, days: [day], title: long(day), column: 'Time' } : null;
+  if (mode === 'Month') {
+    const days = daysBetween(FIRST_DAY, TODAY).filter((d) => d.startsWith(month));
+    const found = months.find((m) => m.value === month);
+    return found ? { mode, days, title: found.label, column: 'Date' } : null;
   }
+  if (!inRange(from) || !inRange(to) || from > to) return null;
+  return { mode, days: daysBetween(from, to), title: `${long(from)} to ${long(to)}`, column: 'Date' };
+}
+
+// Adds the server's rows (live mode) to the description of the chosen dates.
+export function fromServer(choice, data) {
+  const rows = data.rows.map((r) => ({ ...r, label: choice.mode === 'Day' ? r.key : short(r.key) }));
+  return { ...choice, rows, totals: data.totals, reasons: data.reasons };
+}
+
+// DEMO report built from the sample history.
+export function sampleReport(mode, params, reasons) {
+  const choice = describe(mode, params);
+  if (!choice) return null;
+  const { days } = choice;
+  const day = days[0];
   const records = days.map(dayRecord);
   const total = (key) => round(records.reduce((sum, r) => sum + r[key], 0));
-  const hourly = mode === 'Day';
   return {
-    mode,
-    title,
-    days,
-    column: hourly ? 'Time' : 'Date',
-    rows: hourly ? hourRows(day) : records.map((r) => ({ key: r.date, label: short(r.date), tonnes: r.tonnes, down: r.down, target: DAY_TARGET })),
+    ...choice,
+    rows: mode === 'Day' ? hourRows(day) : records.map((r) => ({ key: r.date, label: short(r.date), tonnes: r.tonnes, down: r.down, target: DAY_TARGET })),
     totals: { tonnes: total('tonnes'), run: total('run'), down: total('down') },
+    reasons,
   };
 }

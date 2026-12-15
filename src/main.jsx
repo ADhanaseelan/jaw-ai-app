@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Session, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
+import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
@@ -15,7 +16,7 @@ const store = {
 document.documentElement.dataset.theme = store.get('theme') || 'light';
 
 function App() {
-  const [user, setUser] = useState(() => store.get('user'));
+  const [user, setUser] = useState(() => (!API_URL || hasSession() ? store.get('user') : null));
   const [hash, setHash] = useState(location.hash);
 
   useEffect(() => {
@@ -24,14 +25,21 @@ function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  if (!user) {
-    // DEMO sign-in: the password is never stored or sent. Replace with your server's login.
-    return <Login onLogin={(id, keep) => { if (keep) store.set('user', id); location.replace('#dashboard'); setUser(id); }} />;
-  }
+  const logout = () => { clearSession(); store.set('user', null); location.replace('#'); setUser(null); };
+  setExpiredHandler(logout);
+  useLiveData(Boolean(user));
+
+  const signIn = async (id, password, keep) => {
+    // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.
+    const name = API_URL ? await login(id, password, keep) : id;
+    store.set('user', keep ? name : null);
+    location.replace('#dashboard');
+    setUser(name);
+  };
+  if (!user) return <Login onLogin={signIn} />;
 
   const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
   const Page = PAGES[key];
-  const logout = () => { store.set('user', null); location.replace('#'); setUser(null); };
   return (
     <Session.Provider value={{ user, onLogout: logout }}>
       <div class="shell">

@@ -1,0 +1,4 @@
+__pycache__/
+*.db
+.env
+modbus_map.json

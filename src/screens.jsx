@@ -1,7 +1,8 @@
 import { createContext } from 'preact';
 import { useContext, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
-import { isSample, machine, live, alerts, matrix, showMotorRow } from './data';
+import { isSample, machine, live, alerts, matrix, showMotorRow, status } from './data';
+import { saveSettings, useCameraFrame } from './api';
 
 const TABS = {
   dashboard: ['Dashboard', LayoutGrid],
@@ -51,6 +52,7 @@ export function Screen({ title, sub, popup, children }) {
         <UserMenu />
       </header>
       <main>
+        {status.error && <p class="offline" role="alert">{status.error}</p>}
         {title && (
           <div class="title">
             <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
@@ -91,10 +93,19 @@ export function Login({ onLogin }) {
   const [show, setShow] = useState(false);
   const [keep, setKeep] = useState(false);
   const [error, setError] = useState('');
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
     e.preventDefault();
     if (!id.trim() || !pwd) return setError('Enter your username and password.');
-    onLogin(id.trim(), keep);
+    setBusy(true);
+    setError('');
+    try {
+      await onLogin(id.trim(), pwd, keep);
+    } catch (problem) {
+      setError(problem.message);
+      setBusy(false);
+    }
+    return undefined;
   };
   return (
     <div class="shell login">
@@ -114,19 +125,30 @@ export function Login({ onLogin }) {
         </div>
         <label class="remind">Remind me next time<input type="checkbox" role="switch" class="switch" checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
         {error && <p class="bad" role="alert">{error}</p>}
-        <button class="signin">Sign In</button>
+        <button class="signin" disabled={busy}>{busy ? 'Signing in...' : 'Sign In'}</button>
         {isSample && <p class="muted center">Demo version</p>}
       </form>
     </div>
   );
 }
 
-const Feed = () => (
-  <div class="cam">
-    <img src="./feed.jpg" alt="Sample camera picture: big rock detected, 91 percent" />
-    <span>● DEMO</span>
-  </div>
-);
+function Feed() {
+  const frame = useCameraFrame();
+  if (isSample) {
+    return (
+      <div class="cam">
+        <img src="./feed.jpg" alt="Sample camera picture: big rock detected, 91 percent" />
+        <span>● DEMO</span>
+      </div>
+    );
+  }
+  return (
+    <div class="cam">
+      {frame ? <img src={frame} alt="Camera picture of the jaw mouth" /> : <p>Camera offline</p>}
+      {frame && <span>● {status.simulated ? 'SIM' : 'LIVE'}</span>}
+    </div>
+  );
+}
 
 export const Metric = ({ label, value, unit, note }) => (
   <div class="card metric"><span>{label}</span><b>{value} <i>{unit}</i></b><span>{note}</span></div>
@@ -134,26 +156,28 @@ export const Metric = ({ label, value, unit, note }) => (
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
 function Gauge() {
-  const pct = Math.max(0, Math.min(100, ((live.hz - live.hzMin) / (live.hzMax - live.hzMin)) * 100));
+  const known = live.hz != null && live.hzMax > live.hzMin;
+  const pct = known ? Math.max(0, Math.min(100, ((live.hz - live.hzMin) / (live.hzMax - live.hzMin)) * 100)) : 0;
   return (
     <div class="gauge">
       <svg aria-hidden="true" viewBox="0 0 160 86">
         <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#dde3ea" />
-        <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />
+        {pct > 0 && <path d="M10 82a70 70 0 0 1 140 0" pathLength="100" stroke="#2e9e46" stroke-dasharray={`${pct} 100`} />}
       </svg>
       <span>VFD FREQUENCY</span>
-      <b>{live.hz} <i>Hz</i></b>
+      <b>{live.hz ?? '--'} <i>Hz</i></b>
     </div>
   );
 }
 
 export function Dashboard() {
-  const pct = Math.min(100, Math.round((live.tonnes / live.target) * 100));
+  const pct = live.target ? Math.min(100, Math.round((live.tonnes / live.target) * 100)) : 0;
+  const state = live.running == null ? 'NO DATA' : live.running ? 'RUNNING' : 'STOPPED';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
       <div class={`card row state ${live.running ? '' : 'off'}`}>
-        <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {live.running ? 'RUNNING' : 'STOPPED'}</div></div>
+        <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {state}</div></div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
         <div class="stamp"><span class="muted">Updated</span><b>{live.updated}</b></div>
       </div>
@@ -161,9 +185,9 @@ export function Dashboard() {
         <a class="camlink" href="#camera" aria-label="Open camera"><Feed /></a>
         <div class="card feeder">
           <span class="muted">AI FEEDER STATUS</span>
-          <b class="state-name">{live.feeder}</b>
-          <div class="row"><span class="muted">AI Confidence</span><b>{live.confidence}%</b></div>
-          <div class="bar thin go"><div style={{ width: `${live.confidence}%` }} /></div>
+          <b class="state-name">{live.feeder ?? 'NO DATA'}</b>
+          <div class="row"><span class="muted">AI Confidence</span><b>{live.confidence ?? '--'}%</b></div>
+          <div class="bar thin go"><div style={{ width: `${live.confidence ?? 0}%` }} /></div>
         </div>
       </div>
       <div class="card vfd">
@@ -184,7 +208,7 @@ export function Dashboard() {
           <div class="big">{live.tonnes} <i>tonnes</i> <span aria-label="approximately">≈</span></div>
           <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct}%</b></div>
           <span class="muted">Target: {live.target.toLocaleString('en-US')} t</span>
-          <span class="muted">Rate: {live.tph} TPH</span>
+          <span class="muted">Rate: {live.tph ?? '--'} TPH</span>
         </div>
         <div class="card">
           <span class="muted">Machine Control</span>
@@ -193,14 +217,15 @@ export function Dashboard() {
               <li key={m} class={live.mode === m ? 'on' : ''} aria-current={live.mode === m ? 'true' : undefined}>{m === 'AUTO' ? 'Auto' : 'Manual'}</li>
             ))}
           </ul>
-          <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : 'Operator controls the feeder'}</span>
+          <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : live.mode === 'MANUAL' ? 'Operator controls the feeder' : 'No data from the machine'}</span>
         </div>
       </div>
       <div class="card latest">
         <div class="row"><h2>Latest alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
         <ul>
-          {latest.map(([time, name, type]) => (
-            <li key={time}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
+          {!latest.length && <li><span class="muted">No alerts today</span></li>}
+          {latest.map(([time, name, type, id]) => (
+            <li key={id ?? time}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
           ))}
         </ul>
       </div>
@@ -212,14 +237,14 @@ export function Alerts() {
   const count = (t) => alerts.filter((a) => a[2] === t).length;
   return (
     <Screen title="Alerts" sub="Table list and notification">
-      <div class="note"><b>Latest · {alerts[0][0]}</b><br />{alerts[0][1]}. Feeder stop suggested.<br /><a href="#camera">View camera</a></div>
+      {alerts.length > 0 && <div class="note"><b>Latest · {alerts[0][0]}</b><br />{alerts[0][1]}<br /><a href="#camera">View camera</a></div>}
       <div class="row"><h2>Alert list · today</h2><span class="muted">{count('Alarm')} alarms · {count('Warning')} warnings</span></div>
       <div class="card flush">
         <table>
           <thead><tr><th>S.No</th><th>Time</th><th>Alarm name</th><th>Type</th></tr></thead>
           <tbody>
-            {alerts.map(([time, name, type], i) => (
-              <tr key={time}><td>{i + 1}</td><td>{time}</td><td>{name}</td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td></tr>
+            {alerts.map(([time, name, type, id], i) => (
+              <tr key={id ?? time}><td>{i + 1}</td><td>{time}</td><td>{name}</td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td></tr>
             ))}
           </tbody>
         </table>
@@ -233,7 +258,9 @@ export function Camera() {
   return (
     <Screen title="Camera" sub="Live view only">
       <Feed />
-      <span class="muted center">Demo picture. The live camera is not connected yet.</span>
+      <span class="muted center">
+        {isSample ? 'Demo picture. The live camera is not connected yet.' : status.simulated ? 'Simulator picture, not the real camera.' : status.online.camera ? 'Camera connected' : 'Camera not connected'}
+      </span>
       <details class="card" open>
         <summary>Decision matrix</summary>
         <table class="small">
@@ -281,6 +308,41 @@ function Appearance({ store }) {
   );
 }
 
+const FIELDS = [
+  ['amps_limit', 'ampsLimit', 'Current limit (A)'],
+  ['hz_min', 'hzMin', 'Minimum frequency (Hz)'],
+  ['hz_target', 'hzTarget', 'Target frequency (Hz)'],
+  ['hz_max', 'hzMax', 'Maximum frequency (Hz)'],
+  ['target_tonnes', 'target', 'Daily target (tonnes)'],
+];
+
+// Live mode, admin only. These limits are used by the app and alerts; they are not sent to the PLC.
+function LimitsForm() {
+  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map(([key, from]) => [key, live[from]])));
+  const [message, setMessage] = useState('');
+  const save = async (e) => {
+    e.preventDefault();
+    setMessage('Saving...');
+    try {
+      await saveSettings(Object.fromEntries(FIELDS.map(([key]) => [key, Number(values[key])])));
+      setMessage('Saved.');
+    } catch (problem) {
+      setMessage(problem.message);
+    }
+  };
+  return (
+    <form class="card limits" onSubmit={save}>
+      {FIELDS.map(([key, , label]) => (
+        <label class="date" key={key}>{label}
+          <input type="number" inputmode="decimal" step="any" value={values[key]} onInput={(e) => { const value = e.currentTarget.value; setValues((v) => ({ ...v, [key]: value })); }} />
+        </label>
+      ))}
+      <button class="dark">Save limits</button>
+      <span class="muted" role="status">{message || 'These limits are not sent to the machine.'}</span>
+    </form>
+  );
+}
+
 export function Settings({ store }) {
   const { user } = useContext(Session);
   return (
@@ -288,14 +350,18 @@ export function Settings({ store }) {
       <h2>Appearance</h2>
       <Appearance store={store} />
       <h2>Notifications</h2>
-      <Toggle store={store} id="push" title="Push notification" note="Starts when the server is connected" />
-      <Toggle store={store} id="sound" title="Alarm sound" note="Starts when the server is connected" />
+      <Toggle store={store} id="push" title="Push notification" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
+      <Toggle store={store} id="sound" title="Alarm sound" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
       <h2>Machine limits</h2>
-      <Info title="Current limit" note="Warn above this value" value={`${live.ampsLimit} A`} />
-      <Info title="Feeder frequency" note="Minimum and maximum" value={`${live.hzMin}–${live.hzMax} Hz`} />
+      {!isSample && status.role === 'admin' && live.ampsLimit > 0 ? <LimitsForm /> : (
+        <>
+          <Info title="Current limit" note="Warn above this value" value={`${live.ampsLimit} A`} />
+          <Info title="Feeder frequency" note="Minimum and maximum" value={`${live.hzMin}–${live.hzMax} Hz`} />
+        </>
+      )}
       <h2>AI and camera</h2>
-      <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : 'Manual'} />
-      <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : 'Connected'} />
+      <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : live.mode === 'MANUAL' ? 'Manual' : 'No data'} />
+      <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : status.online.camera ? 'Connected' : 'Offline'} />
     </Screen>
   );
 }

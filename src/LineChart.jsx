@@ -25,9 +25,9 @@ export default function LineChart({ rows }) {
   const dots = rows.length <= 12;
 
   return (
-    <svg class="linechart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Production against target. Most downtime: ${rows[worst].label}.`}>
+    <svg class="linechart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Production against target.${rows[worst].down > 0 ? ` Most downtime: ${rows[worst].label}.` : ''}`}>
       <text x="4" y="11">Tonnes</text>
-      <rect class="band" x={bandX} y={TOP} width={band} height={height} />
+      {rows[worst].down > 0 && <rect class="band" x={bandX} y={TOP} width={band} height={height} />}
       {[0, 1, 2, 3, 4].map((i) => (
         <g key={i}>
           <line class="gridline" x1={LEFT} x2={W - RIGHT} y1={y((max * i) / 4)} y2={y((max * i) / 4)} />
