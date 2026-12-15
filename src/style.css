@@ -392,28 +392,26 @@ form.limits { padding: 12px; max-width: none; margin: 0; }
 }
 .frequency-gauge .frequency-gauge-track { stroke: #e0e7e9; }
 .frequency-gauge .frequency-gauge-progress {
-  transition: stroke-dasharray .35s ease-out, stroke .35s ease-out;
+  stroke-dashoffset: 0;
+  transition: stroke-dasharray .65s cubic-bezier(.2, .75, .25, 1), stroke .55s ease;
+  will-change: stroke-dasharray;
 }
 .frequency-gauge .frequency-gauge-number {
   fill: var(--ink); stroke: none; font-size: 27px;
   font-weight: 750; font-variant-numeric: tabular-nums;
 }
 .frequency-gauge .frequency-gauge-unit { font-size: 13px; font-weight: 600; }
-.frequency-gauge .frequency-gauge-label {
-  fill: var(--muted); stroke: none; font-size: 10px;
-  font-weight: 700; letter-spacing: .5px;
-}
-.frequency-gauge-details {
-  display: flex; justify-content: space-between; gap: 4px;
-  margin-top: -5px; font-size: 9px; font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
 :root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #3b505c; }
 :root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #f0f5f6; }
 @media (max-width: 370px) {
   .vfd .frequency-gauge { min-width: 115px; }
-  .frequency-gauge-details { font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .frequency-gauge .frequency-gauge-progress { transition: none; }
 }
+
+/* Keep single Hz readout clear and centered, even on narrow phones. */
+.vfd .frequency-gauge { min-width: 0; width: 100%; }
+.frequency-gauge .frequency-gauge-number { font-size: 31px; letter-spacing: -.5px; }
+.frequency-gauge .frequency-gauge-unit { font-size: 15px; letter-spacing: 0; }
+.frequency-gauge .frequency-gauge-svg { width: 100%; max-width: 230px; margin-inline: auto; }
