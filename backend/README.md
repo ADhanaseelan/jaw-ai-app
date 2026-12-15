@@ -60,8 +60,9 @@ PLC illaama gateway/ESP32 irundha: `SOURCE=push` > `POST /api/ingest/plc`.
 
 `SOURCE=sim`-la irukkumbodhu idha run panna koodadhu (simulator values mix aagum).
 
-## Cloud (AWS EC2)
-[deploy/README.md](deploy/README.md)
+## Cloud
+- AWS Lambda: [lambda/README.md](lambda/README.md)
+- AWS EC2: [deploy/README.md](deploy/README.md)
 
 ## API
 | Method | Path | Yaaru |

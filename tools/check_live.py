@@ -49,7 +49,7 @@ try:
         page.wait_for_selector(".status:has-text('RUNNING'), .status:has-text('STOPPED')")
         page.wait_for_selector(".cam img[src^='blob:']")
         first = page.inner_text(".today .card >> nth=0")
-        for _ in range(30):  # the simulator may be in a short stop
+        for _ in range(45):  # the simulator may be in a short stop
             time.sleep(1)
             if page.inner_text(".today .card >> nth=0") != first:
                 break

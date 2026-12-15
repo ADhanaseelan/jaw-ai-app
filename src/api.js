@@ -64,7 +64,7 @@ export async function refresh() {
   setRange(data.today, data.firstDay);
 }
 
-// Fetches every 2 seconds while signed in. Returns a number that changes with each update.
+// Fetches every 5 seconds while signed in and the app is on screen (saves Lambda requests). Returns a number that changes with each update.
 export function useLiveData(active) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -72,6 +72,10 @@ export function useLiveData(active) {
     let stopped = false;
     let timer;
     const poll = async () => {
+      if (document.hidden) {
+        timer = setTimeout(poll, 1000);
+        return;
+      }
       try {
         await refresh();
       } catch (error) {
@@ -81,7 +85,7 @@ export function useLiveData(active) {
       }
       if (stopped) return;
       setVersion((v) => v + 1);
-      timer = setTimeout(poll, 2000);
+      timer = setTimeout(poll, 5000);
     };
     poll();
     return () => { stopped = true; clearTimeout(timer); };
@@ -98,6 +102,10 @@ export function useCameraFrame() {
     let timer;
     let current = null;
     const poll = async () => {
+      if (document.hidden) {
+        timer = setTimeout(poll, 1000);
+        return undefined;
+      }
       let next = null;
       try {
         next = URL.createObjectURL(await (await request('/api/camera/frame')).blob());
@@ -106,7 +114,7 @@ export function useCameraFrame() {
       setUrl(next);
       if (current) URL.revokeObjectURL(current);
       current = next;
-      timer = setTimeout(poll, 1000);
+      timer = setTimeout(poll, 3000);
       return undefined;
     };
     poll();

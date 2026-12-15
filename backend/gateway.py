@@ -1,6 +1,6 @@
 """Runs on the PLANT PC when the backend is in the cloud.
 
-Reads the PLC (read only) and sends the readings to the server every 2 seconds.
+Reads the PLC (read only) and sends the readings to the server every 5 seconds (PUSH_EVERY).
     backend/.env : SERVER_URL, INGEST_KEY (same as on the server), MODBUS_HOST, MODBUS_PORT, MODBUS_UNIT
     modbus_map.json : your PLC register addresses
     python gateway.py
@@ -43,7 +43,7 @@ async def run(server, mapping, rounds=None):
                 log.warning("Server: %s", error)
         if rounds is not None:
             rounds -= 1
-        await asyncio.sleep(2)
+        await asyncio.sleep(float(config.env("PUSH_EVERY", "5")))
     client.close()
 
 

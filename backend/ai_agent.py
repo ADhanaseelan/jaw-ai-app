@@ -21,7 +21,8 @@ CLASS_TO_STATE = {
     "empty": "EMPTY",
 }
 
-SERVER = os.environ.get("SERVER_URL", "http://127.0.0.1:8000")
+SERVER = os.environ.get("SERVER_URL", "http://127.0.0.1:8000").rstrip("/")
+EVERY = float(os.environ.get("SEND_EVERY", "5"))  # seconds; fewer sends = lower cloud cost
 HEADERS = {"X-Ingest-Key": os.environ["INGEST_KEY"]}
 
 
@@ -36,7 +37,7 @@ def main():
             time.sleep(3)
             camera = cv2.VideoCapture(os.environ["CAMERA_URL"])
             continue
-        if time.time() - last_sent < 1:  # keep reading so the stream stays current
+        if time.time() - last_sent < EVERY:  # keep reading so the stream stays current
             continue
         last_sent = time.time()
 
@@ -47,8 +48,8 @@ def main():
 
         picture = result.plot()
         height, width = picture.shape[:2]
-        if width > 960:
-            picture = cv2.resize(picture, (960, int(height * 960 / width)))
+        if width > 640:
+            picture = cv2.resize(picture, (640, int(height * 640 / width)))
         jpeg = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()
 
         try:
