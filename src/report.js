@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { registerPlugin } from '@capacitor/core';
+const PdfDownload = registerPlugin('PdfDownload');
 import { machine, alerts, isSample, status } from './data';
 import { niceMax } from './LineChart';
 import { TODAY } from './reportData';
@@ -91,10 +91,10 @@ function makePdf(report, rows) {
     table("Today's alerts", [['Time', 48], ['Alarm name', 130], ['Type', 440]], alerts.map((a) => a.slice(0, 3)));
   }
 
-  if (isSample || status.simulated) {
+  if (isSample || status.simulated || status.cloudMode) {
     pages.forEach((page) => {
       ops = page;
-      text(40, 32, 'Demo report: sample or simulated data, not actual plant readings.', 9, GREY);
+      text(40, 32, status.cloudMode ? 'Report data from legacy backend, not verified against original plant.' : 'Demo report: sample or simulated data, not actual plant readings.', 9, GREY);
     });
   }
 
@@ -128,13 +128,15 @@ export async function downloadReport(report, rows) {
   const pdf = makePdf(report, rows);
   const name = `jaw-ai-${report.mode.toLowerCase()}-report-${report.days[0]}.pdf`;
   if (Capacitor.isNativePlatform()) {
-    const { uri } = await Filesystem.writeFile({ path: name, data: btoa(pdf), directory: Directory.Cache });
-    await Share.share({ title: name, files: [uri] });
+    // Save directly into the device's Downloads/JawAI folder; no share sheet.
+    const result = await PdfDownload.save({ filename: name, base64: btoa(pdf) });
+    return result.location + '/' + result.filename;
   } else {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return name;
   }
 }
