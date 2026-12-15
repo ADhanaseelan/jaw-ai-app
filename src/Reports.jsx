@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-preact';
 import { Screen, Metric } from './screens';
 import LineChart from './LineChart';
 import { describe, fromServer, sampleReport, months, TODAY, FIRST_DAY } from './reportData';
-import { reasons, isSample } from './data';
+import { reasons, isSample, status } from './data';
 import { getReportData } from './api';
 import { downloadReport } from './report';
 
@@ -56,6 +56,7 @@ export default function Reports() {
   const [to, setTo] = useState(TODAY);
   const [sort, setSort] = useState({ by: 'key', up: true });
   const [error, setError] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
 
   const { report, message } = useReport(mode, { day, month, from, to });
   const sorted = report && [...report.rows].sort((a, b) => {
@@ -63,11 +64,15 @@ export default function Reports() {
     return sort.up ? order : -order;
   });
 
-  const download = () => {
+  const download = async () => {
     setError('');
-    downloadReport(report, sorted).catch((e) => {
-      if (!/cancel/i.test(e?.message)) setError('Could not create the report. Try again.');
-    });
+    setDownloadMessage('');
+    try {
+      const destination = await downloadReport(report, sorted);
+      setDownloadMessage(`PDF saved: ${destination}`);
+    } catch (e) {
+      setError(e?.message || 'Could not save the PDF. Try again.');
+    }
   };
 
   const header = (by, label) => {
@@ -147,8 +152,10 @@ export default function Reports() {
             </div>
           )}
 
+          {status.cloudMode && <p class="muted">Report data currently comes from the legacy backend report endpoint; original plant history is not yet verified.</p>}
           {error && <p class="bad" role="alert">{error}</p>}
-          <button type="button" class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Download report (PDF)</button>
+          {downloadMessage && <p class="download-success" role="status">{downloadMessage}</p>}
+          <button type="button" class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Save PDF to Downloads</button>
         </>
       )}
     </Screen>
