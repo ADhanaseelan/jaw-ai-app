@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import { useContext, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, showMotorRow, status } from './data';
 import { useCameraFrame } from './api';
@@ -156,16 +156,51 @@ export const Metric = ({ label, value, unit, note }) => (
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
 function Gauge() {
-  // Animate the semicircle as incoming source Hz changes.
-  // Use only a real configured max for the fill percentage.
+  // Only motion changes: same layout, colors, arc and Hz readout.
+  // Animate 0 -> first source value, then smoothly between subsequent Hz readings.
   const outputKnown = Number.isFinite(live.hz);
+  const targetHz = outputKnown ? live.hz : null;
+  const [animatedHz, setAnimatedHz] = useState(() => outputKnown ? 0 : null);
+  const lastHz = useRef(outputKnown ? 0 : null);
+
+  useEffect(() => {
+    if (targetHz == null) {
+      lastHz.current = null;
+      setAnimatedHz(null);
+      return undefined;
+    }
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const startValue = Number.isFinite(lastHz.current) ? lastHz.current : 0;
+    if (reducedMotion || Math.abs(targetHz - startValue) < 0.01) {
+      lastHz.current = targetHz;
+      setAnimatedHz(targetHz);
+      return undefined;
+    }
+
+    let frameId;
+    let startTime = null;
+    const duration = 1050;
+    const tick = (now) => {
+      if (startTime == null) startTime = now;
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextHz = startValue + (targetHz - startValue) * eased;
+      lastHz.current = nextHz;
+      setAnimatedHz(nextHz);
+      if (progress < 1) frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [targetHz]);
+
   const maxKnown = Number.isFinite(live.hzMax) && live.hzMax > 0;
   const min = Number.isFinite(live.hzMin) && live.hzMin < live.hzMax ? live.hzMin : 0;
   const hasScale = maxKnown && live.hzMax > min;
-  const percent = outputKnown && hasScale
-    ? Math.max(0, Math.min(100, ((live.hz - min) / (live.hzMax - min)) * 100))
+  const percent = Number.isFinite(animatedHz) && hasScale
+    ? Math.max(0, Math.min(100, ((animatedHz - min) / (live.hzMax - min)) * 100))
     : null;
-  // These colors describe relative fill, not confirmed safety thresholds.
+  // Relative colors are visual feedback, not certified safety limits.
   const color = percent == null ? '#7f98a5'
     : percent <= 35 ? '#25b987'
     : percent <= 70 ? '#e6bb4a' : '#ef8247';
@@ -173,7 +208,7 @@ function Gauge() {
   return (
     <div class="gauge frequency-gauge" role="img"
       aria-label={outputKnown
-        ? `Reported output ${live.hz} Hz${hasScale ? `, ${Math.round(percent)} percent of configured ${live.hzMax} Hz scale` : ', max frequency unavailable'}`
+        ? `Reported output ${live.hz} Hz${hasScale ? `, ${Math.round(Math.max(0, Math.min(100, ((live.hz - min) / (live.hzMax - min)) * 100)))} percent of configured ${live.hzMax} Hz scale` : ', max frequency unavailable'}`
         : 'Reported output frequency unavailable'}>
       <svg class="frequency-gauge-svg" viewBox="0 0 260 150" aria-hidden="true">
         <path class="frequency-gauge-track"
@@ -184,7 +219,7 @@ function Gauge() {
           stroke={color}
           strokeDasharray={`${percent ?? 0} 100`} />
         <text class="frequency-gauge-number" x="130" y="113" textAnchor="middle">
-          {outputKnown ? live.hz.toFixed(1) : '--'}
+          {outputKnown && Number.isFinite(animatedHz) ? animatedHz.toFixed(1) : '--'}
           <tspan class="frequency-gauge-unit"> Hz</tspan>
         </text>
       </svg>
