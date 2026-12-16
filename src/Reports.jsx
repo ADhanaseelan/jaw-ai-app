@@ -38,7 +38,11 @@ function useReport(mode, params) {
   if (!choice) return { report: null, message: 'invalid' };
   if (result.key !== key) return { report: null, message: 'Loading report...' };
   if (result.error) return { report: null, message: result.error };
-  return { report: fromServer(choice, result.data), message: '' };
+  try {
+    return { report: fromServer(choice, result.data), message: '' };
+  } catch (error) {
+    return { report: null, message: error?.message || 'Report unavailable.' };
+  }
 }
 
 const DateField = ({ label, value, onChange }) => (
