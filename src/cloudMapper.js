@@ -33,13 +33,13 @@ export function applyCloudData(source) {
     // These are reported setpoints/values, not independently verified drive operation.
     mode: l.vfd?.mode ?? null,
     // A source-reported value, NOT proof that the physical drive is connected.
-    hz: l.vfd?.outputHz ?? null
-    hzTarget: l.vfd?.commandHz ?? null
-    manualHz: l.vfd?.manualHz ?? null
-    hzMin: l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null
+    hz: l.vfd?.outputHz ?? null,
+    hzTarget: l.vfd?.commandHz ?? null,
+    manualHz: l.vfd?.manualHz ?? null,
+    hzMin: l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null,
     // Only a configured maximum can drive the gauge, never a guessed max.
-    hzMax: l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null
-    amps: l.crusher?.motorCurrentA ?? null
+    hzMax: l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null,
+    amps: l.crusher?.motorCurrentA ?? null,
     ampsLimit: null,
     runtime: duration(a.runtimeAvailable ? a.runtimeSec : null),
     downtime: duration(a.downtimeAvailable ? a.downtimeSec : null),
