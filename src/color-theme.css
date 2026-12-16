@@ -266,35 +266,35 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   box-shadow: 0 3px 9px rgba(25, 87, 105, .18);
 }
 
-/* Nithil palette: replace blue/teal decorative accents with white + #FFBF91.
+/* Nithil palette: replace blue/teal decorative accents with white + #ffc212.
  * Status semantics (RUNNING green, STOPPED red, WARNING amber) stay unchanged. */
-:root { --navy: #473027; --amber: #ffbf91; }
+:root { --navy: #473027; --amber: #ffc212; }
 :root:not([data-theme="dark"]) header,
 :root:not([data-theme="dark"]) .hero { background: #ffffff; color: #272025; border-color: #ffdbc3; }
 :root:not([data-theme="dark"]) .shell > nav a { color: #55483f; }
 :root:not([data-theme="dark"]) .shell > nav a[aria-current="page"],
 :root:not([data-theme="dark"]) nav a[aria-current] {
-  background: #ffbf91; color: #2b1c16; border-color: #eaa577;
+  background: #ffc212; color: #2b1c16; border-color: #eaa577;
   box-shadow: 0 3px 10px rgba(158, 89, 45, .15);
 }
 :root:not([data-theme="dark"]) :is(.tab.on, .signin, .dark, .modes li.on) {
-  background: #ffbf91; border-color: #e7a879; color: #2c1d18;
+  background: #ffc212; border-color: #e7a879; color: #2c1d18;
 }
 :root:not([data-theme="dark"]) :is(.tab, .outline, .link, .title h1) { color: #6c4330; }
-:root:not([data-theme="dark"]) .primary { background: #ffbf91; border-color: #e7a879; color: #302019; }
-:root:not([data-theme="dark"]) :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffbf91; }
+:root:not([data-theme="dark"]) .primary { background: #ffc212; border-color: #e7a879; color: #302019; }
+:root:not([data-theme="dark"]) :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffc212; }
 :root:not([data-theme="dark"]) input[type="checkbox"] { accent-color: #b76a42; }
 :root:not([data-theme="dark"]) .bar:not(.go) > div { background: #eead81; }
 :root:not([data-theme="dark"]) .linechart .actual { stroke: #df9669; }
 :root:not([data-theme="dark"]) .linechart circle.actual { fill: #df9669; }
 :root:not([data-theme="dark"]) .key-actual { background: #df9669; }
-:root:not([data-theme="dark"]) .linechart .band { fill: rgba(255,191,145,.20); }
-:root:not([data-theme="dark"]) .legend .key-band { background: rgba(255,191,145,.3); }
+:root:not([data-theme="dark"]) .linechart .band { fill: rgba(255,194,18,.20); }
+:root:not([data-theme="dark"]) .legend .key-band { background: rgba(255,194,18,.3); }
 :root:not([data-theme="dark"]) .chart-tooltip rect { fill: #49332b; stroke: #f6c6a4; }
 :root:not([data-theme="dark"]) .camera-view { background: rgba(21,18,19,.90); }
 :root[data-theme="dark"] {
-  --navy: #ffbf91;
-  --amber: #ffbf91;
+  --navy: #ffc212;
+  --amber: #ffc212;
   --ink: #f8f7f6;
   --line: #393330;
 }
@@ -305,7 +305,7 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   color: #ffffff;
 }
 :root[data-theme="dark"] :is(.title h1, h2, .login h1, .state-name) { color: #ffffff; }
-:root[data-theme="dark"] :is(.title h1 em, .link, a:not(nav a)) { color: #ffbf91; }
+:root[data-theme="dark"] :is(.title h1 em, .link, a:not(nav a)) { color: #ffc212; }
 :root[data-theme="dark"] .shell > nav {
   background: linear-gradient(180deg, #171311, #0b0a0a);
   border-top-color: #594436;
@@ -314,22 +314,22 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 :root[data-theme="dark"] .shell > nav a[aria-current="page"],
 :root[data-theme="dark"] nav a[aria-current],
 :root[data-theme="dark"] :is(.tab.on, .signin, .dark, .modes li.on) {
-  background: #ffbf91;
-  border-color: #ffbf91;
+  background: #ffc212;
+  border-color: #ffc212;
   color: #261a16;
-  box-shadow: 0 4px 14px rgba(255,191,145,.14);
+  box-shadow: 0 4px 14px rgba(255,194,18,.14);
 }
-:root[data-theme="dark"] .primary { background: #ffbf91; border-color: #ffbf91; color: #261a16; }
-:root[data-theme="dark"] :is(.tab, .outline) { color: #ffbf91; border-color: #755744; }
-:root[data-theme="dark"] :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffbf91; }
-:root[data-theme="dark"] input[type="checkbox"] { accent-color: #ffbf91; }
-:root[data-theme="dark"] .bar:not(.go) > div { background: #ffbf91; }
-:root[data-theme="dark"] .linechart .actual { stroke: #ffbf91; }
-:root[data-theme="dark"] .linechart circle.actual { fill: #ffbf91; }
-:root[data-theme="dark"] .key-actual { background: #ffbf91; }
-:root[data-theme="dark"] .linechart .band { fill: rgba(255,191,145,.13); }
-:root[data-theme="dark"] .legend .key-band { background: rgba(255,191,145,.25); }
-:root[data-theme="dark"] .chart-tooltip rect { fill: #30241e; stroke: #ffbf91; }
+:root[data-theme="dark"] .primary { background: #ffc212; border-color: #ffc212; color: #261a16; }
+:root[data-theme="dark"] :is(.tab, .outline) { color: #ffc212; border-color: #755744; }
+:root[data-theme="dark"] :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffc212; }
+:root[data-theme="dark"] input[type="checkbox"] { accent-color: #ffc212; }
+:root[data-theme="dark"] .bar:not(.go) > div { background: #ffc212; }
+:root[data-theme="dark"] .linechart .actual { stroke: #ffc212; }
+:root[data-theme="dark"] .linechart circle.actual { fill: #ffc212; }
+:root[data-theme="dark"] .key-actual { background: #ffc212; }
+:root[data-theme="dark"] .linechart .band { fill: rgba(255,194,18,.13); }
+:root[data-theme="dark"] .legend .key-band { background: rgba(255,194,18,.25); }
+:root[data-theme="dark"] .chart-tooltip rect { fill: #30241e; stroke: #ffc212; }
 :root[data-theme="dark"] .date input,
 :root[data-theme="dark"] .date select { border-color: #655142; background: #211c19; }
 :root[data-theme="dark"] .card { border-color: #3e3632; }
@@ -372,9 +372,9 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   border-bottom: 1px solid #76503a;
   color: #ffffff;
 }
-:root[data-theme="dark"] .shell > header .user-btn { color: #ffbf91; }
+:root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
 
-/* Login polish: same black, white and peach visual system as the app.
+/* Login polish: same black, white and yellow-gold visual system as the app.
    Scoped to the login page; dashboard, data flow and auth stay unchanged. */
 :root[data-theme="dark"] .shell.login {
   background: #09090b;
@@ -385,18 +385,18 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 :root[data-theme="dark"] .login .field {
   background: #1c1a1b;
   border: 1px solid #493b34;
-  color: #ffbf91;
+  color: #ffc212;
   box-shadow: none;
 }
 :root[data-theme="dark"] .login .field:focus-within {
-  outline: 2px solid #ffbf91;
+  outline: 2px solid #ffc212;
   outline-offset: 1px;
-  border-color: #ffbf91;
+  border-color: #ffc212;
 }
 :root[data-theme="dark"] .login .field input {
   background: transparent;
   color: #ffffff;
-  caret-color: #ffbf91;
+  caret-color: #ffc212;
 }
 :root[data-theme="dark"] .login .field input::placeholder { color: #bbb2ad; }
 :root[data-theme="dark"] .login .eye {
@@ -406,13 +406,13 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 }
 :root[data-theme="dark"] .login .remind { color: #e6dfdb; }
 :root[data-theme="dark"] .login input[type="checkbox"].switch { background: #625953; }
-:root[data-theme="dark"] .login input[type="checkbox"].switch:checked { background: #ffbf91; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked { background: #ffc212; }
 :root[data-theme="dark"] .login input[type="checkbox"].switch:checked::after { background: #29201c; }
 :root[data-theme="dark"] .login .signin {
-  background: #ffbf91;
-  border-color: #ffbf91;
+  background: #ffc212;
+  border-color: #ffc212;
   color: #2e2019;
-  box-shadow: 0 6px 18px rgba(255,191,145,.13);
+  box-shadow: 0 6px 18px rgba(255,194,18,.13);
 }
 :root:not([data-theme="dark"]) .shell.login { background: #fffaf7; }
 :root:not([data-theme="dark"]) .login .field {
@@ -423,8 +423,31 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 :root:not([data-theme="dark"]) .login .field input { color: #30251f; }
 :root:not([data-theme="dark"]) .login .eye { color: #795841; }
 :root:not([data-theme="dark"]) .login .signin {
-  background: #ffbf91;
+  background: #ffc212;
   border-color: #e6a878;
   color: #2e2019;
 }
 :root:not([data-theme="dark"]) .login input[type="checkbox"].switch:checked { background: #da9a70; }
+
+/* Latest brand accent: #FFC212 replaces peach/orange (light + dark). */
+:root { --amber: #ffc212; }
+:root[data-theme="dark"] { --navy: #ffc212; --amber: #ffc212; }
+:root:not([data-theme="dark"]) .shell > nav a[aria-current="page"],
+:root:not([data-theme="dark"]) :is(.signin, .tab.on, .dark, .primary) {
+  background: #ffc212; border-color: #efad00; color: #231d0a;
+}
+:root[data-theme="dark"] .shell > nav a[aria-current="page"],
+:root[data-theme="dark"] :is(.signin, .tab.on, .dark, .primary) {
+  background: #ffc212; border-color: #ffc212; color: #171309;
+}
+:root[data-theme="dark"] .login .signin,
+:root:not([data-theme="dark"]) .login .signin {
+  background: #ffc212; border-color: #ffc212; color: #211908;
+}
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked,
+:root:not([data-theme="dark"]) .login input[type="checkbox"].switch:checked { background: #ffc212; }
+:root:not([data-theme="dark"]) .shell > header {
+  background: linear-gradient(180deg, #fffefa 0%, #fff4c9 100%);
+  border-bottom-color: #f6d876;
+}
+:root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
