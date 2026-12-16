@@ -26,6 +26,15 @@ MAX_FRAME = 350_000
 
 async def send_camera(ws, client):
     try:
+        # Never relay a stale cached JPEG if the original camera is no longer live.
+        camera = await client.get(SOURCE_URL + "/api/camera/status")
+        camera.raise_for_status()
+        meta = camera.json()
+        if not isinstance(meta, dict) or meta.get("cam_status") != "live":
+            return
+        age = meta.get("live_frame_age_s", meta.get("frame_age_s"))
+        if isinstance(age, (int, float)) and not (0 <= age <= 5):
+            return
         response = await client.get(SOURCE_URL + "/api/snapshot")
         response.raise_for_status()
         jpeg = response.content
