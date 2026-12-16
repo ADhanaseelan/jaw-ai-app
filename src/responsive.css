@@ -258,3 +258,29 @@ nav a span { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .connection-toast { animation: none; }
 }
+
+/* Center dashboard metric captions and values without touching alert tables or forms. */
+.centered-metrics > .metric {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+.centered-metrics > .metric > span,
+.centered-metrics > .metric > b { width: 100%; text-align: center; }
+.centered-today > .card { align-items: center; text-align: center; }
+.centered-today > .card > .row { width: 100%; }
+.centered-today .mode-status { align-items: center; width: 100%; }
+.centered-today .mode-badge { justify-content: center; }
+.centered-today > .card > .muted { text-align: center; }
+.state.row .crusher-heading { text-align: center; }
+.state.row .crusher-heading > .status { white-space: normal; }
+.state.row > .stamp { align-items: center; text-align: center; }
+.state.row > .stamp:last-child { align-items: center; text-align: center; }
+.state.row .machine-link-badge { text-align: center; }
+/* Preserve responsive wrapping and separate status meaning at narrow widths. */
+@media (max-width: 420px) {
+  .state.row .crusher-heading { flex-basis: calc(100% - 125px); }
+  .centered-metrics > .metric { padding-inline: 6px; }
+  .centered-metrics > .metric b { font-size: clamp(17px, 5vw, 24px); }
+}
