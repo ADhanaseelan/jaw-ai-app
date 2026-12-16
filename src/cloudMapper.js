@@ -16,9 +16,14 @@ export function applyCloudData(source) {
   // The UI explicitly marks stale/conflicting reports, never guessing RUNNING.
   const rawCrusherState = typeof l.crusher?.status === 'string'
     ? l.crusher.status.trim().toUpperCase() : '';
-  const state = ['RUNNING', 'STOPPED', 'WARNING', 'OFFLINE'].includes(rawCrusherState)
+  const reportedState = ['RUNNING', 'STOPPED', 'WARNING', 'OFFLINE'].includes(rawCrusherState)
     ? rawCrusherState : null;
-  const sourceConflict = machineReportedOffline && state !== null;
+  const driveStopped = String(l.vfd?.driveStatus ?? v.driveStatus ?? '').trim().toUpperCase() === 'STOPPED';
+  // Both source connection and drive feedback report stopped/offline. Do not trust
+  // the contradictory RUNNING headline as proof of physical operation.
+  // This is a monitoring inference, not an independent PLC safety interlock.
+  const state = machineReportedOffline && driveStopped ? 'OFFLINE' : reportedState;
+  const sourceConflict = reportedState === 'RUNNING' && machineReportedOffline && driveStopped;
   const detecting = l.feeder?.detecting === true;
   const machineOnline = fresh && machineReportedOnline;
   const duration = seconds => {
@@ -70,11 +75,13 @@ export function applyCloudData(source) {
     machineDataStale: !fresh,
     machineReportedOnline,
     sourceConflict,
+    sourceReportedCrusherState: reportedState,
+    siteOnline: fresh,
     sourceConnectionReported: l.connection?.online,
     vfdHardwareConnected: v.connected === true,
     online: { plc: machineOnline, ai: fresh && detecting, camera: fresh && c.cam_status === 'live' },
     // Connection-flag conflict is a data-quality notice, not proof that the crusher stopped.
-    connectionNotice: sourceConflict ? 'Source connection flag reports offline, while crusher reports ' + state + '. Verify plant telemetry.' : '',
+    connectionNotice: sourceConflict ? 'Source fields disagree: crusher reports RUNNING, but connection is offline and VFD drive reports Stopped. Crusher shown OFFLINE (unverified).' : '',
     error: !fresh ? 'Cloud data delayed — showing last reported machine status, not live telemetry'
       : machineReportedOffline && !state ? 'Source connection flag reports offline — crusher state unavailable'
       : !machineReportedOnline && !state ? 'Machine connection status unavailable'
