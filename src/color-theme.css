@@ -346,3 +346,30 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   color: #ffffff;
   border-color: #5b4135;
 }
+
+/* Requested light-peach Nithil header, preserving the white logo's readability. */
+:root:not([data-theme="dark"]) .shell > header {
+  background: linear-gradient(180deg, #fff8f3 0%, #ffeadb 100%);
+  border-bottom: 1px solid #efc8ab;
+  color: #30221d;
+}
+:root:not([data-theme="dark"]) .shell > header .brand {
+  display: inline-flex;
+  align-items: center;
+  background: #493128;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+:root:not([data-theme="dark"]) .shell > header .user-btn {
+  color: #392820;
+  background: #ffffff;
+  border: 1px solid #ecc09e;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px rgba(90, 53, 35, .10);
+}
+:root[data-theme="dark"] .shell > header {
+  background: linear-gradient(180deg, #201611 0%, #39251d 100%);
+  border-bottom: 1px solid #76503a;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .shell > header .user-btn { color: #ffbf91; }
