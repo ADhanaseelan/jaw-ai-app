@@ -338,3 +338,11 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 :root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #51433b; }
 :root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #ffffff; }
 :root[data-theme="dark"] .page-recovery { background: #171413; }
+
+/* The brand header uses the white-on-dark Nithil logo image in both modes. */
+:root:not([data-theme="dark"]) header,
+:root:not([data-theme="dark"]) .hero {
+  background: #171412;
+  color: #ffffff;
+  border-color: #5b4135;
+}
