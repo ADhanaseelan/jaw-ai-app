@@ -4,6 +4,7 @@ import { Session, Login, Dashboard, Alerts, Camera, Settings, Nav } from './scre
 import Reports from './Reports';
 import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
+import './responsive.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
 
