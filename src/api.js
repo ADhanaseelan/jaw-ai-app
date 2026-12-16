@@ -58,7 +58,8 @@ function applySnapshot(data) {
   if (data.source) {
     applyCloudData(data.source);
     status.role = data.role;
-    status.online.camera = data.source.gateway_online === true && data.online?.camera === true;
+    // The original camera is relayed separately from legacy engine camera status.
+    status.online.camera = data.source.gateway_online === true && data.source.camera_online === true;
     if (!status.online.camera) setFrame(null);
     return;
   }
@@ -80,7 +81,7 @@ export async function refresh() {
 const frameListeners = new Set();
 let frameUrl = null;
 function setFrame(url) {
-  if (frameUrl) URL.revokeObjectURL(frameUrl);
+  if (frameUrl) setTimeout(() => URL.revokeObjectURL(frameUrl), 1000);
   frameUrl = url;
   frameListeners.forEach((listener) => listener(url));
 }
