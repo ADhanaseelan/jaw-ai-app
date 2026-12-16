@@ -253,11 +253,13 @@ async def ws_app(ws: WebSocket):
                     snapshot["source"] = await asyncio.to_thread(latest_cloud_data, "plant-001")
                 await ws.send_text(json.dumps(snapshot))
                 last_data = now
-            with engine.lock:
-                frame, seq, live_camera = engine.frame, engine.frame_seq, engine.online("camera", now)
-            if user["name"] == "admin" and live_camera and frame and seq != sent_frame and now - last_frame >= 0.5:
-                await ws.send_bytes(frame)
-                sent_frame, last_frame = seq, now
+            # Cloud-source camera is separate from the legacy engine camera.
+            # Only an authorized plant user can receive the ephemeral preview.
+            if user["name"] == "admin" and now - last_frame >= 0.5:
+                camera = latest_camera_frame("plant-001")
+                if camera and camera[0] != sent_frame:
+                    await ws.send_bytes(camera[1])
+                    sent_frame, last_frame = camera[0], now, now
             try:  # also notices when the phone disconnects
                 await asyncio.wait_for(ws.receive_text(), 0.25)
             except asyncio.TimeoutError:
@@ -270,6 +272,7 @@ async def ws_app(ws: WebSocket):
 # Current plant authorization is deliberately admin-only. Multi-plant auth pending.
 from cloud_receiver import router as sync_router
 from mobile_cloud import latest_cloud_data
+from cloud_camera import latest_camera_frame
 app.include_router(sync_router)
 
 @app.get("/api/cloud/latest")
