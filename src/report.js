@@ -136,14 +136,14 @@ export async function downloadReport(report, rows) {
     // Open in a new viewer tab on web; preserve a download fallback for browsers
     // that block pop-ups. Native Android uses ACTION_VIEW after saving.
     const opened = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!opened) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // The download always starts, and the PDF also opens if pop-ups are allowed.
+    void opened;
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return name;
   }
