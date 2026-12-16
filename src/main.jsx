@@ -5,6 +5,7 @@ import Reports from './Reports';
 import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
 import './responsive.css';
+import './color-theme.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
 
