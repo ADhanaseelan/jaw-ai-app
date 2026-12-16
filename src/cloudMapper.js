@@ -11,7 +11,13 @@ export function applyCloudData(source) {
   // Camera availability must NEVER determine whether the crusher is running.
   const machineReportedOnline = l.connection?.online === true;
   const machineReportedOffline = l.connection?.online === false;
-  const state = machineReportedOnline ? l.crusher?.status : null;
+  // Crusher status is its own source field. A missing/false connection flag,
+  // camera outage or stale gateway must not overwrite a reported RUNNING state.
+  // The UI explicitly marks stale/conflicting reports, never guessing RUNNING.
+  const rawCrusherState = typeof l.crusher?.status === 'string'
+    ? l.crusher.status.trim().toUpperCase() : '';
+  const state = ['RUNNING', 'STOPPED'].includes(rawCrusherState) ? rawCrusherState : null;
+  const sourceConflict = machineReportedOffline && state !== null;
   const detecting = l.feeder?.detecting === true;
   const machineOnline = fresh && machineReportedOnline;
   const duration = seconds => {
@@ -60,9 +66,11 @@ export function applyCloudData(source) {
     syncAge: source?.age_seconds ?? null,
     machineDataStale: !fresh,
     machineReportedOnline,
+    sourceConflict,
     vfdHardwareConnected: v.connected === true,
     online: { plc: machineOnline, ai: fresh && detecting, camera: fresh && c.cam_status === 'live' },
     error: !fresh ? 'Cloud data delayed — showing last reported machine status, not live telemetry'
+      : sourceConflict ? 'Source status mismatch — crusher reports ' + state + ' but connection flag says offline'
       : machineReportedOffline ? 'Original machine connection offline'
       : !machineReportedOnline ? 'Machine connection status unavailable'
       : v.enabled && v.connected === false ? 'VFD hardware disconnected' : ''
