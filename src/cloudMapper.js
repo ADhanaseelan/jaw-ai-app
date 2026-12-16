@@ -16,7 +16,8 @@ export function applyCloudData(source) {
   // The UI explicitly marks stale/conflicting reports, never guessing RUNNING.
   const rawCrusherState = typeof l.crusher?.status === 'string'
     ? l.crusher.status.trim().toUpperCase() : '';
-  const state = ['RUNNING', 'STOPPED'].includes(rawCrusherState) ? rawCrusherState : null;
+  const state = ['RUNNING', 'STOPPED', 'WARNING', 'OFFLINE'].includes(rawCrusherState)
+    ? rawCrusherState : null;
   const sourceConflict = machineReportedOffline && state !== null;
   const detecting = l.feeder?.detecting === true;
   const machineOnline = fresh && machineReportedOnline;
@@ -27,6 +28,7 @@ export function applyCloudData(source) {
   };
   Object.assign(live, {
     // A stale snapshot is still a last-known status, not a claim of current operation.
+    crusherState: state || 'UNKNOWN',
     running: state === 'RUNNING' ? true : state === 'STOPPED' ? false : null,
     feeder: detecting ? l.feeder?.aiState ?? null : null,
     confidence: detecting ? l.feeder?.confidence ?? null : null,
