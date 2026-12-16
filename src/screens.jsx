@@ -51,14 +51,27 @@ function UserMenu() {
 }
 
 export function Screen({ title, sub, popup, children }) {
-  const notice = status.cloudMode ? status.connectionNotice || '' : '';
-  const [toast, setToast] = useState(() => notice);
+  // Announce new notices briefly without repeating them every 2-second telemetry refresh.
+  // Historical alerts are not replayed on page opening; the Alerts page retains their history.
+  const notice = [status.error, status.cloudMode ? status.connectionNotice : ''].filter(Boolean).join(' · ');
+  const newest = alerts[0];
+  const newestKey = newest ? String(newest[3] ?? newest[0] + '|' + newest[1] + '|' + newest[2]) : '';
+  const previousAlertKey = useRef(newestKey);
+  const [toast, setToast] = useState(() => notice ? { text: notice, tone: 'warning' } : null);
   useEffect(() => {
-    setToast(notice);
     if (!notice) return undefined;
-    const hide = setTimeout(() => setToast(''), 3500);
+    setToast({ text: notice, tone: 'warning' });
+    const hide = setTimeout(() => setToast(null), 2000);
     return () => clearTimeout(hide);
   }, [notice]);
+  useEffect(() => {
+    if (!newestKey || newestKey === previousAlertKey.current) return undefined;
+    previousAlertKey.current = newestKey;
+    if (newest?.[2] !== 'Alarm' && newest?.[2] !== 'Warning') return undefined;
+    setToast({ text: newest[1], tone: newest[2] === 'Alarm' ? 'alarm' : 'warning' });
+    const hide = setTimeout(() => setToast(null), 2000);
+    return () => clearTimeout(hide);
+  }, [newestKey]);
   return (
     <>
       <header>
@@ -66,8 +79,7 @@ export function Screen({ title, sub, popup, children }) {
         <UserMenu />
       </header>
       <main>
-        {status.error && <p class="offline" role="alert">{status.error}{live.updated && live.updated !== '--:--' ? ` · Last updated ${live.updated}` : ''}</p>}
-        {toast && <div class="connection-toast" role="status" aria-live="polite">{toast}</div>}
+        {toast && <div class={`connection-toast ${toast.tone}`} role="status" aria-live="polite">{toast.text}</div>}
         {title && (
           <div class="title">
             <div><h1>{title}</h1><p>{sub}</p></div>
@@ -166,7 +178,7 @@ function Feed() {
 }
 
 export const Metric = ({ label, value, unit, note }) => (
-  <div class="card metric"><span>{label}</span><b>{value} <i>{unit}</i></b><span>{note}</span></div>
+  <div class="card metric"><span>{label}</span><b>{value} <i>{unit}</i></b>{note && <span>{note}</span>}</div>
 );
 
 // Half-circle gauge: the green arc shows where the frequency sits inside its range.
@@ -265,12 +277,19 @@ export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
   const stale = status.cloudMode && status.machineDataStale === true;
   const conflicting = status.cloudMode && status.sourceConflict === true;
-  const state = live.running == null ? (status.cloudMode ? 'UNKNOWN' : 'OFFLINE') : live.running ? 'RUNNING' : 'STOPPED';
+  const state = status.cloudMode
+    ? (live.crusherState || 'UNKNOWN')
+    : live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
+  const stateTone = stale ? 'unknown' : ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
+  // Connection badge reflects the original source flag AND freshness, never camera status.
+  const sourceConnected = status.cloudMode ? status.online?.plc === true : status.online?.plc === true;
+  const connectionLabel = sourceConnected ? 'ONLINE' : 'OFFLINE';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
-      <div class={`card row state ${live.running == null ? 'unknown' : live.running ? '' : 'off'}`}>
-        <div><span class="muted">Crusher Status{stale ? ' · Last known' : conflicting ? ' · Source mismatch' : ''}</span><div class={`status ${live.running == null ? 'neutral' : stale || conflicting ? 'warn' : live.running ? 'ok' : 'bad'}`}>{live.running == null || stale || conflicting ? '—' : '●'} {state}</div>{stale && <span class="muted" role="status">Cloud updates delayed; status is not live.</span>}{conflicting && !stale && <span class="muted" role="status">Crusher report shown; connection flag requires verification.</span>}</div>
+      <div class={`card row state state-${stateTone}`}>
+        <div class="crusher-heading"><span class="muted">Crusher Status{stale ? ' · Last known' : ''}</span><div class={`status crusher-status ${stateTone}`}>{stale ? '—' : '●'} {state}</div></div>
+        <span class={`machine-link-badge ${sourceConnected ? 'connected' : 'disconnected'}`} title="Original source connection flag, not camera status" aria-label={`Machine connection ${connectionLabel}`}>Machine {connectionLabel}</span>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
         <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
       </div>
@@ -290,8 +309,8 @@ export function Dashboard() {
       </div>
       {(showMotorRow || status.cloudMode) && (
         <div class="grid2 telemetry-times">
-          <Metric label="Runtime" value={live.runtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed running time" : "Running time (HH:MM:SS)"} />
-          <Metric label="Downtime" value={live.downtime ?? "N/A"} unit="" note={status.cloudMode ? "Observed stopped time" : "Stopped time (HH:MM:SS)"} />
+          <Metric label="Runtime" value={live.runtime ?? "N/A"} unit="" note="" />
+          <Metric label="Downtime" value={live.downtime ?? "N/A"} unit="" note="" />
         </div>
       )}
       <div class="grid2 today">
@@ -304,18 +323,17 @@ export function Dashboard() {
         </div>
         <div class="card">
           <span class="muted">Machine Control</span>
-          <div class="mode-status"><span class={`mode-badge ${live.mode === 'AUTO' ? 'automatic' : live.mode === 'MANUAL' ? 'manual' : 'unknown'}`}>{live.mode === 'AUTO' ? 'AUTO' : live.mode === 'MANUAL' ? 'MANUAL' : 'NO DATA'}</span><span class="muted">Read-only status</span></div>
-          <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : live.mode === 'MANUAL' ? 'Operator controls the feeder' : 'No data from the machine'}</span>
+          <div class="mode-status"><span class={`mode-badge ${live.mode === 'AUTO' ? 'automatic' : live.mode === 'MANUAL' ? 'manual' : 'unknown'}`}>{live.mode === 'AUTO' ? 'AUTO' : live.mode === 'MANUAL' ? 'MANUAL' : 'NO DATA'}</span></div>
         </div>
       </div>
       {status.cloudMode && (
         <>
           <h2>Analytics &amp; OEE</h2>
           <div class="grid2">
-            <Metric label="Availability" value={live.availability ?? 'N/A'} unit={live.availability != null ? '%' : ''} note="Observed telemetry only" />
-            <Metric label="Performance" value={live.performance ?? 'N/A'} unit={live.performance != null ? '%' : ''} note={live.performanceNote || 'Basis unavailable'} />
-            <Metric label="Quality" value={live.quality ?? 'N/A'} unit={live.quality != null ? '%' : ''} note="Production quality" />
-            <Metric label="Overall OEE" value={live.oee ?? 'N/A'} unit={live.oee != null ? '%' : ''} note={live.oee == null ? 'Insufficient data' : 'Equipment effectiveness'} />
+            <Metric label="Availability" value={live.availability ?? 'N/A'} unit={live.availability != null ? '%' : ''} note="" />
+            <Metric label="Performance" value={live.performance ?? 'N/A'} unit={live.performance != null ? '%' : ''} note="" />
+            <Metric label="Quality" value={live.quality ?? 'N/A'} unit={live.quality != null ? '%' : ''} note="" />
+            <Metric label="Overall OEE" value={live.oee ?? 'N/A'} unit={live.oee != null ? '%' : ''} note="" />
           </div>
         </>
       )}
