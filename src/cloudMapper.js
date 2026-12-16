@@ -30,15 +30,16 @@ export function applyCloudData(source) {
     running: state === 'RUNNING' ? true : state === 'STOPPED' ? false : null,
     feeder: detecting ? l.feeder?.aiState ?? null : null,
     confidence: detecting ? l.feeder?.confidence ?? null : null,
-    mode: machineReportedOnline ? l.vfd?.mode ?? null : null,
+    // These are reported setpoints/values, not independently verified drive operation.
+    mode: l.vfd?.mode ?? null,
     // A source-reported value, NOT proof that the physical drive is connected.
-    hz: machineReportedOnline ? l.vfd?.outputHz ?? null : null,
-    hzTarget: machineReportedOnline ? l.vfd?.commandHz ?? null : null,
-    manualHz: machineReportedOnline ? l.vfd?.manualHz ?? null : null,
-    hzMin: machineReportedOnline ? l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null : null,
+    hz: l.vfd?.outputHz ?? null
+    hzTarget: l.vfd?.commandHz ?? null
+    manualHz: l.vfd?.manualHz ?? null
+    hzMin: l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null
     // Only a configured maximum can drive the gauge, never a guessed max.
-    hzMax: machineReportedOnline ? l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null : null,
-    amps: machineReportedOnline ? l.crusher?.motorCurrentA ?? null : null,
+    hzMax: l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null
+    amps: l.crusher?.motorCurrentA ?? null
     ampsLimit: null,
     runtime: duration(a.runtimeAvailable ? a.runtimeSec : null),
     downtime: duration(a.downtimeAvailable ? a.downtimeSec : null),
@@ -67,12 +68,14 @@ export function applyCloudData(source) {
     machineDataStale: !fresh,
     machineReportedOnline,
     sourceConflict,
+    sourceConnectionReported: l.connection?.online,
     vfdHardwareConnected: v.connected === true,
     online: { plc: machineOnline, ai: fresh && detecting, camera: fresh && c.cam_status === 'live' },
+    // Connection-flag conflict is a data-quality notice, not proof that the crusher stopped.
+    connectionNotice: sourceConflict ? 'Source connection flag reports offline, while crusher reports ' + state + '. Verify plant telemetry.' : '',
     error: !fresh ? 'Cloud data delayed — showing last reported machine status, not live telemetry'
-      : sourceConflict ? 'Source status mismatch — crusher reports ' + state + ' but connection flag says offline'
-      : machineReportedOffline ? 'Original machine connection offline'
-      : !machineReportedOnline ? 'Machine connection status unavailable'
+      : machineReportedOffline && !state ? 'Source connection flag reports offline — crusher state unavailable'
+      : !machineReportedOnline && !state ? 'Machine connection status unavailable'
       : v.enabled && v.connected === false ? 'VFD hardware disconnected' : ''
   });
 }
