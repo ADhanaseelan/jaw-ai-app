@@ -292,14 +292,13 @@ export function Dashboard() {
         <div class="crusher-overview-top">
           <div class="crusher-heading">
             <span class="muted">Crusher Status{status.cloudMode ? ' · Last known' : ''}</span>
-            <div class={`status crusher-status ${stateTone}`}>{stale ? '—' : '●'} {state}</div>
+            <div class={`status crusher-status ${stateTone}`}>{state}</div>
           </div>
           <div class="site-connection-group">
             <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Site-to-cloud data freshness; not proof of physical crusher operation" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
             <span class="site-updated muted">Updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
           </div>
         </div>
-        <div class="crusher-since"><span class="muted">Since</span><b>{live.since}</b></div>
       </div>
       <div class="grid2">
         <a class="camlink" href="#camera" aria-label="View full camera"><Feed /><span class="camera-view">View camera ↗</span></a>
@@ -324,7 +323,7 @@ export function Dashboard() {
       <div class="grid2 today centered-today">
         <div class="card">
           <span class="muted">Production Today</span>
-          <div class="big production-value">{live.tonnes != null && <span class="approx" aria-label="approximately">≈</span>}{live.tonnes ?? "N/A"} <i>t</i></div>
+          <div class="big production-value"><span class="approx" aria-label="approximately">≈</span>{live.tonnes ?? "N/A"} <i>t</i></div>
         </div>
         <div class="card">
           <span class="muted">Machine Control</span>
