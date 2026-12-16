@@ -61,8 +61,8 @@ const listMonths = () => [...new Set(daysBetween(FIRST_DAY, TODAY).map((d) => d.
 export let months = listMonths();
 
 export function setRange(today, firstDay) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(today || '') ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(firstDay || '') ||
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today || '') ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(firstDay || '') ||
       firstDay > today) return;
   if (today === TODAY && firstDay === FIRST_DAY) return;
   TODAY = today;
