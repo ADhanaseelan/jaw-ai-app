@@ -1,6 +1,8 @@
 package com.jawai.monitor;
 
 import android.content.ContentValues;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.net.Uri;
 import android.os.Build;
@@ -54,6 +56,18 @@ public class PdfDownloadPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("filename", filename);
             result.put("location", "Downloads/JawAI");
+            result.put("uri", uri.toString());
+            // Open saved PDF using the installed PDF viewer. If none is installed,
+            // still return success: the file remains in Downloads/JawAI.
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(uri, "application/pdf");
+                view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(view);
+                result.put("opened", true);
+            } catch (ActivityNotFoundException notInstalled) {
+                result.put("opened", false);
+            }
             call.resolve(result);
         } catch (Exception error) {
             if (uri != null) getContext().getContentResolver().delete(uri, null, null);
