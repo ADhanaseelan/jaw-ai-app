@@ -373,3 +373,58 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   color: #ffffff;
 }
 :root[data-theme="dark"] .shell > header .user-btn { color: #ffbf91; }
+
+/* Login polish: same black, white and peach visual system as the app.
+   Scoped to the login page; dashboard, data flow and auth stay unchanged. */
+:root[data-theme="dark"] .shell.login {
+  background: #09090b;
+  color: #f7f5f3;
+}
+:root[data-theme="dark"] .login h1 { color: #ffffff; }
+:root[data-theme="dark"] .login .lead { color: #c9c2be; }
+:root[data-theme="dark"] .login .field {
+  background: #1c1a1b;
+  border: 1px solid #493b34;
+  color: #ffbf91;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .login .field:focus-within {
+  outline: 2px solid #ffbf91;
+  outline-offset: 1px;
+  border-color: #ffbf91;
+}
+:root[data-theme="dark"] .login .field input {
+  background: transparent;
+  color: #ffffff;
+  caret-color: #ffbf91;
+}
+:root[data-theme="dark"] .login .field input::placeholder { color: #bbb2ad; }
+:root[data-theme="dark"] .login .eye {
+  color: #f5d4bc;
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-theme="dark"] .login .remind { color: #e6dfdb; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch { background: #625953; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked { background: #ffbf91; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked::after { background: #29201c; }
+:root[data-theme="dark"] .login .signin {
+  background: #ffbf91;
+  border-color: #ffbf91;
+  color: #2e2019;
+  box-shadow: 0 6px 18px rgba(255,191,145,.13);
+}
+:root:not([data-theme="dark"]) .shell.login { background: #fffaf7; }
+:root:not([data-theme="dark"]) .login .field {
+  background: #ffffff;
+  border: 1px solid #ecd1be;
+  color: #8d624a;
+}
+:root:not([data-theme="dark"]) .login .field input { color: #30251f; }
+:root:not([data-theme="dark"]) .login .eye { color: #795841; }
+:root:not([data-theme="dark"]) .login .signin {
+  background: #ffbf91;
+  border-color: #e6a878;
+  color: #2e2019;
+}
+:root:not([data-theme="dark"]) .login input[type="checkbox"].switch:checked { background: #da9a70; }
