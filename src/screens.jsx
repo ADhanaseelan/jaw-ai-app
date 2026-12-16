@@ -12,10 +12,16 @@ const TABS = {
   settings: ['Settings', Gear],
 };
 
+const unseenAlerts = () => {
+  try {
+    const seen = Number(localStorage.getItem('jawai-alerts-seen') || 0);
+    return Math.max(0, alerts.length - seen);
+  } catch { return 0; }
+};
 export const Nav = ({ active }) => (
   <nav>
     {Object.entries(TABS).map(([key, [label, TabIcon]]) => (
-      <a key={key} href={`#${key}`} aria-current={key === active ? 'page' : undefined}><TabIcon size={22} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span></a>
+      <a key={key} href={`#${key}`} aria-current={key === active ? 'page' : undefined}><span class="nav-icon"><TabIcon size={22} strokeWidth={1.8} aria-hidden="true" />{key === 'alerts' && active !== 'alerts' && unseenAlerts() > 0 && <span class="alert-dot" aria-label="Unseen alerts" />}</span><span>{label}</span></a>
     ))}
   </nav>
 );
@@ -52,7 +58,7 @@ export function Screen({ title, sub, popup, children }) {
         <UserMenu />
       </header>
       <main>
-        {status.error && <p class="offline" role="alert">{status.error}</p>}
+        {status.error && <p class="offline" role="alert">{status.error}{live.updated && live.updated !== '--:--' ? ` · Last updated ${live.updated}` : ''}</p>}
         {title && (
           <div class="title">
             <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
@@ -231,22 +237,38 @@ function Gauge() {
   );
 }
 
+const feederClass = (value) => {
+  const name = String(value || '').toUpperCase();
+  if (/BLOCK|BIG ROCK|METAL|FAULT/.test(name)) return 'danger';
+  if (/FULL/.test(name) && !/PART/.test(name)) return 'caution';
+  if (/PART|NORMAL|LOW/.test(name)) return 'normal';
+  return 'unknown';
+};
+const feederName = (value) => /PARTIALLY FULL/i.test(String(value)) ? 'PARTIAL' : value || 'NO DATA';
+const updateAge = () => {
+  if (!Number.isFinite(status.syncAge)) return null;
+  const seconds = Math.max(0, status.syncAge);
+  if (seconds < 60) return `${Math.round(seconds)}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
+};
+
 export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
   const state = live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
-      <div class={`card row state ${live.running ? '' : 'off'}`}>
-        <div><span class="muted">Crusher Status</span><div class={`status ${live.running ? 'ok' : 'bad'}`}>● {state}</div></div>
+      <div class={`card row state ${live.running == null ? 'unknown' : live.running ? '' : 'off'}`}>
+        <div><span class="muted">Crusher Status</span><div class={`status ${live.running == null ? 'neutral' : live.running ? 'ok' : 'bad'}`}>{live.running == null ? '—' : '●'} {state}</div></div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
-        <div class="stamp"><span class="muted">Updated</span><b>{live.updated}</b>{status.cloudMode && <span class="muted">{Number.isFinite(status.syncAge) ? `${Math.round(status.syncAge)}s behind` : "Sync age unknown"}</span>}</div>
+        <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
       </div>
       <div class="grid2">
-        <a class="camlink" href="#camera" aria-label="Open camera"><Feed /></a>
+        <a class="camlink" href="#camera" aria-label="View full camera"><Feed /><span class="camera-view">View camera ↗</span></a>
         <div class="card feeder">
           <span class="muted">AI FEEDER STATUS</span>
-          <b class="state-name">{live.feeder ?? 'NO DATA'}</b>
+          <b class={`feeder-chip ${feederClass(live.feeder)}`} title={live.feeder || 'No data'}>{feederName(live.feeder)}</b>
           <div class="row"><span class="muted">AI Confidence</span><b>{live.confidence ?? '--'}%</b></div>
           <div class="bar thin go"><div style={{ width: `${live.confidence ?? 0}%` }} /></div>
         </div>
@@ -265,18 +287,14 @@ export function Dashboard() {
       <div class="grid2 today">
         <div class="card">
           <span class="muted">Production Today</span>
-          <div class="big">{live.tonnes ?? "N/A"} <i>tonnes</i> <span aria-label="approximately">≈</span></div>
+          <div class="big">{live.tonnes != null && <span class="approx" aria-label="approximately">≈</span>}{live.tonnes ?? "N/A"} <i>tonnes</i></div>
           <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct == null ? "N/A" : `${pct}%`}</b></div>
           <span class="muted">Target: {live.target?.toLocaleString('en-US') ?? 'N/A'} t</span>
           <span class="muted">Rate: {live.tph ?? '--'} TPH</span>
         </div>
         <div class="card">
           <span class="muted">Machine Control</span>
-          <ul class="modes">
-            {['AUTO', 'MANUAL'].map((m) => (
-              <li key={m} class={live.mode === m ? 'on' : ''} aria-current={live.mode === m ? 'true' : undefined}>{m === 'AUTO' ? 'Auto' : 'Manual'}</li>
-            ))}
-          </ul>
+          <div class="mode-status"><span class={`mode-badge ${live.mode === 'AUTO' ? 'automatic' : live.mode === 'MANUAL' ? 'manual' : 'unknown'}`}>{live.mode === 'AUTO' ? 'AUTO' : live.mode === 'MANUAL' ? 'MANUAL' : 'NO DATA'}</span><span class="muted">Read-only status</span></div>
           <span class="muted">{live.mode === 'AUTO' ? 'Feeder speed is set by AI' : live.mode === 'MANUAL' ? 'Operator controls the feeder' : 'No data from the machine'}</span>
         </div>
       </div>
@@ -306,29 +324,46 @@ export function Dashboard() {
 
 export function Alerts() {
   const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState('All');
+  useEffect(() => {
+    try { localStorage.setItem('jawai-alerts-seen', String(alerts.length)); } catch { /* optional */ }
+  }, [alerts.length]);
   const pageSize = 15;
-  const totalPages = Math.max(1, Math.ceil(alerts.length / pageSize));
+  const filtered = filter === 'All' ? alerts : alerts.filter(a => a[2] === filter);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const start = (currentPage - 1) * pageSize;
-  const visibleAlerts = alerts.slice(start, start + pageSize);
+  const visibleAlerts = filtered.slice(start, start + pageSize);
   const count = (t) => alerts.filter((a) => a[2] === t).length;
   return (
     <Screen title="Alerts" sub="Recent source alert history">
-      {alerts.length > 0 && <div class="note"><b>Latest · {alerts[0][0]}</b><br />{alerts[0][1]}<br /><a href="#camera">View camera</a></div>}
-      <div class="row"><h2>Recent alert list</h2><span class="muted">{count('Alarm')} alarms · {count('Warning')} warnings</span></div>
+      {alerts.length > 0 && <div class="latest-banner"><b>Latest · {alerts[0][0]}</b><span>{alerts[0][1]}</span></div>}
+      <div class="alert-filters" role="group" aria-label="Filter alerts">
+        {['All', 'Alarm', 'Warning'].map((name) => (
+          <button type="button" key={name} class={filter === name ? 'tab on' : 'tab'}
+            aria-pressed={filter === name} onClick={() => { setFilter(name); setPage(1); }}>
+            {name} ({name === 'All' ? alerts.length : count(name)})
+          </button>
+        ))}
+      </div>
       <div class="card flush">
-        <table>
+        <table class="alerts-table">
           <thead><tr><th>S.No</th><th>Time</th><th>Alarm name</th><th>Type</th></tr></thead>
           <tbody>
             {visibleAlerts.map(([time, name, type, id], i) => (
-              <tr key={id ?? time}><td>{start + i + 1}</td><td>{time}</td><td>{name}</td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td></tr>
+              <tr key={id ?? `${time}-${i}`} class={type === 'Alarm' ? 'alarm-row' : type === 'Warning' ? 'warning-row' : 'info-row'}
+                onClick={() => { window.location.hash = 'camera'; }}
+                title="View camera" aria-label={`${name}. View camera`}>
+                <td>{start + i + 1}</td><td>{time}</td><td><a href="#camera">{name}</a></td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td>
+              </tr>
             ))}
+            {!visibleAlerts.length && <tr><td colSpan="4" class="center muted">No {filter.toLowerCase()} alerts</td></tr>}
           </tbody>
         </table>
       </div>
       <div class="card alert-pagination" role="navigation" aria-label="Alert pages">
         <button type="button" class="tab" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-        <span class="muted">Page {currentPage} of {totalPages} · {alerts.length} alerts</span>
+        <span class="muted">Page {currentPage} of {totalPages} · {filtered.length} alerts</span>
         <button type="button" class="tab" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
       </div>
       <span class="muted">Equipment: {machine.name}</span>
@@ -337,33 +372,35 @@ export function Alerts() {
 }
 
 export function Camera() {
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return undefined;
+    const key = (event) => { if (event.key === 'Escape') setFull(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [full]);
   return (
     <Screen title="Camera" sub="Live view only">
+      <button type="button" class="tab camera-full-button" onClick={() => setFull(true)}>⛶ Full screen</button>
       <Feed />
+      {full && <div class="camera-fullscreen" role="dialog" aria-modal="true" aria-label="Camera full screen">
+        <button type="button" class="camera-close" onClick={() => setFull(false)}>✕ Close</button>
+        <Feed />
+      </div>}
       <span class="muted center">
         {isSample ? 'Demo picture. The live camera is not connected yet.' : status.simulated ? 'Simulator picture, not the real camera.' : status.online.camera ? 'Camera connected' : 'Camera not connected'}
       </span>
-      <details class="card" open>
-        <summary>Decision matrix</summary>
-        <table class="small">
-          <thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
-          <tbody>
-            {matrix.map(([sees, action, hz, tone]) => (
-              <tr key={sees}><td><b>{sees}</b></td><td>{action}</td><td class={`nowrap ${tone}`}><b>{hz}</b></td></tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+
     </Screen>
   );
 }
 
-function Toggle({ store, id, title, note }) {
+function Toggle({ store, id, title, note, disabled = false }) {
   const [on, setOn] = useState(() => store.get(id) !== 'off');
   return (
-    <label class="card row">
+    <label class={`card row ${disabled ? 'toggle-disabled' : ''}`}>
       <span><b>{title}</b><br /><span class="muted">{note}</span></span>
-      <input type="checkbox" checked={on} onChange={(e) => { setOn(e.currentTarget.checked); store.set(id, e.currentTarget.checked ? 'on' : 'off'); }} />
+      <input type="checkbox" role="switch" class="switch" disabled={disabled} checked={disabled ? false : on} onChange={(e) => { setOn(e.currentTarget.checked); store.set(id, e.currentTarget.checked ? 'on' : 'off'); }} />
     </label>
   );
 }
@@ -397,9 +434,15 @@ export function Settings({ store }) {
       <h2>Appearance</h2>
       <Appearance store={store} />
       <h2>Notifications</h2>
-      <Toggle store={store} id="push" title="Push notification" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
-      <Toggle store={store} id="sound" title="Alarm sound" note={isSample ? 'Starts when the server is connected' : 'Not available yet'} />
+      <Toggle store={store} id="push" title="Push notification" note="Not available yet" disabled />
+      <Toggle store={store} id="sound" title="Alarm sound" note="Not available yet" disabled />
       <h2>AI and camera</h2>
+      <details class="card ai-behaviour"><summary>AI behaviour (reference)</summary>
+        <table class="small"><thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
+          <tbody>{matrix.map(([sees, action, hz, tone]) => (
+            <tr key={sees}><td><b>{sees}</b></td><td>{action}</td><td class={tone}><b>{hz}</b></td></tr>
+          ))}</tbody></table>
+      </details>
       <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : live.mode === 'MANUAL' ? 'Manual' : 'No data'} />
       <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : status.online.camera ? 'Connected' : 'Offline'} />
     </Screen>
