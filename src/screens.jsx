@@ -276,7 +276,6 @@ const updateAge = () => {
 export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
   const stale = status.cloudMode && status.machineDataStale === true;
-  const conflicting = status.cloudMode && status.sourceConflict === true;
   const state = status.cloudMode
     ? (live.crusherState || 'UNKNOWN')
     : live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
@@ -286,13 +285,21 @@ export function Dashboard() {
   const siteConnected = status.cloudMode ? status.siteOnline === true : status.online?.plc === true;
   const connectionLabel = siteConnected ? 'ONLINE' : 'OFFLINE';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
+  const lastSync = live.updated !== '--:--' ? live.updated : '--:--';
   return (
     <Screen>
-      <div class={`card row state state-${stateTone}`}>
-        <div class="crusher-heading"><span class="muted">Crusher Status{stale ? ' · Last known' : ''}</span><div class={`status crusher-status ${stateTone}`}>{stale ? '—' : '●'} {state}</div></div>
-        <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Fresh AWS gateway telemetry, not proof that the crusher is running" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
-        <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
-        <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
+      <div class={`card state state-${stateTone} crusher-overview`}>
+        <div class="crusher-overview-top">
+          <div class="crusher-heading">
+            <span class="muted">Crusher Status{status.cloudMode ? ' · Last known' : ''}</span>
+            <div class={`status crusher-status ${stateTone}`}>{stale ? '—' : '●'} {state}</div>
+          </div>
+          <div class="site-connection-group">
+            <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Site-to-cloud data freshness; not proof of physical crusher operation" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
+            <span class="site-updated muted">Updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
+          </div>
+        </div>
+        <div class="crusher-since"><span class="muted">Since</span><b>{live.since}</b></div>
       </div>
       <div class="grid2">
         <a class="camlink" href="#camera" aria-label="View full camera"><Feed /><span class="camera-view">View camera ↗</span></a>
@@ -317,14 +324,12 @@ export function Dashboard() {
       <div class="grid2 today centered-today">
         <div class="card">
           <span class="muted">Production Today</span>
-          <div class="big">{live.tonnes != null && <span class="approx" aria-label="approximately">≈</span>}{live.tonnes ?? "N/A"} <i>tonnes</i></div>
-          <div class="row"><div class="bar go grow"><div style={{ width: `${pct}%` }} /></div><b>{pct == null ? "N/A" : `${pct}%`}</b></div>
-          <span class="muted">Target: {live.target?.toLocaleString('en-US') ?? 'N/A'} t</span>
-          <span class="muted">Rate: {live.tph ?? '--'} TPH</span>
+          <div class="big production-value">{live.tonnes != null && <span class="approx" aria-label="approximately">≈</span>}{live.tonnes ?? "N/A"} <i>t</i></div>
         </div>
         <div class="card">
           <span class="muted">Machine Control</span>
           <div class="mode-status"><span class={`mode-badge ${live.mode === 'AUTO' ? 'automatic' : live.mode === 'MANUAL' ? 'manual' : 'unknown'}`}>{live.mode === 'AUTO' ? 'AUTO' : live.mode === 'MANUAL' ? 'MANUAL' : 'NO DATA'}</span></div>
+          <span class="muted control-sync-time">Last updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
         </div>
       </div>
       {status.cloudMode && (
