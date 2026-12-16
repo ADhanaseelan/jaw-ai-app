@@ -62,12 +62,14 @@ export default function Reports() {
     const next = new Date(Date.UTC(year, month - 1, date + diff)).toISOString().slice(0, 10);
     if (next >= FIRST_DAY && next <= TODAY) setDay(next);
   };
-  const periodNote = mode === 'Day' ? (day === TODAY ? 'today' : day)
-    : mode === 'Month' ? (months.find(m => m.value === month)?.label || month)
-    : `${from} to ${to}`;
   const [month, setMonth] = useState(TODAY.slice(0, 7));
   const [from, setFrom] = useState(() => (`${TODAY.slice(0, 7)}-01` < FIRST_DAY ? FIRST_DAY : `${TODAY.slice(0, 7)}-01`));
   const [to, setTo] = useState(TODAY);
+  // Read selected dates only AFTER their state hooks initialize. Earlier ordering
+  // crashed Month and Custom tabs with a temporal-dead-zone ReferenceError.
+  const periodNote = mode === 'Day' ? (day === TODAY ? 'today' : day)
+    : mode === 'Month' ? (months.find(m => m.value === month)?.label || month)
+    : `${from} to ${to}`;
   const [sort, setSort] = useState({ by: 'key', up: true });
   const [error, setError] = useState('');
   const [downloadMessage, setDownloadMessage] = useState('');
