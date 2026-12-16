@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-preact';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, ChevronLeft, ChevronRight } from 'lucide-preact';
 import { Screen, Metric } from './screens';
 import LineChart from './LineChart';
 import { describe, fromServer, sampleReport, months, TODAY, FIRST_DAY } from './reportData';
@@ -51,6 +51,14 @@ export default function Reports() {
   const [mode, setMode] = useState('Day');
   const [view, setView] = useState('Graph');
   const [day, setDay] = useState(TODAY);
+  const moveDay = (diff) => {
+    const [year, month, date] = day.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1, date + diff)).toISOString().slice(0, 10);
+    if (next >= FIRST_DAY && next <= TODAY) setDay(next);
+  };
+  const periodNote = mode === 'Day' ? (day === TODAY ? 'today' : day)
+    : mode === 'Month' ? (months.find(m => m.value === month)?.label || month)
+    : `${from} to ${to}`;
   const [month, setMonth] = useState(TODAY.slice(0, 7));
   const [from, setFrom] = useState(() => (`${TODAY.slice(0, 7)}-01` < FIRST_DAY ? FIRST_DAY : `${TODAY.slice(0, 7)}-01`));
   const [to, setTo] = useState(TODAY);
@@ -90,7 +98,11 @@ export default function Reports() {
       <Tabs items={['Day', 'Month', 'Custom']} value={mode} onChange={setMode} />
 
       <div class="card">
-        {mode === 'Day' && <DateField label="Date" value={day} onChange={setDay} />}
+        {mode === 'Day' && <div class="day-navigation">
+          <button type="button" class="tab day-arrow" aria-label="Previous day" onClick={() => moveDay(-1)} disabled={day <= FIRST_DAY}><ChevronLeft size={20} /></button>
+          <DateField label="Date" value={day} onChange={setDay} />
+          <button type="button" class="tab day-arrow" aria-label="Next day" onClick={() => moveDay(1)} disabled={day >= TODAY}><ChevronRight size={20} /></button>
+        </div>}
         {mode === 'Month' && (
           <label class="date">Month
             <select value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
@@ -113,9 +125,9 @@ export default function Reports() {
       ) : (
         <>
           <div class="grid3">
-            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note="total" />
-            <Metric label="Runtime" value={report.totals.run} unit="h" note="total" />
-            <Metric label="Downtime" value={report.totals.down} unit="h" note="total" />
+            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note={periodNote} />
+            <Metric label="Runtime" value={report.totals.run} unit="h" note={periodNote} />
+            <Metric label="Downtime" value={report.totals.down} unit="h" note={periodNote} />
           </div>
 
           <Tabs small items={['Graph', 'List']} value={view} onChange={setView} />
