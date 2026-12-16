@@ -132,11 +132,19 @@ export async function downloadReport(report, rows) {
     const result = await PdfDownload.save({ filename: name, base64: btoa(pdf) });
     return result.location + '/' + result.filename;
   } else {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    // Open in a new viewer tab on web; preserve a download fallback for browsers
+    // that block pop-ups. Native Android uses ACTION_VIEW after saving.
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     return name;
   }
 }
