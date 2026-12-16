@@ -102,15 +102,15 @@ const LoginLogo = () => (
 
 const LoginArt = () => (
   <svg class="art" aria-hidden="true" viewBox="0 0 260 170">
-    <circle cx="130" cy="88" r="78" fill="#e6ebf0" />
-    <rect x="86" y="14" width="88" height="150" rx="14" fill="#fff" stroke="#1c3146" stroke-width="5" />
-    <rect x="116" y="22" width="28" height="5" rx="2.5" fill="#1c3146" />
-    <path d="M100 52h16l16 52h-16zM160 52h-16l-16 52h16z" fill="#1c3146" />
-    <path d="M119 52l13-6 11 9-5 12-15 1z" fill="#9aa8b6" /><path d="M126 76l9-3 6 8-8 7-8-4z" fill="#c4ced8" />
-    <rect x="104" y="120" width="52" height="8" rx="4" fill="#c4ced8" /><rect x="104" y="136" width="52" height="12" rx="6" fill="#1c3146" />
-    <path d="M200 46l22 8v18c0 16-10 25-22 30-12-5-22-14-22-30V54z" fill="#1c3146" /><path d="M190 72l8 8 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M42 150c-2-26 8-40 22-44-2 20-8 34-22 44zM44 152c-16-8-24-22-22-40 14 6 22 20 22 40z" fill="#9aa8b6" />
-    <path d="M24 164h212" stroke="#c4ced8" stroke-width="3" stroke-linecap="round" />
+    <circle cx="130" cy="88" r="78" fill="#fff0e4" />
+    <rect x="86" y="14" width="88" height="150" rx="14" fill="#fff" stroke="#3a2924" stroke-width="5" />
+    <rect x="116" y="22" width="28" height="5" rx="2.5" fill="#3a2924" />
+    <path d="M100 52h16l16 52h-16zM160 52h-16l-16 52h16z" fill="#3a2924" />
+    <path d="M119 52l13-6 11 9-5 12-15 1z" fill="#d5a989" /><path d="M126 76l9-3 6 8-8 7-8-4z" fill="#ffd5b9" />
+    <rect x="104" y="120" width="52" height="8" rx="4" fill="#ffd5b9" /><rect x="104" y="136" width="52" height="12" rx="6" fill="#3a2924" />
+    <path d="M200 46l22 8v18c0 16-10 25-22 30-12-5-22-14-22-30V54z" fill="#3a2924" /><path d="M190 72l8 8 14-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M42 150c-2-26 8-40 22-44-2 20-8 34-22 44zM44 152c-16-8-24-22-22-40 14 6 22 20 22 40z" fill="#d5a989" />
+    <path d="M24 164h212" stroke="#ffd5b9" stroke-width="3" stroke-linecap="round" />
   </svg>
 );
 
