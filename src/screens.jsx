@@ -255,12 +255,13 @@ const updateAge = () => {
 
 export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
-  const state = live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
+  const stale = status.cloudMode && status.machineDataStale === true;
+  const state = live.running == null ? (status.cloudMode ? 'UNKNOWN' : 'OFFLINE') : live.running ? 'RUNNING' : 'STOPPED';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
       <div class={`card row state ${live.running == null ? 'unknown' : live.running ? '' : 'off'}`}>
-        <div><span class="muted">Crusher Status</span><div class={`status ${live.running == null ? 'neutral' : live.running ? 'ok' : 'bad'}`}>{live.running == null ? '—' : '●'} {state}</div></div>
+        <div><span class="muted">Crusher Status{stale ? ' · Last known' : ''}</span><div class={`status ${live.running == null ? 'neutral' : stale ? 'warn' : live.running ? 'ok' : 'bad'}`}>{live.running == null || stale ? '—' : '●'} {state}</div>{stale && <span class="muted" role="status">Cloud updates delayed; status is not live.</span>}</div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
         <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
       </div>
