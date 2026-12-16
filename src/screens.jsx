@@ -282,14 +282,15 @@ export function Dashboard() {
     : live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
   const stateTone = stale ? 'unknown' : ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
   // Connection badge reflects the original source flag AND freshness, never camera status.
-  const sourceConnected = status.cloudMode ? status.online?.plc === true : status.online?.plc === true;
-  const connectionLabel = sourceConnected ? 'ONLINE' : 'OFFLINE';
+  // This badge is app/site connectivity, not physical crusher/PLC status.
+  const siteConnected = status.cloudMode ? status.siteOnline === true : status.online?.plc === true;
+  const connectionLabel = siteConnected ? 'ONLINE' : 'OFFLINE';
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   return (
     <Screen>
       <div class={`card row state state-${stateTone}`}>
         <div class="crusher-heading"><span class="muted">Crusher Status{stale ? ' · Last known' : ''}</span><div class={`status crusher-status ${stateTone}`}>{stale ? '—' : '●'} {state}</div></div>
-        <span class={`machine-link-badge ${sourceConnected ? 'connected' : 'disconnected'}`} title="Original source connection flag, not camera status" aria-label={`Machine connection ${connectionLabel}`}>Machine {connectionLabel}</span>
+        <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Fresh AWS gateway telemetry, not proof that the crusher is running" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
         <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
       </div>
@@ -308,12 +309,12 @@ export function Dashboard() {
         <div class="stamp"><span class="muted">{status.cloudMode ? "Manual setting" : "Range"}</span><b>{status.cloudMode ? (live.manualHz != null ? `${live.manualHz} Hz` : "N/A") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b>{status.cloudMode && <span class="muted">{status.vfdHardwareConnected ? "Drive connected" : "Drive unverified"}</span>}</div>
       </div>
       {(showMotorRow || status.cloudMode) && (
-        <div class="grid2 telemetry-times">
+        <div class="grid2 telemetry-times centered-metrics">
           <Metric label="Runtime" value={live.runtime ?? "N/A"} unit="" note="" />
           <Metric label="Downtime" value={live.downtime ?? "N/A"} unit="" note="" />
         </div>
       )}
-      <div class="grid2 today">
+      <div class="grid2 today centered-today">
         <div class="card">
           <span class="muted">Production Today</span>
           <div class="big">{live.tonnes != null && <span class="approx" aria-label="approximately">≈</span>}{live.tonnes ?? "N/A"} <i>tonnes</i></div>
@@ -329,7 +330,7 @@ export function Dashboard() {
       {status.cloudMode && (
         <>
           <h2>Analytics &amp; OEE</h2>
-          <div class="grid2">
+          <div class="grid2 centered-metrics">
             <Metric label="Availability" value={live.availability ?? 'N/A'} unit={live.availability != null ? '%' : ''} note="" />
             <Metric label="Performance" value={live.performance ?? 'N/A'} unit={live.performance != null ? '%' : ''} note="" />
             <Metric label="Quality" value={live.quality ?? 'N/A'} unit={live.quality != null ? '%' : ''} note="" />
