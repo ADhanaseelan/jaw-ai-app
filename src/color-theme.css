@@ -1,0 +1,148 @@
+/*
+ * Jaw AI color refresh: color properties ONLY.
+ * Keeps every layout, font, spacing, border radius, interaction and data binding unchanged.
+ * Premium neutral/slate surfaces, restrained teal accents, safety semantic colors.
+ */
+:root {
+  --navy: #244757;
+  --amber: #e7b96b;
+  --ink: #253442;
+  --muted: #576874;
+  --line: #dce5e9;
+  --ok: #15734d;
+  --warn: #986016;
+  --bad: #b03338;
+}
+body { background-color: #f1f5f6; color: var(--ink); }
+header, .hero { background-color: #203e4c; color: #ffffff; }
+header { border-bottom-color: #385765; }
+nav, .card, .sheet, .menu, .login { background-color: #ffffff; }
+nav { border-top-color: #d7e2e5; }
+nav a { color: #617480; }
+nav a[aria-current] { background-color: #286077; color: #ffffff; }
+.card { border-color: #dce5e9; }
+.title h1, h2, .state-name, .login h1 { color: #234757; }
+.title h1 em { color: #e3a75b; }
+.muted, .lead, th, .legend, .metric { color: #576874; }
+.metric b, .big, .gauge b { color: #233743; }
+button { border-color: #2b5365; }
+.primary { background-color: #e7b96b; border-color: #e7b96b; color: #243642; }
+.signin, .dark, .tab.on, .modes li.on { background-color: #286077; border-color: #286077; color: #ffffff; }
+.outline, .tab { background-color: #ffffff; color: #244d60; border-color: #a9c0c9; }
+.link { color: #286077; }
+.chip, .mode-badge.unknown, .feeder-chip.unknown { background-color: #e8eff1; color: #51636d; }
+.plant { background-color: #ffffff; border-color: #dce5e9; }
+.field { background-color: #edf3f4; color: #526c76; }
+.field:focus-within { outline-color: #286077; }
+input[type="checkbox"] { accent-color: #286077; }
+input[type="checkbox"].switch:checked { background-color: #286077; }
+.bar { background-color: #dfe9ec; }
+.bar > div { background-color: #3e8292; }
+.bar.thin > div { background-color: #b87c27; }
+.bar.go > div, .bar.thin.go > div { background-color: #20865e; }
+.frequency-gauge .frequency-gauge-track { stroke: #d8e3e7; }
+.frequency-gauge .frequency-gauge-number { fill: #234757; }
+.linechart .actual { stroke: #3d869e; }
+.linechart .target { stroke: #dc9456; }
+.linechart circle.actual { fill: #3d869e; }
+.linechart circle.target { fill: #dc9456; }
+.linechart .band { fill: rgba(61,134,158,.12); }
+.key-actual { background-color: #3d869e; }
+.key-target { background-color: #dc9456; }
+.legend .key-band { background-color: rgba(61,134,158,.2); }
+.chart-tooltip rect { fill: #234757; stroke: #8cafb9; }
+.chart-tooltip text { fill: #ffffff; }
+.state { background-color: #e8f5ed; border-color: #b6dec5; }
+.state.off { background-color: #fff0ee; border-color: #ecc2be; }
+.state.unknown { background-color: #eaf0f2; border-color: #cad7dc; }
+.state.unknown .status.neutral { color: #586a73; }
+.status.ok, .ok { color: #15734d; }
+.status.bad, .bad { color: #b03338; }
+.warn { color: #986016; }
+.feeder-chip.normal { background-color: #dcf3e5; color: #166e46; }
+.feeder-chip.caution, .pill { background-color: #fff0d9; color: #8c5914; }
+.feeder-chip.danger { background-color: #fbe5e2; color: #aa3035; }
+.mode-badge.automatic { background-color: #dff3ea; border-color: #afd6c1; color: #176947; }
+.mode-badge.manual { background-color: #fff0dc; border-color: #e7c899; color: #875518; }
+.modes li { border-color: #dce5e9; color: #576874; }
+.note { background-color: #233f4b; color: #ffffff; }
+.note a { color: #f3cf87; }
+.suggest { border-color: #b77723; }
+.accept { background-color: #b77723; border-color: #b77723; color: #ffffff; }
+.banner, .offline { background-color: #fff0ee; border-color: #ecc4c1; color: #a63436; }
+.latest-banner { background-color: #edf3f5; border-color: #dce5e9; }
+.alert-dot { background-color: #c7363d; border-color: #ffffff; }
+.alerts-table tbody tr.alarm-row td:first-child { border-left-color: #bb3038; }
+.alerts-table tbody tr.warning-row td:first-child { border-left-color: #c18a37; }
+.download-success { color: #15734d; }
+.stamp.stale b { color: #976018; }
+.cam { background-color: #172a33; }
+.camera-view { background-color: rgba(21,45,56,.91); color: #ffffff; }
+.camera-fullscreen { background-color: #0b161b; }
+.camera-close { background-color: #e8f1f3; color: #18323e; }
+.sheet.toast { background-color: #223d49; color: #ffffff; }
+:where(button, input, select, a, summary):focus-visible { outline-color: #c58a3c; }
+
+/* Dark: same visual hierarchy in graphite/blue-grey, not saturated neon. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #75acb9;
+  --ink: #e9f1f3;
+  --muted: #b2c4cb;
+  --line: #334b54;
+  --ok: #8ad8ab;
+  --warn: #f0c381;
+  --bad: #f5a5a0;
+  --amber: #e7bb79;
+}
+:root[data-theme="dark"] body { background-color: #111d23; color: #e9f1f3; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .hero { background-color: #182d37; border-color: #334c57; }
+:root[data-theme="dark"] :is(.card, nav, .menu, .sheet, .login, .tab, .outline) { background-color: #1d303a; border-color: #334b54; color: #e9f1f3; }
+:root[data-theme="dark"] :is(h2, .title h1, .login h1, .state-name) { color: #e2eff2; }
+:root[data-theme="dark"] .title h1 em { color: #e7ba78; }
+:root[data-theme="dark"] :is(.muted, .lead, th, .legend, .metric) { color: #b2c4cb; }
+:root[data-theme="dark"] :is(.metric b, .big, .gauge b) { color: #f0f6f6; }
+:root[data-theme="dark"] nav { background-color: #192b34; border-top-color: #34515e; }
+:root[data-theme="dark"] nav a { color: #afc2ca; }
+:root[data-theme="dark"] nav a[aria-current],
+:root[data-theme="dark"] .tab.on,
+:root[data-theme="dark"] .signin,
+:root[data-theme="dark"] .dark,
+:root[data-theme="dark"] .modes li.on { background-color: #326579; border-color: #4d8598; color: #ffffff; }
+:root[data-theme="dark"] .field, :root[data-theme="dark"] .chip { background-color: #293e48; color: #d2e0e4; }
+:root[data-theme="dark"] .linechart .actual { stroke: #85c0cd; }
+:root[data-theme="dark"] .linechart .target { stroke: #e1ae75; }
+:root[data-theme="dark"] .linechart circle.actual { fill: #85c0cd; }
+:root[data-theme="dark"] .linechart circle.target { fill: #e1ae75; }
+:root[data-theme="dark"] .key-actual { background-color: #85c0cd; }
+:root[data-theme="dark"] .key-target { background-color: #e1ae75; }
+:root[data-theme="dark"] .linechart .band { fill: rgba(133,192,205,.12); }
+:root[data-theme="dark"] .legend .key-band { background-color: rgba(133,192,205,.23); }
+:root[data-theme="dark"] .state { background-color: #1e3a30; border-color: #3b6d54; }
+:root[data-theme="dark"] .state.off { background-color: #402b2c; border-color: #764849; }
+:root[data-theme="dark"] .state.unknown { background-color: #303c43; border-color: #51616b; }
+:root[data-theme="dark"] .state.unknown .status.neutral { color: #c9d5d9; }
+:root[data-theme="dark"] .status.ok { color: #96dfb5; }
+:root[data-theme="dark"] .status.bad { color: #f6a9a4; }
+:root[data-theme="dark"] .feeder-chip.normal { background-color: #20543a; color: #b8efd0; }
+:root[data-theme="dark"] .feeder-chip.caution, :root[data-theme="dark"] .pill { background-color: #514029; color: #ffe0a1; }
+:root[data-theme="dark"] .feeder-chip.danger { background-color: #572f31; color: #ffb5b2; }
+:root[data-theme="dark"] .feeder-chip.unknown, :root[data-theme="dark"] .mode-badge.unknown { background-color: #344650; color: #d8e4e7; }
+:root[data-theme="dark"] .mode-badge.automatic { background-color: #204c39; border-color: #3e7659; color: #b6e9cc; }
+:root[data-theme="dark"] .mode-badge.manual { background-color: #51402b; border-color: #866b48; color: #f9da9f; }
+:root[data-theme="dark"] .latest-banner { background-color: #293d48; border-color: #3d5560; }
+:root[data-theme="dark"] .banner,
+:root[data-theme="dark"] .offline { background-color: #402b2d; border-color: #794b4f; color: #ffc2be; }
+:root[data-theme="dark"] .note { background-color: #263e4a; color: #e9f1f3; }
+:root[data-theme="dark"] .bar { background-color: #3b515b; }
+:root[data-theme="dark"] .bar > div { background-color: #73aab9; }
+:root[data-theme="dark"] .bar.go > div,
+:root[data-theme="dark"] .bar.thin.go > div { background-color: #6fbc91; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #3c535d; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #f0f6f7; }
+:root[data-theme="dark"] .modes li { background-color: #273b45; border-color: #425a64; color: #bdcdd3; }
+:root[data-theme="dark"] .chart-tooltip rect { fill: #365466; stroke: #7c9eac; }
+:root[data-theme="dark"] .camera-close { background-color: #e3eef0; color: #1e3945; }
+:root[data-theme="dark"] .cam { background-color: #101d23; border-color: #334b54; }
+:root[data-theme="dark"] .stamp.stale b { color: #f0c381; }
