@@ -1,6 +1,6 @@
 import { render, Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Session, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
+import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
 import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
@@ -22,11 +22,16 @@ class PageErrorBoundary extends Component {
   }
   render({ children }, { error }) {
     if (!error) return children;
-    return <main class="page-recovery" role="alert">
-      <h2>Unable to show this page</h2>
-      <p class="muted">A display error occurred. The machine and cloud sync are unaffected.</p>
-      <button type="button" class="tab" onClick={() => { this.setState({ error: null }); location.hash = '#dashboard'; }}>Return to Dashboard</button>
-    </main>;
+    return <Screen title="Page unavailable" sub="This screen could not load">
+      <div class="card page-recovery" role="alert">
+        <h2>Unable to show this page</h2>
+        <p class="muted">The page encountered a display error. Other screens remain available.</p>
+        <button type="button" class="tab" onClick={() => {
+          this.setState({ error: null });
+          location.hash = '#dashboard';
+        }}>Return to Dashboard</button>
+      </div>
+    </Screen>;
   }
 }
 
