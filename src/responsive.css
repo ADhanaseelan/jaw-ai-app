@@ -151,3 +151,46 @@ nav a span { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+/* Source mismatch is a short, nonblocking toast, not a permanent banner. */
+.connection-toast {
+  position: fixed;
+  z-index: 40;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 560px;
+  padding: 12px 16px;
+  background: #edf3f5;
+  color: #253f4e;
+  border: 1px solid #b5cbd3;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(17, 39, 48, .18);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: connection-toast-enter .2s ease-out;
+}
+@keyframes connection-toast-enter {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+:root[data-theme="dark"] .connection-toast {
+  background: #293e48;
+  color: #e9f1f3;
+  border-color: #527581;
+}
+/* SVG measures the single Hz string and centers it at the gauge midpoint. */
+.frequency-gauge .frequency-gauge-number {
+  font-size: 26px;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 359px) {
+  .frequency-gauge .frequency-gauge-number { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-toast { animation: none; }
+}
