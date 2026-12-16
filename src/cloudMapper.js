@@ -7,27 +7,32 @@ export function applyCloudData(source) {
   const l = read('live') || {}, a = read('analytics') || {};
   const o = read('oee') || {}, v = read('vfd') || {}, c = read('camera') || {};
   const fresh = source?.gateway_online === true;
-  const machineOnline = fresh && l.connection?.online === true;
-  const state = machineOnline ? l.crusher?.status : null;
-  const detecting = fresh && l.feeder?.detecting === true;
+  // Distinguish last-reported machine state from freshness of the AWS gateway.
+  // Camera availability must NEVER determine whether the crusher is running.
+  const machineReportedOnline = l.connection?.online === true;
+  const machineReportedOffline = l.connection?.online === false;
+  const state = machineReportedOnline ? l.crusher?.status : null;
+  const detecting = l.feeder?.detecting === true;
+  const machineOnline = fresh && machineReportedOnline;
   const duration = seconds => {
     if (!Number.isFinite(seconds)) return null;
     const mins = Math.floor(seconds / 60);
     return `${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor((seconds%3600)/60)).padStart(2,'0')}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;
   };
   Object.assign(live, {
+    // A stale snapshot is still a last-known status, not a claim of current operation.
     running: state === 'RUNNING' ? true : state === 'STOPPED' ? false : null,
     feeder: detecting ? l.feeder?.aiState ?? null : null,
     confidence: detecting ? l.feeder?.confidence ?? null : null,
-    mode: machineOnline ? l.vfd?.mode ?? null : null,
+    mode: machineReportedOnline ? l.vfd?.mode ?? null : null,
     // A source-reported value, NOT proof that the physical drive is connected.
-    hz: machineOnline ? l.vfd?.outputHz ?? null : null,
-    hzTarget: machineOnline ? l.vfd?.commandHz ?? null : null,
-    manualHz: machineOnline ? l.vfd?.manualHz ?? null : null,
-    hzMin: machineOnline ? l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null : null,
+    hz: machineReportedOnline ? l.vfd?.outputHz ?? null : null,
+    hzTarget: machineReportedOnline ? l.vfd?.commandHz ?? null : null,
+    manualHz: machineReportedOnline ? l.vfd?.manualHz ?? null : null,
+    hzMin: machineReportedOnline ? l.vfd?.minHz ?? l.vfd?.manualMinHz ?? null : null,
     // Only a configured maximum can drive the gauge, never a guessed max.
-    hzMax: machineOnline ? l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null : null,
-    amps: machineOnline ? l.crusher?.motorCurrentA ?? null : null,
+    hzMax: machineReportedOnline ? l.vfd?.manualMaxHz ?? l.vfd?.maxHz ?? null : null,
+    amps: machineReportedOnline ? l.crusher?.motorCurrentA ?? null : null,
     ampsLimit: null,
     runtime: duration(a.runtimeAvailable ? a.runtimeSec : null),
     downtime: duration(a.downtimeAvailable ? a.downtimeSec : null),
@@ -53,10 +58,13 @@ export function applyCloudData(source) {
   Object.assign(status, {
     cloudMode: true, simulated: false,
     syncAge: source?.age_seconds ?? null,
+    machineDataStale: !fresh,
+    machineReportedOnline,
     vfdHardwareConnected: v.connected === true,
-    online: { plc: machineOnline, ai: detecting, camera: fresh && c.cam_status === 'live' },
-    error: !fresh ? 'Gateway offline — last synchronized snapshot is stale'
-      : !machineOnline ? 'Original machine connection offline'
+    online: { plc: machineOnline, ai: fresh && detecting, camera: fresh && c.cam_status === 'live' },
+    error: !fresh ? 'Cloud data delayed — showing last reported machine status, not live telemetry'
+      : machineReportedOffline ? 'Original machine connection offline'
+      : !machineReportedOnline ? 'Machine connection status unavailable'
       : v.enabled && v.connected === false ? 'VFD hardware disconnected' : ''
   });
 }
