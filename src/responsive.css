@@ -284,3 +284,29 @@ nav a span { min-width: 0; }
   .centered-metrics > .metric { padding-inline: 6px; }
   .centered-metrics > .metric b { font-size: clamp(17px, 5vw, 24px); }
 }
+
+/* Dashboard sketch refinement — grouping and hierarchy without changing data sources. */
+.crusher-overview { display: flex; flex-direction: column; gap: 14px; }
+.crusher-overview-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.crusher-overview .crusher-heading { text-align: left; min-width: 0; }
+.crusher-overview .crusher-status { line-height: 1.2; }
+.crusher-overview .site-connection-group {
+  display: flex; flex-direction: column; align-items: flex-end;
+  justify-content: flex-start; gap: 8px; min-width: 0; text-align: right;
+}
+.crusher-overview .site-updated { font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.crusher-overview .crusher-since { display: flex; flex-direction: column; gap: 4px; text-align: left; font-variant-numeric: tabular-nums; }
+.crusher-overview .crusher-since b { font-size: clamp(14px, 3.8vw, 17px); }
+.centered-metrics.telemetry-times > .metric { gap: 18px; min-height: 126px; }
+.centered-metrics.telemetry-times > .metric > b { font-size: clamp(20px, 5.4vw, 26px); }
+.centered-today > .card { justify-content: center; gap: 16px; }
+.centered-today .production-value { font-size: clamp(25px, 7vw, 34px); line-height: 1.2; }
+.centered-today .production-value i { font-size: .65em; font-style: normal; font-weight: 650; }
+.centered-today .mode-badge { padding: 13px 22px; min-width: 90px; font-size: clamp(17px, 4.6vw, 21px); }
+.centered-today .control-sync-time { font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) {
+  .crusher-overview-top { grid-template-columns: minmax(0, 1fr); }
+  .crusher-overview .site-connection-group { align-items: flex-start; text-align: left; }
+  .centered-metrics.telemetry-times > .metric { gap: 13px; }
+  .centered-today > .card { gap: 12px; }
+}
