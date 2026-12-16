@@ -61,7 +61,7 @@ export function Screen({ title, sub, popup, children }) {
         {status.error && <p class="offline" role="alert">{status.error}{live.updated && live.updated !== '--:--' ? ` · Last updated ${live.updated}` : ''}</p>}
         {title && (
           <div class="title">
-            <div><h1>{title}<em aria-hidden="true"> /</em></h1><p>{sub}</p></div>
+            <div><h1>{title}</h1><p>{sub}</p></div>
           </div>
         )}
         {children}
