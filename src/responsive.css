@@ -387,3 +387,39 @@ html, body, #app { height: 100%; min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .shell > nav a { transition: none; }
 }
+
+/* Balanced login composition on Android phones and tablets. */
+.shell.login { height: 100dvh; overflow-y: auto; overflow-x: hidden; }
+.login form {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: max(20px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(11px, 1.6dvh, 18px);
+}
+.login .login-logo { width: min(220px, 68vw); max-height: 105px; object-fit: contain; }
+.login .art { display: block; align-self: center; width: min(100%, 275px); height: auto; max-height: min(24dvh, 205px); }
+.login h1 { line-height: 1.12; margin-top: 3px; }
+.login .lead { line-height: 1.45; }
+.login .field { min-height: 56px; gap: 12px; }
+.login .field input { width: 100%; font-size: 16px; }
+.login .field .eye { flex: 0 0 42px; min-width: 42px; }
+.login .signin { width: 100%; min-height: 54px; }
+@media (max-height: 730px) {
+  .login form { justify-content: flex-start; gap: 10px; }
+  .login .login-logo { max-height: 75px; }
+  .login .art { max-height: 150px; }
+}
+@media (max-width: 359px) {
+  .login form { padding-inline: 16px; }
+  .login .art { max-height: 140px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .login form { min-height: auto; justify-content: flex-start; }
+  .login .art { max-height: 100px; }
+}
