@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 import config
+from cloud_camera import update_camera_frame
 
 router = APIRouter()
 DB_PATH = Path(__file__).with_name("cloud_data.db")
@@ -41,7 +42,20 @@ async def sync_receiver(ws:WebSocket):
     await ws.accept()
     try:
         while True:
-            raw = await ws.receive_text()
+            message = await ws.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+            if message.get("bytes") is not None:
+                try:
+                    update_camera_frame("plant-001", message["bytes"])
+                    await ws.send_json({"status": "camera_ack"})
+                except ValueError:
+                    await ws.send_json({"status": "camera_error"})
+                continue
+            raw = message.get("text")
+            if not isinstance(raw, str):
+                await ws.close(code=1003)
+                return
             if len(raw.encode())>1_000_000:
                 await ws.close(code=1009)
                 return
