@@ -1,4 +1,4 @@
-import { render } from 'preact';
+import { render, Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Session, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
@@ -8,6 +8,27 @@ import './responsive.css';
 import './color-theme.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
+
+class PageErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    console.error('Jaw AI page render error', error);
+  }
+  render({ children }, { error }) {
+    if (!error) return children;
+    return <main class="page-recovery" role="alert">
+      <h2>Unable to show this page</h2>
+      <p class="muted">A display error occurred. The machine and cloud sync are unaffected.</p>
+      <button type="button" class="tab" onClick={() => { this.setState({ error: null }); location.hash = '#dashboard'; }}>Return to Dashboard</button>
+    </main>;
+  }
+}
 
 // The browser and Android storage can fail; the app must still open.
 const store = {
@@ -45,7 +66,9 @@ function App() {
   return (
     <Session.Provider value={{ user, onLogout: logout }}>
       <div class="shell">
-        <Page key={key} store={store} />
+        <PageErrorBoundary key={key}>
+          <Page store={store} />
+        </PageErrorBoundary>
         <Nav active={key} />
       </div>
     </Session.Provider>
