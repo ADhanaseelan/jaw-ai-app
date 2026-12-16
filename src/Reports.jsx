@@ -43,7 +43,9 @@ function useReport(mode, params) {
 
 const DateField = ({ label, value, onChange }) => (
   <label class="date">{label}
-    <input type="date" min={FIRST_DAY} max={TODAY} value={value} onInput={(e) => onChange(e.currentTarget.value)} />
+    <input type="date" min={FIRST_DAY} max={TODAY} value={value}
+      onInput={(e) => { if (e.currentTarget.value) onChange(e.currentTarget.value); }}
+      onChange={(e) => { if (e.currentTarget.value) onChange(e.currentTarget.value); }} />
   </label>
 );
 
@@ -72,14 +74,19 @@ export default function Reports() {
     return sort.up ? order : -order;
   });
 
+  const [downloading, setDownloading] = useState(false);
   const download = async () => {
+    if (!report || downloading) return;
+    setDownloading(true);
     setError('');
     setDownloadMessage('');
     try {
       const destination = await downloadReport(report, sorted);
       setDownloadMessage(`PDF saved: ${destination}`);
     } catch (e) {
-      setError(e?.message || 'Could not save the PDF. Try again.');
+      setError(e?.message || 'Could not save or open the PDF.');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -105,9 +112,9 @@ export default function Reports() {
         </div>}
         {mode === 'Month' && (
           <label class="date">Month
-            <select value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
-              {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <input type="month" min={FIRST_DAY.slice(0, 7)} max={TODAY.slice(0, 7)}
+              value={month} onInput={(e) => { if (e.currentTarget.value) setMonth(e.currentTarget.value); }}
+              onChange={(e) => { if (e.currentTarget.value) setMonth(e.currentTarget.value); }} />
           </label>
         )}
         {mode === 'Custom' && (
@@ -164,10 +171,10 @@ export default function Reports() {
             </div>
           )}
 
-          {status.cloudMode && <p class="muted">Report data currently comes from the legacy backend report endpoint; original plant history is not yet verified.</p>}
+          {status.cloudMode && <p class="muted">These reports use the existing server report endpoint. Historical factory telemetry is not yet confirmed; displayed figures must not be treated as verified production data.</p>}
           {error && <p class="bad" role="alert">{error}</p>}
           {downloadMessage && <p class="download-success" role="status">{downloadMessage}</p>}
-          <button type="button" class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Save PDF to Downloads</button>
+          <button type="button" class="dark" onClick={download} disabled={downloading}><Download size={18} aria-hidden="true" /> {downloading ? 'Preparing PDF…' : 'Download & Open PDF'}</button>
         </>
       )}
     </Screen>
