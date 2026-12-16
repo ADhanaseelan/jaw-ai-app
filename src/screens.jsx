@@ -59,6 +59,7 @@ export function Screen({ title, sub, popup, children }) {
       </header>
       <main>
         {status.error && <p class="offline" role="alert">{status.error}{live.updated && live.updated !== '--:--' ? ` · Last updated ${live.updated}` : ''}</p>}
+        {status.cloudMode && status.connectionNotice && <p class="latest-banner" role="status">{status.connectionNotice}</p>}
         {title && (
           <div class="title">
             <div><h1>{title}</h1><p>{sub}</p></div>
@@ -262,7 +263,7 @@ export function Dashboard() {
   return (
     <Screen>
       <div class={`card row state ${live.running == null ? 'unknown' : live.running ? '' : 'off'}`}>
-        <div><span class="muted">Crusher Status{stale ? ' · Last known' : conflicting ? ' · Source mismatch' : ''}</span><div class={`status ${live.running == null ? 'neutral' : stale || conflicting ? 'warn' : live.running ? 'ok' : 'bad'}`}>{live.running == null || stale || conflicting ? '—' : '●'} {state}</div>{stale && <span class="muted" role="status">Cloud updates delayed; status is not live.</span>}{conflicting && !stale && <span class="muted" role="status">Crusher and connection fields disagree; check source data.</span>}</div>
+        <div><span class="muted">Crusher Status{stale ? ' · Last known' : conflicting ? ' · Source mismatch' : ''}</span><div class={`status ${live.running == null ? 'neutral' : stale || conflicting ? 'warn' : live.running ? 'ok' : 'bad'}`}>{live.running == null || stale || conflicting ? '—' : '●'} {state}</div>{stale && <span class="muted" role="status">Cloud updates delayed; status is not live.</span>}{conflicting && !stale && <span class="muted" role="status">Crusher report shown; connection flag requires verification.</span>}</div>
         <div class="stamp"><span class="muted">Since</span><b>{live.since}</b></div>
         <div class={`stamp ${status.cloudMode && Number.isFinite(status.syncAge) && status.syncAge > 60 ? 'stale' : ''}`}><span class="muted">Updated</span><b>{status.cloudMode && updateAge() ? updateAge() : live.updated}</b>{status.cloudMode && <span class="muted">{live.updated !== '--:--' ? live.updated : 'Last sync unavailable'}</span>}</div>
       </div>
