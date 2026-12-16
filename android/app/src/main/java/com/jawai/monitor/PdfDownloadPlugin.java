@@ -65,7 +65,8 @@ public class PdfDownloadPlugin extends Plugin {
                 view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(view);
                 result.put("opened", true);
-            } catch (ActivityNotFoundException notInstalled) {
+            } catch (Exception viewerUnavailable) {
+                // Viewer launch errors must not undo a successfully saved download.
                 result.put("opened", false);
             }
             call.resolve(result);
