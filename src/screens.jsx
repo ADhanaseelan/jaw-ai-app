@@ -51,6 +51,14 @@ function UserMenu() {
 }
 
 export function Screen({ title, sub, popup, children }) {
+  const notice = status.cloudMode ? status.connectionNotice || '' : '';
+  const [toast, setToast] = useState(() => notice);
+  useEffect(() => {
+    setToast(notice);
+    if (!notice) return undefined;
+    const hide = setTimeout(() => setToast(''), 3500);
+    return () => clearTimeout(hide);
+  }, [notice]);
   return (
     <>
       <header>
@@ -59,7 +67,7 @@ export function Screen({ title, sub, popup, children }) {
       </header>
       <main>
         {status.error && <p class="offline" role="alert">{status.error}{live.updated && live.updated !== '--:--' ? ` · Last updated ${live.updated}` : ''}</p>}
-        {status.cloudMode && status.connectionNotice && <p class="latest-banner" role="status">{status.connectionNotice}</p>}
+        {toast && <div class="connection-toast" role="status" aria-live="polite">{toast}</div>}
         {title && (
           <div class="title">
             <div><h1>{title}</h1><p>{sub}</p></div>
@@ -230,8 +238,7 @@ function Gauge() {
           stroke={color}
           strokeDasharray={`${percent ?? 0} 100`} />
         <text class="frequency-gauge-number" x="130" y="113" textAnchor="middle">
-          {outputKnown && Number.isFinite(animatedHz) ? animatedHz.toFixed(1) : '--'}
-          <tspan class="frequency-gauge-unit"> Hz</tspan>
+          {outputKnown && Number.isFinite(animatedHz) ? animatedHz.toFixed(1) + ' Hz' : '-- Hz'}
         </text>
       </svg>
     </div>
