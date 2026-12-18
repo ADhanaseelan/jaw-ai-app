@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, FileBarChart2, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, CheckCircle2 } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
 
 const MENU = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'plants', label: 'Plants', icon: Factory },
-  { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+  { id: 'reports', label: 'Reports', icon: ChartColumn },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
@@ -83,7 +83,7 @@ function ReportsPanel({ plant }) {
       <SummaryCard caption="Production" value={fmt(live.tonnes, ' t')} sub="Unavailable if plant does not report tonnage"/>
       <SummaryCard caption="Average throughput" value={fmt(live.tph, ' t/h')} sub="Latest telemetry"/>
     </div>
-    <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><FileBarChart2 size={21}/></div><div class="admin-empty"><FileBarChart2 size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
+    <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><ChartColumn size={21}/></div><div class="admin-empty"><ChartColumn size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
   </>;
 }
 function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user }) {
