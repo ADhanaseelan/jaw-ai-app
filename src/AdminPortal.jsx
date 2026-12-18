@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'preact/hooks';
+import { LayoutDashboard, Factory, FileBarChart2, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, CheckCircle2 } from 'lucide-preact';
+import { live, machine, status, alerts } from './data';
+import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
+
+const MENU = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'plants', label: 'Plants', icon: Factory },
+  { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+  { id: 'settings', label: 'Settings', icon: Settings2 },
+];
+const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
+const siteOnline = () => status.cloudMode ? status.siteOnline === true : Boolean(status.online?.plc);
+const plantLabel = (plant) => plant?.name || machine.plant || 'Plant 1';
+
+function SummaryCard({ caption, value, sub, tone }) {
+  return <article class="admin-stat">
+    <span class="admin-stat-label">{caption}</span>
+    <strong class={tone ? 'admin-tone-' + tone : ''}>{value}</strong>
+    <span class="admin-stat-sub">{sub}</span>
+  </article>;
+}
+function DashboardPanel({ plant }) {
+  const image = useCameraFrame();
+  const online = siteOnline();
+  const state = live.crusherState || (live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED');
+  return <>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>Authorized cloud telemetry · last reported values</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{online ? '● Site online' : '● Site offline / stale'}</span></div>
+    <div class="admin-stat-grid">
+      <SummaryCard caption="Connected plants" value="1" sub="Multi-plant routing not enabled"/>
+      <SummaryCard caption="Crusher status" value={state} sub={online ? 'Latest reported machine state' : 'Last known — verify onsite'} tone={state === 'RUNNING' ? 'ok' : state === 'STOPPED' ? 'danger' : ''}/>
+      <SummaryCard caption="Output frequency" value={fmt(live.hz, ' Hz')} sub="VFD-reported output"/>
+      <SummaryCard caption="AI confidence" value={fmt(live.confidence, '%')} sub={fmt(live.feeder, ' feeder status')}/>
+    </div>
+    <div class="admin-content-grid">
+      <section class="admin-panel">
+        <div class="admin-panel-heading"><div><h3>Live machine overview</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}</p></div><Activity size={20}/></div>
+        <div class="admin-detail-list">
+          <div><span>Machine status</span><b>{state}</b></div>
+          <div><span>Control mode</span><b>{fmt(live.mode)}</b></div>
+          <div><span>Runtime</span><b>{fmt(live.runtime)}</b></div>
+          <div><span>Downtime</span><b>{fmt(live.downtime)}</b></div>
+          <div><span>Production today</span><b>{fmt(live.tonnes, ' t')}</b></div>
+          <div><span>Last update</span><b>{status.cloudMode && Number.isFinite(status.syncAge) ? Math.round(status.syncAge) + ' seconds ago' : fmt(live.updated)}</b></div>
+        </div>
+      </section>
+      <section class="admin-panel">
+        <div class="admin-panel-heading"><div><h3>Camera preview</h3><p>Read-only live JPEG relay</p></div><Camera size={20}/></div>
+        <div class="admin-preview">{image && status.online?.camera ? <img src={image} alt="Plant 1 latest camera frame"/> : <div class="admin-preview-empty"><Camera size={27}/><span>Camera offline</span><small>Awaiting fresh gateway frames</small></div>}</div>
+        <span class={'admin-live-tag ' + (status.online?.camera ? 'online' : 'offline')}>{status.online?.camera ? '● Camera live' : '● Camera unavailable'}</span>
+      </section>
+    </div>
+    <section class="admin-panel">
+      <div class="admin-panel-heading"><div><h3>Recent alerts</h3><p>Latest events from connected plant</p></div><AlertCircle size={20}/></div>
+      {alerts.length ? <div class="admin-alerts">{alerts.slice(0,5).map((item,i)=><div key={(item[3] || item[0]) + String(i)}><span class={'admin-alert-dot ' + (item[2] === 'Alarm' ? 'danger' : 'warning')}/><div><b>{item[1]}</b><small>{item[2]}</small></div><time>{item[0]}</time></div>)}</div> : <p class="admin-muted">No current alert records available.</p>}
+    </section>
+  </>;
+}
+function PlantsPanel({ plants, loading, error, onReload }) {
+  const connected = plants.length ? plants : [{ id:'plant-001',name:'Plant 1',machine:'Jaw Crusher 01',configured:true }];
+  return <>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">FACILITY DIRECTORY</span><h2>Plants & machines</h2><p>Plant-by-plant monitoring structure</p></div><button type="button" class="admin-outline" onClick={onReload}><RefreshCw size={16}/> Refresh</button></div>
+    {error && <p class="admin-error" role="status">Unable to load plant directory: {error}. Showing known single-plant configuration.</p>}
+    <div class="admin-plant-grid">
+      {connected.map(plant=><article class="admin-plant-card" key={plant.id}>
+        <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag online">Configured</span></div>
+        <h3>{plant.name}</h3><p>{plant.machine}</p><div class="admin-plant-footer"><span>Machine 1</span><b>{siteOnline() ? 'Cloud connected' : 'Offline / stale'}</b></div>
+      </article>)}
+      {['Plant 2','Plant 3'].map(name=><article class="admin-plant-card inactive" key={name}>
+        <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag offline">Not configured</span></div>
+        <h3>{name}</h3><p>Machine assignment pending</p><div class="admin-plant-footer"><span>No gateway registered</span><LockKeyhole size={16}/></div>
+      </article>)}
+    </div>
+    <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : 'Current AWS receiver is single-plant (plant-001). Plant 2/3 and per-plant routing require separate secure backend onboarding; no sample telemetry is shown.'}</p></div>
+  </>;
+}
+function ReportsPanel({ plant }) {
+  return <>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>Available live operational summary</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
+    <div class="admin-stat-grid">
+      <SummaryCard caption="Runtime" value={fmt(live.runtime)} sub="Latest telemetry"/>
+      <SummaryCard caption="Downtime" value={fmt(live.downtime)} sub="Latest telemetry"/>
+      <SummaryCard caption="Production" value={fmt(live.tonnes, ' t')} sub="Unavailable if plant does not report tonnage"/>
+      <SummaryCard caption="Average throughput" value={fmt(live.tph, ' t/h')} sub="Latest telemetry"/>
+    </div>
+    <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><FileBarChart2 size={21}/></div><div class="admin-empty"><FileBarChart2 size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
+  </>;
+}
+function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user }) {
+  const [expanded,setExpanded] = useState(false);
+  const [name,setName] = useState('');
+  const [password,setPassword] = useState('');
+  const [role,setRole] = useState('operator');
+  const [notice,setNotice] = useState('');
+  const submit = async (event) => {
+    event.preventDefault();setNotice('');
+    try { await onCreate({username:name.trim(),password,role,plant_id:'plant-001'});setName('');setPassword('');setRole('operator');setExpanded(false);setNotice('Account created.');}
+    catch(e){setNotice(e.message);}
+  };
+  return <>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>Server-authorized employee account management</p></div><ShieldCheck size={23}/></div>
+    <section class="admin-panel">
+      <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>Only server-authorized admins can manage accounts</p></div><button class="admin-action" type="button" onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
+      {expanded && <form class="admin-user-form" onSubmit={submit}>
+        <label>Username<input value={name} onInput={e=>setName(e.currentTarget.value)} placeholder="employee_name" required minLength={3} maxLength={40} autoComplete="off"/></label>
+        <label>Temporary password<input value={password} onInput={e=>setPassword(e.currentTarget.value)} placeholder="Minimum 12 characters" type="password" required minLength={12} maxLength={128} autoComplete="new-password"/></label>
+        <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
+        <div class="admin-form-actions"><button class="admin-outline" type="button" onClick={()=>setExpanded(false)}>Cancel</button><button class="admin-action" type="submit" disabled={busy}>Create account</button></div>
+      </form>}
+      {notice && <p class={notice.startsWith('Account') ? 'admin-success' : 'admin-error'} role="status">{notice}</p>}
+      {error && <div class="admin-error" role="status">{error}. Admin APIs must be deployed on AWS before staff management works.</div>}
+      <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={onRefresh} disabled={loading || busy}><RefreshCw size={15}/> Refresh</button></div>
+      {loading ? <p class="admin-muted">Loading accounts…</p> : users.length ? <div class="admin-users-list">{users.map(entry=><div class="admin-user-row" key={entry.username}>
+        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{entry.username}</b><span>{entry.role === 'admin' ? 'Administrator' : 'Employee'} · {entry.plant_id}</span></div><span class={'admin-user-status ' + (entry.active ? 'on':'off')}>{entry.active ? 'Active' : 'Disabled'}</span>
+        {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
+      </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
+    </section>
+    <div class="admin-info"><LockKeyhole size={19}/><p>Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here; configure those on the server. This portal does not issue machine-control commands.</p></div>
+  </>;
+}
+
+export default function AdminPortal({ user, onLogout }) {
+  const [active,setActive] = useState('dashboard');
+  const [users,setUsers] = useState([]);
+  const [plants,setPlants] = useState([]);
+  const [userError,setUserError] = useState('');
+  const [plantError,setPlantError] = useState('');
+  const [loading,setLoading] = useState(false);
+  const [loadingPlants,setLoadingPlants] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const loadUsers = async () => {setLoading(true);setUserError('');try {const result=await adminListUsers();setUsers(result.users || []);}catch(e){setUserError(e.message);}finally{setLoading(false);}};
+  const loadPlants = async () => {setLoadingPlants(true);setPlantError('');try {const result=await adminListPlants();setPlants(result.plants || []);}catch(e){setPlantError(e.message);}finally{setLoadingPlants(false);}};
+  useEffect(()=>{loadUsers();loadPlants();},[]);
+  const createUser = async values => {setBusy(true);try {await adminCreateUser(values);await loadUsers();}finally{setBusy(false);}};
+  const toggleUser = async (username,activeValue) => {setBusy(true);setUserError('');try{await adminSetUserActive(username,activeValue);await loadUsers();}catch(e){setUserError(e.message);}finally{setBusy(false);}};
+  const selectedPlant=plants[0];
+  return <div class="admin-root">
+    <aside class="admin-sidebar">
+      <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>ADMIN CONSOLE</span></div>
+      <p class="admin-menu-label">WORKSPACE</p>
+      <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>setActive(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
+      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
+    </aside>
+    <div class="admin-body">
+      <header class="admin-topbar"><div class="admin-top-title"><span class="admin-top-overline">NITHIL INNOVATIONS / JAW AI</span><b>Operations control center</b></div><div class="admin-identity"><span class="admin-online-indicator">{siteOnline()?'● Connected':'○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <main class="admin-main">
+        {active==='dashboard'&&<DashboardPanel plant={selectedPlant}/>}
+        {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants}/>}
+        {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
+        {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
+        <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>
+      </main>
+    </div>
+    <nav class="admin-mobile-nav" aria-label="Admin mobile navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>setActive(item.id)}><Icon size={21}/><span>{item.label}</span></button>;})}</nav>
+  </div>;
+}
