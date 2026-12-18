@@ -1,159 +1,156 @@
 import { useState } from 'preact/hooks';
-import { Activity, ArrowLeft, Bell, Camera, ChevronRight, CircleAlert, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video } from 'lucide-preact';
-import { alerts, live, status } from './data';
-import { useCameraFrame } from './api';
+import { Activity, ArrowLeft, Bell, Camera, ChevronRight, CircleAlert, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video, Clock3, Settings2, Zap, TrendingUp, Radio, AlertTriangle } from 'lucide-preact';
+import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
 
-const DEMO = import.meta.env.MODE === 'admin-demo';
+const plants = data.plants;
+const allMachines = plants.flatMap(plant => plant.machines.map(machine => ({...machine, plantId:plant.id, plantName:plant.name})));
+const total = allMachines.length;
+const running = allMachines.filter(m => m.state === 'RUNNING').length;
+const alerts = data.alerts;
+const value = (v,suffix='') => v === null || v === undefined || v === '' ? '—' : String(v)+suffix;
+const stateTone = state => state === 'RUNNING' ? 'running' : state === 'STOPPED' ? 'stopped' : state === 'MAINTENANCE' ? 'maint' : 'unknown';
+const stateLabel = state => state === 'RUNNING' ? 'Running' : state === 'STOPPED' ? 'Stopped' : state === 'MAINTENANCE' ? 'Maintenance' : 'Unknown';
+const plantStatus = plant => plant.machines.every(m=>m.state==='RUNNING') ? 'All running' : plant.machines.some(m=>m.state==='RUNNING') ? 'Partially active' : 'Stopped';
 
-// Plants and machines are display entries only, not registrations in the factory backend.
-// Plant 2/3 aren't wired to a real sender and MUST NOT show fabricated readings.
-const PLANTS = [
-  { id:'plant-001', name:'Plant 1', subtitle:'Jaw Crusher monitoring', machines:[{id:'crusher-01', name:'Jaw Crusher 01', type:'Jaw crusher', connected:true}] },
-  { id:'plant-002', name:'Plant 2', subtitle:'Future site · not connected', machines:[{id:'crusher-02',name:'Machine 1',type:'Machine pending'},{id:'crusher-03',name:'Machine 2',type:'Machine pending'}] },
-  { id:'plant-003', name:'Plant 3', subtitle:'Future site · not configured', machines:[] },
-];
-const empty = '—';
-const display = (v, unit='') => v == null || v === '' ? empty : String(v) + unit;
-const machineState = () => live.crusherState || (live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED');
-
-function Title({ eyebrow, title, subtitle, action }) {
-  return <div class="dash-title">
-    <div><span class="dash-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div>
-    {action}
+function PlantArt({plant}) {
+  return <div class="dash-site-art">
+    <div class="dash-art-illustration" aria-hidden="true">
+      <Factory size={48} strokeWidth={1.2}/>
+      <span class="dash-art-track"/><span class="dash-art-gravel a"/><span class="dash-art-gravel b"/>
+    </div>
+    <span class="dash-art-label">{plant.tag}</span>
   </div>;
 }
-function SiteArt({ name }) {
-  // Deliberate illustration in the demo; not a photograph of an actual plant.
-  return <div class="dash-site-art" role="img" aria-label={name + ' illustrated plant placeholder'}>
-    <svg viewBox="0 0 200 100" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-      <path d="M22 80H183" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-      <rect x="38" y="44" width="54" height="35" rx="3" fill="currentColor" opacity=".22"/>
-      <path d="M32 44h66L82 28H48Z" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"/>
-      <rect x="108" y="54" width="44" height="25" rx="2" fill="currentColor" opacity=".18"/>
-      <path d="M103 54h54l-18-16h-21Z" fill="none" stroke="currentColor" strokeWidth="2.5"/>
-      <path d="M51 30V18h10v12M70 29V12h10v17" fill="none" stroke="currentColor" strokeWidth="3"/>
-      <circle cx="64" cy="58" r="9" stroke="currentColor" fill="none" strokeWidth="2"/>
-      <path d="M155 38l15-16M160 45l15-16" stroke="currentColor" strokeWidth="2" opacity=".6"/>
-      <path d="M31 80l-7-12M171 80l8-12" stroke="currentColor" strokeWidth="2"/>
-    </svg>
-    <span>ILLUSTRATION</span>
-  </div>;
+function StateBadge({ state }) {
+  return <span class={'dash-state-pill '+stateTone(state)}><i/>{stateLabel(state)}</span>;
 }
-function LabelPill({ online, children }) {
-  return <span class={'dash-pill ' + (online ? 'is-on' : 'is-off')}>{children}</span>;
+function SectionHeading({title,sub,icon:Icon,extra}) {
+  return <div class="dash-heading"><div><h2>{title}</h2><p>{sub}</p></div>{extra || (Icon && <Icon size={19}/>)}</div>;
 }
-function Metric({ label, value, note }) {
-  return <div class="dash-metric"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>;
+function Back({children,onClick}) {
+  return <button class="dash-back" type="button" onClick={onClick}><ArrowLeft size={17}/>{children}</button>;
 }
-function PlantSelection({ onSelect }) {
-  return <>
-    <Title eyebrow="COMPANY OVERVIEW" title="Dashboard" subtitle="Select a plant to review its machines and status"/>
-    <section class="dash-section">
-      <div class="dash-heading"><div><h2>Plant details</h2><p>Tap a plant to view the machine list</p></div><span class="dash-count">3 PLANTS</span></div>
-      <div class="dash-plant-grid">
-        {PLANTS.map((plant,index)=><button type="button" class="dash-plant-tile" key={plant.id} onClick={()=>onSelect(plant.id)}>
-          <SiteArt name={plant.name}/>
-          <div class="dash-plant-content">
-            <div class="dash-plant-top"><h3>{plant.name}</h3><LabelPill online={false}>{index === 0 ? 'Sample' : 'Not connected'}</LabelPill></div>
-            <p>{plant.subtitle}</p>
-            <div class="dash-plant-bottom"><span><HardDrive size={14}/>{plant.machines.length} {plant.machines.length === 1?'machine':'machines'}</span><span>View machines <ChevronRight size={17}/></span></div>
-          </div>
-        </button>)}
-      </div>
-    </section>
-    <Overview />
-    <Cameras />
-    <CompanyAlerts />
-  </>;
+function Metric({label,v,note,icon:Icon}) {
+  return <article class="dash-metric">{Icon && <span class="dash-metric-icon"><Icon size={17}/></span>}<span class="dash-metric-caption">{label}</span><strong>{v}</strong>{note && <small>{note}</small>}</article>;
 }
-function PlantMachines({ plant, onBack, onMachine }) {
-  return <>
-    <button class="dash-back" type="button" onClick={onBack}><ArrowLeft size={17}/> All plants</button>
-    <Title eyebrow="PLANT DETAILS" title={plant.name} subtitle="Select a machine to view its complete monitoring details"/>
-    <div class="dash-plant-summary"><SiteArt name={plant.name}/><div><h3>{plant.subtitle}</h3><p>{plant.machines.length} machine entries</p><LabelPill online={false}>{plant.id === 'plant-001' ? 'Demo / Sample' : 'Not connected'}</LabelPill></div></div>
-    <section class="dash-section">
-      <div class="dash-heading"><div><h2>Machines</h2><p>Choose a machine to open user-side details</p></div></div>
-      {plant.machines.length ? <div class="dash-machine-list">{plant.machines.map(item=><button class="dash-machine-entry" type="button" key={item.id} onClick={()=>onMachine(item.id)}>
-        <span class="dash-machine-symbol"><Activity size={22}/></span><span class="dash-machine-copy"><strong>{item.name}</strong><small>{item.type} · {item.connected?'Sample monitoring':'Not configured'}</small></span>
-        <ChevronRight size={19}/>
-      </button>)}</div> : <div class="dash-no-data"><Factory size={30}/><strong>No machines configured</strong><p>This plant is reserved for future onboarding.</p></div>}
-    </section>
-  </>;
-}
-function DetailRow({ label, value }) {
-  return <div class="dash-detail-row"><span>{label}</span><b>{value}</b></div>;
-}
-function MachineDetails({ plant, item, onBack }) {
-  const image = useCameraFrame();
-  const available = item.connected === true;
-  // Never present offline demo data as live PLC or machine control.
-  const state = available ? machineState() : 'NOT CONFIGURED';
-  return <>
-    <button class="dash-back" type="button" onClick={onBack}><ArrowLeft size={17}/> {plant.name} · Machines</button>
-    <Title eyebrow="MACHINE DETAILS / USER-SIDE VIEW" title={item.name} subtitle={plant.name + ' · ' + item.type}/>
-    <div class="dash-machine-summary">
-      <span class="dash-machine-symbol"><Gauge size={25}/></span><div><strong>{state}</strong><small>{available?'Illustrative machine status only':'No machine gateway or telemetry configured'}</small></div>
-      <LabelPill online={false}>{available?'Sample data':'Offline'}</LabelPill>
+function PlantCards({openPlant}) {
+  return <section class="dash-section dash-section-plants">
+    <SectionHeading title="Plant details" sub="Select a facility to view its machines" icon={Factory} extra={<span class="dash-count">{plants.length} PLANTS</span>}/>
+    <div class="dash-plant-grid">
+      {plants.map((plant,index)=><button type="button" class="dash-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
+        <PlantArt plant={plant}/>
+        <div class="dash-plant-content">
+          <div class="dash-plant-top"><span class="dash-site-index">0{index+1} / PLANT</span><span class="dash-status-marker">{plantStatus(plant)}</span></div>
+          <h3>{plant.name}</h3><p>{plant.location}</p>
+          <div class="dash-plant-bottom"><span><HardDrive size={14}/>{plant.machines.length} machines</span><span>View details <ChevronRight size={17}/></span></div>
+        </div>
+      </button>)}
     </div>
-    <div class="dash-metric-grid">
-      <Metric label="Machine status" value={state} note={available?'Sample, not real-time':'Unavailable'}/>
-      <Metric label="Runtime" value={available?display(live.runtime):empty} note="Machine runtime"/>
-      <Metric label="Downtime" value={available?display(live.downtime):empty} note="Machine downtime"/>
-      <Metric label="Production today" value={available?display(live.tonnes,' t'):empty} note="Daily output"/>
-      <Metric label="VFD frequency" value={available?display(live.hz,' Hz'):empty}/>
-      <Metric label="AI feeder state" value={available?display(live.feeder):empty}/>
-    </div>
-    <section class="dash-section">
-      <div class="dash-heading"><div><h2>Machine control status</h2><p>Read-only monitoring; commands disabled</p></div><ShieldCheck size={20}/></div>
-      <div class="dash-detail-panel">
-        <DetailRow label="Control mode" value={available?display(live.mode):empty}/>
-        <DetailRow label="Requested frequency" value={available?display(live.hzTarget,' Hz'):empty}/>
-        <DetailRow label="Motor current" value={available?display(live.amps,' A'):empty}/>
-        <DetailRow label="AI confidence" value={available?display(live.confidence,'%'):empty}/>
-      </div>
-    </section>
-    <section class="dash-section">
-      <div class="dash-heading"><div><h2>Camera status</h2><p>{available?'Demo has no live camera connection':'No camera configured'}</p></div><Camera size={20}/></div>
-      <div class="dash-camera-box">{!DEMO && available && image && status.online?.camera ? <img src={image} alt="Machine camera"/> : <div><Video size={32}/><strong>Camera unavailable</strong><small>{DEMO?'Offline demo · no factory video':'Awaiting camera frames'}</small></div>}</div>
-    </section>
-    <section class="dash-section"><div class="dash-heading"><div><h2>Machine reports</h2><p>Per-machine production and downtime</p></div><LayoutGrid size={19}/></div><div class="dash-no-data"><CircleAlert size={22}/><strong>Historical reports unavailable</strong><p>Only sample daily values are shown in this offline demo.</p></div></section>
-    <section class="dash-section"><div class="dash-heading"><div><h2>Machine alerts</h2><p>Individual machine event list</p></div><Bell size={19}/></div>
-      {available && DEMO ? <div class="dash-alert-list">{alerts.slice(0,4).map((a,i)=><div key={i}><span class="dash-alert-dot"/><span><b>{a[1]}</b><small>Plant 1 · Sample {a[2]}</small></span><time>{a[0]}</time></div>)}</div> : <div class="dash-no-data"><span>No machine alerts available</span></div>}
-    </section>
-  </>;
+  </section>;
 }
-function Overview() {
+function Overview({openMachine}) {
   return <section class="dash-section">
-    <div class="dash-heading"><div><h2>Machine overview</h2><p>Status of machines across all plants</p></div><Activity size={20}/></div>
-    <div class="dash-overview-list">
-      {PLANTS.map(plant=><div key={plant.id}><div class="dash-overview-plant"><Factory size={18}/><strong>{plant.name}</strong><small>{plant.machines.length} machines</small></div>
-        {plant.machines.length ? plant.machines.map(item=><div class="dash-overview-machine" key={item.id}><span>{item.name}</span><LabelPill online={false}>{item.connected?'Sample · '+machineState():'Not connected'}</LabelPill></div>)
-          : <p class="dash-overview-empty">No machines configured</p>}</div>)}
+    <SectionHeading title="Machine overview" sub="Equipment status across all plants" icon={Activity}/>
+    {plants.map(plant=><div class="dash-overview-group" key={plant.id}>
+      <div class="dash-overview-plant"><span class="dash-overview-icon"><Factory size={17}/></span><b>{plant.name}</b><small>{plant.machines.length} machines</small></div>
+      {plant.machines.map(machine=><button class="dash-overview-row" type="button" key={machine.id} onClick={()=>openMachine(plant.id,machine.id)}>
+        <span class="dash-machine-name">{machine.name}<small>{machine.type}</small></span><StateBadge state={machine.state}/><ChevronRight size={16}/>
+      </button>)}
+    </div>)}
+  </section>;
+}
+function CameraPreviews({openPlant}) {
+  return <section class="dash-section">
+    <SectionHeading title="Camera overview" sub="Preview availability by plant" icon={Camera}/>
+    <div class="dash-camera-grid">{plants.map(plant=><button type="button" class="dash-camera-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
+      <div class="dash-camera-box"><div><Video size={26}/><b>No live feed</b><small>Preview not connected</small></div></div>
+      <div class="dash-camera-label"><b>{plant.name}</b><span class="dash-camera-off">Offline</span></div>
+    </button>)}</div>
+  </section>;
+}
+function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
+  const filtered=alerts.filter(a=>(!plantId || a.plantId===plantId)&&(!machineId || a.machineId===machineId)).slice(0,limit);
+  return <section class="dash-section">
+    <SectionHeading title={machineId ? 'Machine alerts' : 'Company alerts'} sub={machineId ? 'Events for selected machine' : 'Recent events across plants'} icon={Bell}/>
+    {filtered.length ? <div class="dash-alert-list">{filtered.map(a=>{const plant=plants.find(p=>p.id===a.plantId);return <button class="dash-alert-entry" type="button" key={a.id} onClick={()=>openMachine(a.plantId,a.machineId)}>
+      <span class={'dash-alert-icon '+a.severity.toLowerCase()}><AlertTriangle size={17}/></span>
+      <span class="dash-alert-content"><strong>{a.text}</strong><small>{plant?.name} · {a.severity}</small></span><time>{a.time}</time><ChevronRight size={15}/>
+    </button>})}</div> : <div class="dash-empty">No events recorded in the temporary data file.</div>}
+  </section>;
+}
+function Home({openPlant,openMachine}) {
+  return <>
+    <div class="dash-home-intro"><span class="dash-eyebrow">OPERATIONS OVERVIEW</span><h1>Admin dashboard</h1><p>All facilities. One control center.</p></div>
+    <div class="dash-kpis">
+      <div><span>Total plants</span><b>{plants.length}</b><small>Facilities overview</small></div>
+      <div><span>Machines online*</span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
+      <div><span>Alerts</span><b>{alerts.length}</b><small>Recent records</small></div>
     </div>
-  </section>;
+    <PlantCards openPlant={openPlant}/>
+    <Overview openMachine={openMachine}/>
+    <CameraPreviews openPlant={openPlant}/>
+    <Alerts openMachine={openMachine}/>
+  </>;
 }
-function Cameras() {
-  return <section class="dash-section"><div class="dash-heading"><div><h2>Camera previews</h2><p>Camera status across all plants</p></div><Camera size={20}/></div>
-    <div class="dash-camera-grid">{PLANTS.map(plant=><div class="dash-camera-tile" key={plant.id}><div class="dash-camera-box"><div><Camera size={25}/><strong>Camera offline</strong><small>{plant.id==='plant-001'?'Preview unavailable in demo':'No camera configured'}</small></div></div><div class="dash-camera-label"><b>{plant.name}</b><LabelPill online={false}>Offline</LabelPill></div></div>)}</div>
-  </section>;
+function PlantPage({plant,onBack,openMachine}) {
+  return <>
+    <Back onClick={onBack}>All plants</Back>
+    <div class="dash-page-title"><span class="dash-eyebrow">PLANT DETAILS</span><h1>{plant.name}</h1><p>{plant.location}</p></div>
+    <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><p>{plant.machines.length} registered demo machines</p><span class="dash-mini-tag">Preview data</span></div></div>
+    <section class="dash-section"><SectionHeading title="Machine list" sub="Select a machine for full monitoring details" icon={HardDrive}/>
+      <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
+        <span class="dash-machine-symbol"><Activity size={20}/></span>
+        <span class="dash-machine-copy"><strong>{m.name}</strong><small>{m.type}</small></span><StateBadge state={m.state}/><ChevronRight size={18}/>
+      </button>)}</div>
+    </section>
+    <CameraPreviews openPlant={()=>{}}/>
+  </>;
 }
-function CompanyAlerts() {
-  return <section class="dash-section"><div class="dash-heading"><div><h2>Company alerts</h2><p>Plant-labelled event history · sample entries</p></div><Bell size={20}/></div>
-    <div class="dash-alert-list">{DEMO && alerts.length ? alerts.slice(0,6).map((entry,i)=><div key={i}><span class="dash-alert-dot"/><span><b>{entry[1]}</b><small>Plant 1 · Sample {entry[2]}</small></span><time>{entry[0]}</time></div>) : <div class="dash-no-data">No company alerts available.</div>}</div>
-    <p class="dash-footnote">Plant 2 and Plant 3 are not connected; no alert records are invented for them.</p>
-  </section>;
+function DetailRow({label,v}) {
+  return <div class="dash-detail-row"><span>{label}</span><b>{v}</b></div>;
+}
+function MachinePage({plant,machine,onBack,openMachine}) {
+  return <>
+    <Back onClick={onBack}>{plant.name} / Machines</Back>
+    <div class="dash-page-title"><span class="dash-eyebrow">MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.name} · {machine.type}</p></div>
+    <div class="dash-machine-detail-status"><span class="dash-machine-symbol"><Gauge size={24}/></span><div><strong>{stateLabel(machine.state)}</strong><small>Machine operating status</small></div><StateBadge state={machine.state}/></div>
+    <div class="dash-metric-grid">
+      <Metric label="Runtime" v={value(machine.runtime)} icon={Clock3}/>
+      <Metric label="Downtime" v={value(machine.downtime)} icon={Clock3}/>
+      <Metric label="Production today" v={value(machine.production,' t')} icon={TrendingUp}/>
+      <Metric label="VFD frequency" v={value(machine.hz,' Hz')} icon={Zap}/>
+    </div>
+    <section class="dash-section"><SectionHeading title="Machine control status" sub="Read-only monitoring information" icon={Settings2}/>
+      <div class="dash-detail-panel">
+        <DetailRow label="Control mode" v={value(machine.mode)}/>
+        <DetailRow label="Requested frequency" v={value(machine.targetHz,' Hz')}/>
+        <DetailRow label="Motor current" v={value(machine.amps,' A')}/>
+        <DetailRow label="Feeder state" v={value(machine.feeder)}/>
+        <DetailRow label="AI confidence" v={value(machine.aiConfidence,'%')}/>
+      </div>
+    </section>
+    <section class="dash-section"><SectionHeading title="Camera status" sub="Machine video availability" icon={Camera}/>
+      <div class="dash-camera-box dash-detail-camera"><div><Video size={28}/><b>Camera preview offline</b><small>Not connected in temporary demo data</small></div></div>
+    </section>
+    <section class="dash-section"><SectionHeading title="Machine reports" sub="Daily activity and production" icon={LayoutGrid}/>
+      <div class="dash-detail-panel"><DetailRow label="Runtime" v={value(machine.runtime)}/><DetailRow label="Downtime" v={value(machine.downtime)}/><DetailRow label="Today's production" v={value(machine.production,' t')}/></div>
+      <p class="dash-footnote">Historical reports require plant-specific backend integration.</p>
+    </section>
+    <Alerts openMachine={openMachine} machineId={machine.id}/>
+  </>;
 }
 export default function AdminDashboard() {
-  const [plantId,setPlantId] = useState(null);
-  const [machineId,setMachineId] = useState(null);
-  const plant = PLANTS.find(p=>p.id===plantId);
-  const item = plant?.machines.find(m=>m.id===machineId);
-  const backToDashboard = ()=>{setMachineId(null);setPlantId(null);};
-  return <div class="dash-root">
-    {DEMO && <div class="dash-demo-note"><ShieldCheck size={16}/><span><b>OFFLINE DEMO</b> — Illustrative values only. Not connected to AWS or plant machines.</span></div>}
-    {plant && item ? <MachineDetails plant={plant} item={item} onBack={()=>setMachineId(null)}/>
-      : plant ? <PlantMachines plant={plant} onBack={backToDashboard} onMachine={setMachineId}/>
-      : <PlantSelection onSelect={id=>{setPlantId(id);setMachineId(null);}}/>}
+  const [plantId,setPlantId]=useState(null);
+  const [machineId,setMachineId]=useState(null);
+  const plant=plants.find(p=>p.id===plantId);
+  const machine=plant?.machines.find(m=>m.id===machineId);
+  const openPlant=id=>{setPlantId(id);setMachineId(null);};
+  const openMachine=(pid,mid)=>{setPlantId(pid);setMachineId(mid);};
+  return <div class="dash-root dash-v3">
+    <div class="dash-temporary-note"><ShieldCheck size={15}/><span>Temporary demonstration data · Not live factory readings</span></div>
+    {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
+      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
+      : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
 }
