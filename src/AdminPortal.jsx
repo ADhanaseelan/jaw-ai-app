@@ -3,7 +3,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
-import AdminCameras from './AdminCameras';
 import { temporaryDashboardData as adminDemoData } from './adminTemporaryData';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
 
@@ -27,7 +26,6 @@ class DashboardRecovery extends Component {
 const MENU = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'plants', label: 'Plants', icon: Factory },
-  { id: 'cameras', label: 'Cameras', icon: Camera },
   { id: 'reports', label: 'Reports', icon: ChartColumn },
   { id: 'alerts', label: 'Alerts', icon: AlertCircle },
   { id: 'settings', label: 'Settings', icon: Settings2 },
@@ -282,7 +280,6 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <main class="admin-main">
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
-        {active==='cameras'&&<AdminCameras/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
@@ -293,15 +290,14 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
         <button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>
         <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
-        <button type="button" onClick={()=>changePage('cameras')}><Camera size={17}/> View cameras</button>
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
         <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
       </div>}
-      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='cameras'?2:active==='reports'?4:active==='alerts'?5:6}}>
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:active==='alerts'?4:5}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
-        {MENU.slice(0,3).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
         <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
-        {MENU.slice(3).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
   </div>;
