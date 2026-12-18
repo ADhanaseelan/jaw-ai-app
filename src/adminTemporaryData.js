@@ -6,7 +6,7 @@ export const temporaryDashboardData = {
   company: 'Nithil Innovations',
   plants: [
     {
-      id:'plant-001', name:'Plant 1', location:'Primary crushing division', tag:'Crusher plant',
+      id:'plant-001', name:'Plant 1', location:'Primary crushing division', tag:'Crusher plant', image:'/admin-crusher.svg',
       machines:[
         {id:'p1-crusher', name:'Jaw Crusher 01', type:'Primary crusher', state:'RUNNING', mode:'AUTO', hz:43.0, targetHz:43.0,
           amps:142, runtime:'06:24', downtime:'00:38', production:840, aiConfidence:95, feeder:'PARTIALLY FULL', camera:'Preview unavailable', events:3},
@@ -15,7 +15,7 @@ export const temporaryDashboardData = {
       ]
     },
     {
-      id:'plant-002', name:'Plant 2', location:'Secondary crushing division', tag:'Aggregate unit',
+      id:'plant-002', name:'Plant 2', location:'Secondary crushing division', tag:'Aggregate unit', image:'/admin-aggregate.svg',
       machines:[
         {id:'p2-crusher', name:'Cone Crusher 01', type:'Secondary crusher', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:35,
           amps:0, runtime:'04:42', downtime:'02:20', production:620, aiConfidence:null, feeder:'EMPTY', camera:'Preview unavailable', events:2},
@@ -24,7 +24,7 @@ export const temporaryDashboardData = {
       ]
     },
     {
-      id:'plant-003', name:'Plant 3', location:'Material processing division', tag:'Processing site',
+      id:'plant-003', name:'Plant 3', location:'Material processing division', tag:'Processing site', image:'/admin-processing.svg',
       machines:[
         {id:'p3-washer', name:'Sand Washer 01', type:'Washing machine', state:'MAINTENANCE', mode:'MANUAL', hz:0, targetHz:0,
           amps:0, runtime:'02:16', downtime:'04:10', production:210, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:2},
