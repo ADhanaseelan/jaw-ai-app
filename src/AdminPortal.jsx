@@ -280,7 +280,6 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
-        {demo && active !== 'dashboard' && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
         {active==='cameras'&&<AdminCameras/>}
