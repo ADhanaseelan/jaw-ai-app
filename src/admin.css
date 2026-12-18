@@ -341,3 +341,137 @@
   .admin-root .admin-topbar {padding-left:6px!important;padding-right:7px!important;}
   .admin-root .admin-header-logo {max-height:35px;}
 }
+
+/* Admin-only animated floating bottom dock. Desktop sidebar is unchanged. */
+.admin-mobile-dock { display:none; }
+@media(max-width:760px) {
+  .admin-root .admin-mobile-dock {
+    display:block;
+    flex:0 0 auto;
+    position:relative;
+    z-index:10;
+    width:100%;
+    padding:13px max(12px,env(safe-area-inset-right,0px))
+      max(18px,calc(7px + env(safe-area-inset-bottom,0px)))
+      max(12px,env(safe-area-inset-left,0px));
+    background:var(--admin-bg);
+  }
+  .admin-root .admin-mobile-dock .admin-floating-nav {
+    --active-slot:0;
+    position:relative;
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:end;
+    isolation:isolate;
+    gap:1px!important;
+    width:100%!important;
+    padding:8px 5px 6px!important;
+    margin:0!important;
+    border:1px solid var(--admin-border);
+    border-radius:20px!important;
+    background:var(--admin-panel)!important;
+    box-shadow:0 10px 32px rgba(20,23,29,.11);
+    overflow:visible;
+  }
+  .admin-root .admin-floating-nav .admin-nav-indicator {
+    position:absolute;
+    z-index:0;
+    pointer-events:none;
+    top:7px;
+    bottom:6px;
+    left:5px;
+    width:calc((100% - 10px)/5);
+    border-radius:14px;
+    background:#ffc212;
+    transform:translateX(calc(var(--active-slot) * 100%));
+    transition:transform .34s cubic-bezier(.2,.8,.2,1);
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) {
+    position:relative;
+    z-index:1;
+    min-width:0;
+    width:100%;
+    min-height:56px!important;
+    height:56px;
+    padding:7px 0 5px!important;
+    color:var(--admin-muted)!important;
+    background:transparent!important;
+    border:none!important;
+    border-radius:13px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:3px;
+    line-height:1.1;
+    font-size:10px!important;
+    font-weight:650!important;
+    transition:color .25s ease,transform .25s ease;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab).selected {
+    color:#29210c!important;
+    transform:translateY(-1px);
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) svg {width:20px;height:20px;}
+  .admin-root .admin-floating-nav button:not(.admin-fab) span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;font-size:clamp(8px,2.45vw,10px);}
+  .admin-root .admin-floating-nav .admin-fab {
+    position:relative;
+    z-index:2;
+    justify-self:center;
+    align-self:center;
+    width:54px;
+    height:54px;
+    margin:-23px 0 5px;
+    border-radius:50%;
+    background:#ffc212!important;
+    color:#272011!important;
+    border:5px solid var(--admin-bg)!important;
+    box-shadow:0 6px 16px rgba(190,138,0,.28);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    transform:translateY(0);
+    transition:transform .25s ease,box-shadow .25s ease;
+  }
+  .admin-root .admin-floating-nav .admin-fab:active {transform:scale(.91);}
+  .admin-root .admin-floating-nav .admin-fab.opened {box-shadow:0 3px 20px rgba(190,138,0,.36);}
+  .admin-root .admin-quick-actions {
+    position:absolute;
+    right:25px;
+    bottom:calc(100% - 12px);
+    min-width:175px;
+    display:flex;
+    flex-direction:column;
+    padding:9px;
+    gap:3px;
+    border-radius:15px;
+    background:var(--admin-panel);
+    border:1px solid var(--admin-border);
+    box-shadow:0 12px 30px rgba(0,0,0,.16);
+    animation:adminQuickEnter .2s ease-out both;
+  }
+  .admin-root .admin-quick-actions button {
+    border:0;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:var(--admin-text);
+    background:transparent;
+    text-align:left;
+    padding:11px 10px;
+    font-size:12px;
+    font-weight:650;
+  }
+  .admin-root .admin-quick-actions button:active {background:#ffc212;color:#30250c;}
+}
+@keyframes adminQuickEnter {from {opacity:0;transform:translateY(10px) scale(.96);}to {opacity:1;transform:translateY(0) scale(1);}}
+@media(max-width:350px) {
+  .admin-root .admin-floating-nav .admin-fab {width:47px;height:47px;margin-top:-17px;}
+  .admin-root .admin-floating-nav button:not(.admin-fab) {font-size:9px!important;min-height:50px!important;height:50px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .admin-root .admin-nav-indicator,.admin-root .admin-fab,.admin-root .admin-floating-nav button {transition:none!important;}
+  .admin-root .admin-quick-actions {animation:none!important;}
+}
