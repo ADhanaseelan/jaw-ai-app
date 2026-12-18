@@ -141,7 +141,6 @@ function Home({openPlant,openMachine}) {
       </div>
     </section>
     <PerformanceGraph/>
-    <PlantCards openPlant={openPlant}/>
     <Overview openMachine={openMachine}/>
     <CameraPreviews openPlant={openPlant}/>
   </>;
