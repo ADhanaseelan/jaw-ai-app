@@ -151,7 +151,7 @@ export default function AdminDashboard() {
   const openPlant=id=>{setPlantId(id);setMachineId(null);};
   const openMachine=(pid,mid)=>{setPlantId(pid);setMachineId(mid);};
   return <div class="dash-root dash-v3">
-    <div class="dash-temporary-note"><ShieldCheck size={15}/><span>Temporary demonstration data · Not live factory readings</span></div>
+    <div class="dash-temporary-note"><ShieldCheck size={15}/><span>Dashboard V3.1 · Temporary test data · Not live factory readings</span></div>
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
       : <Home openPlant={openPlant} openMachine={openMachine}/>}
