@@ -24,8 +24,7 @@ const plantStatus = plant => plant.machines.every(m=>m.state==='RUNNING') ? 'All
 
 function PlantArt({plant}) {
   return <div class="dash-site-art">
-    <img class="dash-plant-image" src={plant.image} alt={plant.name + ' temporary site illustration'} loading="lazy"/>
-    <span class="dash-art-label">{plant.tag}</span>
+    <img class="dash-plant-image" src={plant.image} alt={plant.client + ' logo'} loading="lazy"/>
   </div>;
 }
 function StateBadge({ state }) {
@@ -81,7 +80,7 @@ function Overview({openMachine}) {
         aria-label={'Open '+machine.name+' at '+plant.name}
       >
         <div class="dash-machine-feature-media">
-          <img src={plant.image} alt={plant.name+' illustrative facility image'} loading="lazy"/>
+          <img src={plant.image} alt={plant.client+' logo'} loading="lazy"/>
           <span class={'dash-machine-feature-status '+stateTone(machine.state)}><span/>{stateLabel(machine.state)}</span>
         </div>
         <div class="dash-machine-feature-body">
@@ -243,8 +242,8 @@ function MachinePage({plant,machine,onBack,openMachine}) {
     <Back onClick={onBack}>{plant.name} / Machines</Back>
     <div class="dash-machine-booking">
       <div class="dash-machine-booking-top">
-        <img src={plant.image} alt={plant.name+' temporary illustration'}/>
-        <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.name} · {machine.type}</p></div>
+        <img src={plant.image} alt={plant.client+' logo'}/>
+        <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.client} · {plant.name} · {machine.type}</p></div>
         <StateBadge state={machine.state}/>
       </div>
       <div class="dash-machine-booking-info">
