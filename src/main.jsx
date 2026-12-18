@@ -12,6 +12,8 @@ import './admin.css';
 
 // The standalone review APK does not authenticate against or contact live AWS.
 const ADMIN_DEMO = import.meta.env.MODE === 'admin-demo';
+// Development-only switch: set false to restore the demo login before backend work.
+const ADMIN_DEMO_SKIP_LOGIN = ADMIN_DEMO && true;
 const DEMO_USER = 'demo';
 const DEMO_PASSWORD = 'demo123';
 
@@ -52,7 +54,7 @@ const store = {
 document.documentElement.dataset.theme = store.get('theme') || 'light';
 
 function App() {
-  const [user, setUser] = useState(() => ADMIN_DEMO ? null : (!API_URL || hasSession() ? store.get('user') : null));
+  const [user, setUser] = useState(() => ADMIN_DEMO_SKIP_LOGIN ? DEMO_USER : ADMIN_DEMO ? null : (!API_URL || hasSession() ? store.get('user') : null));
   const [hash, setHash] = useState(location.hash);
   const [role, setRole] = useState(null);
 
@@ -62,7 +64,10 @@ function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  const logout = () => { clearSession(); store.set('user', null); status.role = null; setRole(null); location.replace('#'); setUser(null); };
+  const logout = () => {
+    if (ADMIN_DEMO_SKIP_LOGIN) { location.replace('#dashboard'); setUser(DEMO_USER); return; }
+    clearSession(); store.set('user', null); status.role = null; setRole(null); location.replace('#'); setUser(null);
+  };
   setExpiredHandler(logout);
   const dataVersion = useLiveData(Boolean(user));
   // Role comes from signed backend login / authenticated live payload, never username text.
@@ -89,7 +94,7 @@ function App() {
     location.replace('#dashboard');
     setUser(result.user);
   };
-  if (!user) return <Login onLogin={signIn} />;
+  if (!user && !ADMIN_DEMO_SKIP_LOGIN) return <Login onLogin={signIn} />;
 
   if (ADMIN_DEMO || serverRole === 'admin') return <AdminPortal user={user} onLogout={logout} dataVersion={dataVersion} demo={ADMIN_DEMO} />;
 
