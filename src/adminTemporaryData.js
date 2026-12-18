@@ -1,0 +1,44 @@
+// Jaw AI Admin Demo: replaceable TEMPORARY data, not factory or AWS telemetry.
+// Demo data is intentionally centralized so the real API can replace it later.
+// Never use these values as real machine states or evidence of safety/operation.
+export const temporaryDashboardData = {
+  generatedFor: 'offline-ui-preview',
+  company: 'Nithil Innovations',
+  plants: [
+    {
+      id:'plant-001', name:'Plant 1', location:'Primary crushing division', tag:'Crusher plant',
+      machines:[
+        {id:'p1-crusher', name:'Jaw Crusher 01', type:'Primary crusher', state:'RUNNING', mode:'AUTO', hz:43.0, targetHz:43.0,
+          amps:142, runtime:'06:24', downtime:'00:38', production:840, aiConfidence:95, feeder:'PARTIALLY FULL', camera:'Preview unavailable', events:3},
+        {id:'p1-feeder', name:'Vibrating Feeder 01', type:'Feeder', state:'RUNNING', mode:'AUTO', hz:38.5, targetHz:40.0,
+          amps:57, runtime:'05:58', downtime:'00:52', production:null, aiConfidence:null, feeder:'NORMAL', camera:'Preview unavailable', events:1}
+      ]
+    },
+    {
+      id:'plant-002', name:'Plant 2', location:'Secondary crushing division', tag:'Aggregate unit',
+      machines:[
+        {id:'p2-crusher', name:'Cone Crusher 01', type:'Secondary crusher', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:35,
+          amps:0, runtime:'04:42', downtime:'02:20', production:620, aiConfidence:null, feeder:'EMPTY', camera:'Preview unavailable', events:2},
+        {id:'p2-screen', name:'Screening Unit 01', type:'Screening machine', state:'RUNNING', mode:'AUTO', hz:36, targetHz:36,
+          amps:73, runtime:'06:12', downtime:'00:44', production:590, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:1}
+      ]
+    },
+    {
+      id:'plant-003', name:'Plant 3', location:'Material processing division', tag:'Processing site',
+      machines:[
+        {id:'p3-washer', name:'Sand Washer 01', type:'Washing machine', state:'MAINTENANCE', mode:'MANUAL', hz:0, targetHz:0,
+          amps:0, runtime:'02:16', downtime:'04:10', production:210, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:2},
+        {id:'p3-conveyor', name:'Belt Conveyor 01', type:'Material transport', state:'RUNNING', mode:'AUTO', hz:32, targetHz:32,
+          amps:46, runtime:'05:12', downtime:'01:14', production:null, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:0}
+      ]
+    }
+  ],
+  alerts: [
+    {id:'a01', plantId:'plant-001', machineId:'p1-crusher', time:'11:32', severity:'Warning', text:'Motor load above expected range'},
+    {id:'a02', plantId:'plant-002', machineId:'p2-crusher', time:'11:18', severity:'Alarm', text:'Cone crusher stopped'},
+    {id:'a03', plantId:'plant-003', machineId:'p3-washer', time:'10:44', severity:'Info', text:'Scheduled maintenance in progress'},
+    {id:'a04', plantId:'plant-001', machineId:'p1-feeder', time:'10:12', severity:'Warning', text:'Feeder throughput adjustment'},
+    {id:'a05', plantId:'plant-002', machineId:'p2-screen', time:'09:32', severity:'Info', text:'Screening unit inspected'},
+    {id:'a06', plantId:'plant-003', machineId:'p3-washer', time:'09:10', severity:'Warning', text:'Maintenance checklist pending'}
+  ]
+};
