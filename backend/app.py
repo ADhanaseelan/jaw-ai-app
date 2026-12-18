@@ -286,7 +286,8 @@ async def ws_app(ws: WebSocket):
     global app_clients
     await ws.accept()
     try:
-        user = verify(str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", "")))
+        bearer_token = str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", ""))
+        user = verify(bearer_token)
     except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
         user = None
     if not user or app_clients >= 100:
@@ -297,7 +298,8 @@ async def ws_app(ws: WebSocket):
     try:
         while True:
             now = time.time()
-            if now > user["exp"]:
+            # Immediately revoke an existing stream when staff is disabled.
+            if now > user["exp"] or verify(bearer_token) is None:
                 await ws.close(4401)
                 break
             if now - last_data >= 2:
