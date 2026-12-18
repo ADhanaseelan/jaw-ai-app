@@ -109,11 +109,15 @@ function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
 }
 function PerformanceGraph() {
   const [period,setPeriod] = useState('day');
-  const [series,setSeries] = useState('production');
+  const [series,setSeries] = useState('both');
   const periodData = data.performance[period];
-  const values = periodData[series];
-  const points = values.map((v,i)=>({x:34+i*(322/(values.length-1)), y:145-v*1.2, v}));
-  const path = points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const drawSeries = key => {
+    const values=periodData[key];
+    const points=values.map((v,i)=>({x:34+i*(322/(values.length-1)),y:145-v*1.2,v}));
+    return {key,points,path:points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' '),color:key==='production'?'#b58b17':'#188d68'};
+  };
+  const seriesList=(series==='both'?['production','runtime']:[series]).map(drawSeries);
+  const average=key=>Math.round(periodData[key].reduce((sum,n)=>sum+n,0)/periodData[key].length);
   return <section class="dash-section dash-performance">
     <div class="dash-performance-heading">
       <SectionHeading title="Performance overview" icon={TrendingUp}/>
@@ -122,19 +126,27 @@ function PerformanceGraph() {
         <button type="button" class={period==='week'?'active':''} aria-pressed={period==='week'} onClick={()=>setPeriod('week')}>Week</button>
       </div>
     </div>
-    <div class="dash-graph-selector" role="group" aria-label="Graph metric">
+    <div class="dash-graph-selector" role="group" aria-label="Visible performance metrics">
+      <button type="button" class={series==='both'?'active':''} aria-pressed={series==='both'} onClick={()=>setSeries('both')}>Both</button>
       <button type="button" class={series==='production'?'active':''} aria-pressed={series==='production'} onClick={()=>setSeries('production')}><span class="dash-graph-dot prod"/>Production</button>
       <button type="button" class={series==='runtime'?'active':''} aria-pressed={series==='runtime'} onClick={()=>setSeries('runtime')}><span class="dash-graph-dot run"/>Runtime</button>
     </div>
     <div class="dash-graph-frame" key={period+'-'+series}>
-      <svg class="dash-graph-svg" viewBox="0 0 385 184" role="img" aria-label={series+' '+period+' trend, temporary demo values'} preserveAspectRatio="none">
+      <svg class="dash-graph-svg" viewBox="0 0 385 184" role="img" aria-label={series+' '+period+' illustrative production and runtime trends'} preserveAspectRatio="none">
         {[30,70,110,150].map(y=><line key={y} x1="31" x2="360" y1={y} y2={y} stroke="currentColor" strokeDasharray="3 6" opacity=".16"/>)}
         {[100,75,50,25].map((n,i)=><text key={n} x="2" y={34+i*40} fill="currentColor" fontSize="9" opacity=".55">{n}</text>)}
-        <path d={path} stroke={series==='production'?'#b58b17':'#188d68'} strokeWidth="3.3" fill="none" strokeLinecap="round" strokeLinejoin="round" class="dash-animated-path"/>
-        {points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="3.7" fill={series==='production'?'#b58b17':'#188d68'} stroke="var(--admin-panel)" strokeWidth="2" class="dash-animated-point"/>)}
-        {periodData.labels.map((v,i)=><text key={i} x={34+i*(322/(values.length-1))} y="176" fill="currentColor" textAnchor="middle" fontSize="10" opacity=".7">{v}</text>)}
+        {seriesList.map(({key,path,color,points})=><g key={key}>
+          <path d={path} stroke={color} strokeWidth="3.3" fill="none" strokeLinecap="round" strokeLinejoin="round" class="dash-animated-path"/>
+          {points.map((p,i)=><circle key={key+i} cx={p.x} cy={p.y} r="3.7" fill={color} stroke="var(--admin-panel)" strokeWidth="2" class="dash-animated-point"/>)}
+        </g>)}
+        {periodData.labels.map((v,i)=><text key={i} x={34+i*(322/(periodData.labels.length-1))} y="176" fill="currentColor" textAnchor="middle" fontSize="10" opacity=".7">{v}</text>)}
       </svg>
     </div>
+    <div class="dash-performance-summaries">
+      <span><i class="dash-graph-dot prod"/> Production index <strong>{average('production')}/100</strong></span>
+      <span><i class="dash-graph-dot run"/> Runtime index <strong>{average('runtime')}/100</strong></span>
+    </div>
+    <small class="dash-performance-caption">Animated sample trends — not actual production or runtime readings.</small>
   </section>;
 }
 function Home({openPlant,openMachine}) {
