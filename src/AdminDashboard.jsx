@@ -188,7 +188,7 @@ function MachinePage({plant,machine,onBack,openMachine}) {
         <DetailRow label="Feeder state" v={value(machine.feeder)}/>
         <DetailRow label="AI confidence" v={value(machine.aiConfidence,'%')}/>
       </div>
-      <div class="dash-machine-booking-foot"><span>Read-only monitoring</span><ShieldCheck size={17}/></div>
+      <div class="dash-machine-booking-foot"><span>Temporary demo readings · Read-only</span><ShieldCheck size={17}/></div>
     </div>
     <section class="dash-section">
       <SectionHeading title="Camera status" sub="Machine video availability" icon={Camera}/>
