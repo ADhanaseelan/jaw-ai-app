@@ -638,3 +638,13 @@
   .admin-root .admin-floating-nav .admin-fab,
   .admin-root .admin-floating-nav button:not(.admin-fab){transition:none!important;}
 }
+
+/* Admin Demo without Cameras: five tabs + centered add action = six dock slots. */
+@media(max-width:760px){
+ .admin-root .admin-mobile-dock .admin-floating-nav{
+   grid-template-columns:repeat(6,minmax(0,1fr))!important;
+ }
+ .admin-root .admin-floating-nav .admin-nav-indicator{
+   width:calc((100% - 10px)/6)!important;
+ }
+}
