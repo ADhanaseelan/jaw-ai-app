@@ -36,6 +36,15 @@ export const temporaryDashboardData = {
         {id:'p3-conveyor', name:'Belt Conveyor 01', type:'Material transport', state:'RUNNING', mode:'AUTO', hz:32, targetHz:32,
           amps:46, runtime:'05:12', downtime:'01:14', production:null, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:0}
       ]
+    },
+    {
+      id:'plant-004', name:'Plant 4', location:'Tertiary screening division', tag:'Screening plant', image:'/admin-screening.svg',
+      machines:[
+        {id:'p4-screen', name:'Vibrating Screen 02', type:'Tertiary screening', state:'RUNNING', mode:'AUTO', hz:39, targetHz:40,
+          amps:65, runtime:'06:10', downtime:'00:35', production:460, aiConfidence:null, feeder:'NORMAL', camera:'Preview unavailable', events:1},
+        {id:'p4-conveyor', name:'Transfer Conveyor 02', type:'Material transport', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:30,
+          amps:0, runtime:'03:20', downtime:'02:45', production:null, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:1}
+      ]
     }
   ],
   alerts: [
@@ -44,6 +53,8 @@ export const temporaryDashboardData = {
     {id:'a03', plantId:'plant-003', machineId:'p3-washer', time:'10:44', severity:'Info', text:'Scheduled maintenance in progress'},
     {id:'a04', plantId:'plant-001', machineId:'p1-feeder', time:'10:12', severity:'Warning', text:'Feeder throughput adjustment'},
     {id:'a05', plantId:'plant-002', machineId:'p2-screen', time:'09:32', severity:'Info', text:'Screening unit inspected'},
-    {id:'a06', plantId:'plant-003', machineId:'p3-washer', time:'09:10', severity:'Warning', text:'Maintenance checklist pending'}
+    {id:'a06', plantId:'plant-003', machineId:'p3-washer', time:'09:10', severity:'Warning', text:'Maintenance checklist pending'},
+    {id:'a07', plantId:'plant-004', machineId:'p4-conveyor', time:'08:48', severity:'Warning', text:'Transfer conveyor requires inspection'},
+    {id:'a08', plantId:'plant-004', machineId:'p4-screen', time:'08:25', severity:'Info', text:'Vibrating screen performance checked'}
   ]
 };
