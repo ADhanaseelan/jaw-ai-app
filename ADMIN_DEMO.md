@@ -11,8 +11,8 @@ This is a **separate installable Android application**, from the same GitHub rep
 
 ## Temporary demo login (NOT production credentials)
 
-Username: admin-demo
-Password: JawAI-Demo-2026!
+Username: demo
+Password: demo123
 
 This pair is **hard-coded solely inside this demo UI**. Never use it for production. It is not a real server-authenticated login.
 
@@ -44,3 +44,24 @@ If a worktree destination already exists, use a new empty folder name instead; d
 ## Future combination
 
 Build the admin UI in this isolated demo, review it, then merge intentionally into the role-based combined branch. A real admin rollout needs the server-side authentication and administration endpoints reviewed/tested and deployed. Do not use this demo for actual machine operations.
+
+## V2 Mobile UI update — December 18
+- Login: `demo` / `demo123` (offline UI-only; NEVER use production).
+- Four-tab sketch layout: Dashboard, Plants, Reports, Settings.
+- Plant 1 → View machines → Machine 1 → Machine dashboard (sample).
+- Plant 2 & Plant 3 shown as not configured.
+- Settings: admin control, demo employee creation and user list stored on this phone.
+- Compact phone layout, extra Android status-bar and bottom navigation spacing.
+
+To refresh an ALREADY-CREATED detached worktree safely, with no local changes:
+
+```cmd
+cd /d "E:\Downloads\jaw-ai-admin-demo"
+git status
+git fetch origin
+git switch --detach origin/feature/admin-demo-standalone-20261218
+npm run build
+npx cap sync android
+```
+
+Then Android Studio → Run. If `git switch` refuses due to local modifications, do not discard the changes — inspect `git status` first.
