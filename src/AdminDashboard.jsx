@@ -40,10 +40,12 @@ function PlantCards({openPlant}) {
       {plants.map((plant,index)=><button type="button" class="dash-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
         <PlantArt plant={plant}/>
         <div class="dash-plant-content">
-          <div class="dash-plant-top"><span class="dash-site-index">0{index+1} / PLANT</span><span class="dash-status-marker">{plantStatus(plant)}</span></div>
-          <h3>{plant.name}</h3><p>{plant.location}</p>
-          <div class="dash-plant-bottom"><span><HardDrive size={14}/>{plant.machines.length} machines</span><span>View details <ChevronRight size={17}/></span></div>
+          <span class="dash-site-index">PLANT 0{index+1}</span>
+          <h3>{plant.name}</h3>
+          <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
+          <p>{plant.machines.length} Machines · {plant.location}</p>
         </div>
+        <span class="dash-plant-arrow" aria-hidden="true"><ChevronRight size={23} strokeWidth={2.6}/></span>
       </button>)}
     </div>
   </section>;
