@@ -120,6 +120,7 @@ function Home({openPlant,openMachine}) {
       <div><span>Running machines</span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
       <div><span>Alerts</span><b>{alerts.length}</b><small>Recent records</small></div>
     </div>
+    <PlantCards openPlant={openPlant}/>
     <section class="dash-section dash-chart-card">
       <SectionHeading title="Machine operating status" sub="Running, stopped and maintenance across all plants" icon={Activity}/>
       <div class="dash-status-chart">
@@ -141,7 +142,6 @@ function Home({openPlant,openMachine}) {
       </div>
     </section>
     <PerformanceGraph/>
-    <PlantCards openPlant={openPlant}/>
     <Overview openMachine={openMachine}/>
     <CameraPreviews openPlant={openPlant}/>
     <Alerts openMachine={openMachine}/>
