@@ -1,6 +1,6 @@
 import { Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
@@ -135,6 +135,12 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   const [password,setPassword] = useState('');
   const [role,setRole] = useState('operator');
   const [notice,setNotice] = useState('');
+  const [theme,setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const selectTheme = value => {
+    setTheme(value);
+    document.documentElement.dataset.theme = value;
+    try { localStorage.setItem('theme', value); } catch { /* private browsing */ }
+  };
   const submit = async (event) => {
     event.preventDefault();setNotice('');
     try { await onCreate({username:name.trim(),password,role,plant_id:'plant-001'});setName('');setPassword('');setRole('operator');setExpanded(false);setNotice('Account created.');}
@@ -142,6 +148,13 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   };
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>{DEMO_MODE ? 'Local demo · employee creation and user details' : 'Server-authorized employee account management'}</p></div><ShieldCheck size={23}/></div>
+    <section class="admin-panel admin-appearance-panel">
+      <div class="admin-panel-heading"><div><h3>Appearance</h3><p>Choose how the admin application looks</p></div><Sun size={19}/></div>
+      <div class="admin-theme-options" role="group" aria-label="Application appearance">
+        <button type="button" class={theme === 'light' ? 'selected' : ''} aria-pressed={theme === 'light'} onClick={()=>selectTheme('light')}><Sun size={19}/><span>Light mode</span></button>
+        <button type="button" class={theme === 'dark' ? 'selected' : ''} aria-pressed={theme === 'dark'} onClick={()=>selectTheme('dark')}><Moon size={19}/><span>Dark mode</span></button>
+      </div>
+    </section>
     <section class="admin-panel">
       <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>{DEMO_MODE ? 'Preview employee records, roles and active status' : 'Only server-authorized admins can manage accounts'}</p></div><button class="admin-action" type="button" onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
       {expanded && <form class="admin-user-form" onSubmit={submit}>
