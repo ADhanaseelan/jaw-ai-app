@@ -13,6 +13,13 @@ const alerts = data.alerts;
 const value = (v,suffix='') => v === null || v === undefined || v === '' ? '—' : String(v)+suffix;
 const stateTone = state => state === 'RUNNING' ? 'running' : state === 'STOPPED' ? 'stopped' : state === 'MAINTENANCE' ? 'maint' : 'unknown';
 const stateLabel = state => state === 'RUNNING' ? 'Running' : state === 'STOPPED' ? 'Stopped' : state === 'MAINTENANCE' ? 'Maintenance' : 'Unknown';
+// Local-only demo assignment counts; these are not backend permissions.
+const demoAssignedUsers = plantId => {
+  try {
+    const entries=JSON.parse(localStorage.getItem('jawai-admin-demo-staff-v1') || '[]');
+    return Array.isArray(entries) ? entries.filter(entry=>entry.plant_id===plantId && entry.active!==false).length : 0;
+  } catch { return 0; }
+};
 const plantStatus = plant => plant.machines.every(m=>m.state==='RUNNING') ? 'All running' : plant.machines.some(m=>m.state==='RUNNING') ? 'Partially active' : 'Stopped';
 
 function PlantArt({plant}) {
@@ -35,20 +42,32 @@ function Metric({label,v,note,icon:Icon}) {
 }
 function PlantCards({openPlant}) {
   return <section class="dash-section dash-section-plants">
-    <SectionHeading title="Plant overview" sub="Select a facility to view its machines" icon={Factory} extra={<span class="dash-count">{plants.length} PLANTS</span>}/>
-    <div class="dash-plant-grid">
-      {plants.map((plant,index)=><button type="button" class="dash-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
-        <PlantArt plant={plant}/>
-        <div class="dash-plant-content">
-          <span class="dash-site-index">PLANT 0{index+1}</span>
-          <h3>{plant.name}</h3>
-          <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
-          <p>{plant.machines.length} Machines · {plant.location}</p>
-          <span class="dash-plant-card-alert"><Bell size={13}/><span>{alerts.filter(a=>a.plantId===plant.id).length} alerts</span><span class="dash-plant-alert-separator">·</span><span>{alerts.find(a=>a.plantId===plant.id)?.text || 'No alerts'}</span></span>
-        </div>
-        <span class="dash-plant-arrow" aria-hidden="true"><ChevronRight size={23} strokeWidth={2.6}/></span>
-      </button>)}
+    <SectionHeading title="Client plants" sub="Separate demo client sites · select to view their machines" icon={Factory} extra={<span class="dash-count">{plants.length} SITES</span>}/>
+    <div class="dash-plant-grid dash-client-grid">
+      {plants.map((plant,index)=>{
+        const assigned=demoAssignedUsers(plant.id);
+        const active=plant.machines.filter(m=>m.state==='RUNNING').length;
+        const plantAlerts=alerts.filter(a=>a.plantId===plant.id);
+        return <button type="button" class="dash-plant-tile dash-client-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)} aria-label={'View '+plant.name+' for '+plant.client}>
+          <PlantArt plant={plant}/>
+          <div class="dash-plant-content">
+            <span class="dash-client-label"><Factory size={12}/>{plant.client || 'Demo client'}</span>
+            <h3>{plant.name}</h3>
+            <p class="dash-client-location">{plant.location}</p>
+            <div class="dash-client-metrics">
+              <span><HardDrive size={12}/>{active}/{plant.machines.length} running</span>
+              <span><ShieldCheck size={12}/>{assigned} users</span>
+            </div>
+            <div class="dash-client-footer">
+              <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
+              <span class="dash-client-alerts"><Bell size={12}/>{plantAlerts.length} alerts</span>
+            </div>
+          </div>
+          <span class="dash-plant-arrow" aria-hidden="true"><ChevronRight size={23} strokeWidth={2.6}/></span>
+        </button>;
+      })}
     </div>
+    <p class="dash-client-disclaimer">Demo clients and user counts are illustrative. Plant-specific access requires a secure backend.</p>
   </section>;
 }
 function Overview({openMachine}) {
@@ -148,7 +167,7 @@ function Home({openPlant,openMachine}) {
 function PlantPage({plant,onBack,openMachine}) {
   return <>
     <Back onClick={onBack}>All plants</Back>
-    <div class="dash-page-title"><span class="dash-eyebrow">PLANT DETAILS</span><h1>{plant.name}</h1><p>{plant.location}</p></div>
+    <div class="dash-page-title"><span class="dash-eyebrow">{plant.client || 'DEMO CLIENT'} · PLANT DETAILS</span><h1>{plant.name}</h1><p>{plant.location} · {demoAssignedUsers(plant.id)} assigned demo users</p></div>
     <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><p>{plant.machines.length} registered demo machines</p><span class="dash-mini-tag">Preview data</span></div></div>
     <section class="dash-section"><SectionHeading title="Machine list" sub="Select a machine for full monitoring details" icon={HardDrive}/>
       <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
@@ -215,7 +234,7 @@ export default function AdminDashboard({view='dashboard'}) {
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <><div class="dash-directory-heading"><span>PLANT DIRECTORY</span><h1>All plants</h1><p>Select a plant to view machines and operating status</p></div><PlantCards openPlant={openPlant}/></>
+      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1><p>Four separate demo client sites · plant-specific machine views</p></div><PlantCards openPlant={openPlant}/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1><p>Machine events across all plants · temporary demo records</p></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
