@@ -149,37 +149,77 @@ function PerformanceGraph() {
     <small class="dash-performance-caption">Animated sample trends — not actual production or runtime readings.</small>
   </section>;
 }
-function Home({openPlant,openMachine}) {
+function Home({openPlant,onNavigate,onStatusClick}) {
+  const groups=[
+    {name:'Running',state:'RUNNING',count:running,color:'running'},
+    {name:'Stopped',state:'STOPPED',count:stopped,color:'stopped'},
+    {name:'Maintenance',state:'MAINTENANCE',count:maintenance,color:'maintenance'}
+  ];
   return <>
-    
     <div class="dash-kpis dash-kpis-refined">
-      <div><span class="dash-kpi-head"><span>Total plants</span><Factory size={16}/></span><b>{plants.length}</b></div>
-      <div><span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b></div>
-      <div><span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b></div>
+      <button type="button" class="dash-kpi-action" onClick={()=>onNavigate('plants')} aria-label="View all plant details">
+        <span class="dash-kpi-head"><span>Total plants</span><Factory size={16}/></span><b>{plants.length}</b>
+      </button>
+      <button type="button" class="dash-kpi-action" onClick={()=>onNavigate('running')} aria-label="View running machines">
+        <span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b>
+      </button>
+      <button type="button" class="dash-kpi-action" onClick={()=>onNavigate('alerts')} aria-label="View recent alerts">
+        <span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b>
+      </button>
     </div>
     <section class="dash-section dash-chart-card">
       <SectionHeading title="Machine operating status" icon={Activity}/>
       <div class="dash-status-chart">
-        <div class="dash-chart-ring" role="img" aria-label={running + ' running, ' + stopped + ' stopped, ' + maintenance + ' maintenance of ' + total + ' demo machines'} style={{background:`conic-gradient(#1f9c69 0 ${running/total*100}%, #df6559 ${running/total*100}% ${(running+stopped)/total*100}%, #e5b751 ${(running+stopped)/total*100}% 100%)`}}>
+        <div class="dash-chart-ring dash-chart-ring-animated" role="img" aria-label={running+' running, '+stopped+' stopped, '+maintenance+' maintenance out of '+total+' demo machines'}
+          style={{background:`conic-gradient(#1f9c69 0 ${running/total*100}%, #df6559 ${running/total*100}% ${(running+stopped)/total*100}%, #e5b751 ${(running+stopped)/total*100}% 100%)`}}>
           <div class="dash-chart-center"><strong>{total}</strong><span>Machines</span></div>
         </div>
         <div class="dash-chart-stats">
-          {[
-            {name:'Running',count:running,color:'running'},
-            {name:'Stopped',count:stopped,color:'stopped'},
-            {name:'Maintenance',count:maintenance,color:'maintenance'}
-          ].map(a=><div class="dash-chart-stat" key={a.name}>
-            <span class={'dash-chart-dot '+a.color}/>
-            <span>{a.name}</span>
-            <strong>{a.count}</strong>
-          </div>)}
-          
+          {groups.map(group=><button type="button" class="dash-chart-stat dash-status-trigger" key={group.state}
+            onClick={()=>onStatusClick(group.state)} aria-label={'Show '+group.name.toLowerCase()+' machines'}>
+            <span class={'dash-chart-dot '+group.color}/>
+            <span>{group.name}</span><strong>{group.count}</strong><ChevronRight size={14}/>
+          </button>)}
         </div>
       </div>
     </section>
     <PerformanceGraph/>
     <PlantCards openPlant={openPlant} compact/>
   </>;
+}
+function RunningMachines({openMachine,onBack}) {
+  return <>
+    <Back onClick={onBack}>Dashboard</Back>
+    <div class="dash-directory-heading"><span>MACHINE STATUS</span><h1>Running machines</h1></div>
+    <section class="dash-section">
+      <SectionHeading title="Running equipment" icon={Activity} extra={<span class="dash-count">{running} MACHINES</span>}/>
+      <div class="dash-machine-list">
+        {allMachines.filter(m=>m.state==='RUNNING').map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(m.plantId,m.id)}>
+          <span class="dash-machine-symbol"><Activity size={20}/></span>
+          <span class="dash-machine-copy"><strong>{m.name}</strong><small>{m.plantName} · {m.type}</small></span>
+          <StateBadge state={m.state}/><ChevronRight size={18}/>
+        </button>)}
+      </div>
+    </section>
+  </>;
+}
+function StatusDialog({state,onClose,openMachine}) {
+  const entries=allMachines.filter(m=>m.state===state);
+  return <div class="dash-status-overlay" onClick={onClose}>
+    <section class="dash-status-dialog" role="dialog" aria-modal="true" aria-label={stateLabel(state)+' machines'} onClick={e=>e.stopPropagation()}>
+      <div class="dash-status-dialog-head">
+        <div><span class="dash-eyebrow">MACHINE STATUS</span><h2>{stateLabel(state)} machines</h2><small>{entries.length} demo machines</small></div>
+        <button type="button" class="dash-status-close" onClick={onClose} aria-label="Close status popup">×</button>
+      </div>
+      <div class="dash-status-machine-list">
+        {entries.length ? entries.map(m=><button class="dash-status-machine" type="button" key={m.id} onClick={()=>openMachine(m.plantId,m.id)}>
+          <div><strong>{m.name}</strong><small>{m.plantName} · {m.type}</small></div>
+          <StateBadge state={m.state}/><ChevronRight size={17}/>
+        </button>) : <p>No machines in this status.</p>}
+      </div>
+      <small class="dash-status-note">Offline demonstration status only. Not live machine telemetry.</small>
+    </section>
+  </div>;
 }
 function PlantPage({plant,onBack,openMachine}) {
   return <>
