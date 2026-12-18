@@ -475,3 +475,29 @@
   .admin-root .admin-nav-indicator,.admin-root .admin-fab,.admin-root .admin-floating-nav button {transition:none!important;}
   .admin-root .admin-quick-actions {animation:none!important;}
 }
+
+/* Six-slot admin dock: Dashboard, Plants, +, Cameras, Reports, Settings. */
+@media(max-width:760px) {
+ .admin-root .admin-mobile-dock .admin-floating-nav {
+   grid-template-columns:repeat(6,minmax(0,1fr))!important;
+   gap:0!important;
+ }
+ .admin-root .admin-floating-nav .admin-nav-indicator {
+   width:calc((100% - 10px)/6);
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab) {
+   min-height:53px!important;height:53px!important;
+   font-size:9px!important;
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab) span {
+   font-size:clamp(7px,2.2vw,9px)!important;
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab) svg {width:19px;height:19px;}
+ .admin-root .admin-floating-nav .admin-fab {width:48px;height:48px;margin:-19px 0 5px;}
+ .admin-root .admin-floating-nav .admin-fab>svg {width:24px;height:24px;}
+ .admin-root .admin-mobile-dock {padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));}
+}
+@media(max-width:340px) {
+ .admin-root .admin-floating-nav .admin-fab {width:43px;height:43px;margin-top:-14px;}
+ .admin-root .admin-floating-nav button:not(.admin-fab) svg{width:17px;height:17px;}
+}
