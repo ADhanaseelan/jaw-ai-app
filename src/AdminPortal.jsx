@@ -22,7 +22,7 @@ const demoReadUsers = () => {
 const demoSaveUsers = (items) => {
   try { localStorage.setItem(demoStaffStorageKey, JSON.stringify(items)); } catch { /* local preview only */ }
 };
-const demoUserSeed = { username: 'admin-demo', role: 'admin', plant_id: 'plant-001', active: true, managed: false };
+const demoUserSeed = { username: 'demo', role: 'admin', plant_id: 'plant-001', active: true, managed: false };
 
 const plantLabel = (plant) => plant?.name || machine.plant || 'Plant 1';
 
@@ -58,8 +58,8 @@ function DashboardPanel({ plant }) {
         </div>
       </section>
       <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>Camera preview</h3><p>Read-only live JPEG relay</p></div><Camera size={20}/></div>
-        <div class="admin-preview">{image && status.online?.camera ? <img src={image} alt="Plant 1 latest camera frame"/> : <div class="admin-preview-empty"><Camera size={27}/><span>Camera offline</span><small>Awaiting fresh gateway frames</small></div>}</div>
+        <div class="admin-panel-heading"><div><h3>Camera preview</h3><p>{DEMO_MODE ? 'Camera not connected in offline preview' : 'Read-only live JPEG relay'}</p></div><Camera size={20}/></div>
+        <div class="admin-preview">{image && status.online?.camera ? <img src={image} alt="Plant 1 latest camera frame"/> : <div class="admin-preview-empty"><Camera size={27}/><span>Camera offline</span><small>{DEMO_MODE ? 'Preview mode · no camera data' : 'Awaiting fresh gateway frames'}</small></div>}</div>
         <span class={'admin-live-tag ' + (status.online?.camera ? 'online' : 'offline')}>{status.online?.camera ? '● Camera live' : '● Camera unavailable'}</span>
       </section>
     </div>
@@ -69,22 +69,33 @@ function DashboardPanel({ plant }) {
     </section>
   </>;
 }
-function PlantsPanel({ plants, loading, error, onReload }) {
+function PlantsPanel({ plants, loading, error, onReload, selectedPlant, setSelectedPlant, selectedMachine, setSelectedMachine, onViewDashboard }) {
   const connected = plants.length ? plants : [{ id:'plant-001',name:'Plant 1',machine:'Jaw Crusher 01',configured:true }];
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">FACILITY DIRECTORY</span><h2>Plants & machines</h2><p>Plant-by-plant monitoring structure</p></div><button type="button" class="admin-outline" onClick={onReload}><RefreshCw size={16}/> Refresh</button></div>
     {error && <p class="admin-error" role="status">Unable to load plant directory: {error}. Showing known single-plant configuration.</p>}
     <div class="admin-plant-grid">
-      {connected.map(plant=><article class="admin-plant-card" key={plant.id}>
+      {connected.map(plant=><article class={'admin-plant-card ' + (selectedPlant === plant.id ? 'admin-plant-selected' : '')} key={plant.id}>
         <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag online">Configured</span></div>
-        <h3>{plant.name}</h3><p>{plant.machine}</p><div class="admin-plant-footer"><span>Machine 1</span><b>{siteOnline() ? 'Cloud connected' : 'Offline / stale'}</b></div>
+        <h3>{plant.name}</h3><p>{plant.machine}</p>
+        <button type="button" class="admin-plant-open" onClick={()=>{setSelectedPlant(plant.id);setSelectedMachine('machine-001');}}>View machines <ChevronRight size={17}/></button>
+        <div class="admin-plant-footer"><span>Machine 1</span><b>{DEMO_MODE ? 'Demo only' : siteOnline() ? 'Cloud connected' : 'Offline / stale'}</b></div>
       </article>)}
       {['Plant 2','Plant 3'].map(name=><article class="admin-plant-card inactive" key={name}>
         <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag offline">Not configured</span></div>
         <h3>{name}</h3><p>Machine assignment pending</p><div class="admin-plant-footer"><span>No gateway registered</span><LockKeyhole size={16}/></div>
       </article>)}
     </div>
-    <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : 'Current AWS receiver is single-plant (plant-001). Plant 2/3 and per-plant routing require separate secure backend onboarding; no sample telemetry is shown.'}</p></div>
+    {selectedPlant && <section class="admin-panel admin-machine-panel">
+      <div class="admin-panel-heading"><div><h3>Machine list · {connected.find(p=>p.id===selectedPlant)?.name || 'Plant 1'}</h3><p>Plant → Machine → Monitoring</p></div><Factory size={20}/></div>
+      <button class={'admin-machine-item ' + (selectedMachine === 'machine-001' ? 'chosen' : '')} type="button" onClick={()=>setSelectedMachine('machine-001')}>
+        <span class="admin-plant-symbol"><Activity size={21}/></span>
+        <span><b>Machine 1 · Jaw Crusher 01</b><small>{DEMO_MODE ? 'Sample dashboard · offline demo' : 'Plant 1 cloud machine'}</small></span>
+        <ChevronRight size={19}/>
+      </button>
+      <button class="admin-action admin-machine-action" type="button" onClick={onViewDashboard}>Open machine dashboard <ChevronRight size={16}/></button>
+    </section>}
+    <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : DEMO_MODE ? 'Plant 1 and its machine are sample entries. Plant 2 and Plant 3 are placeholders for future onboarding.' : 'Current AWS receiver supports Plant 1 only. Plant 2/3 need secure per-plant backend onboarding.'}</p></div>
   </>;
 }
 function ReportsPanel({ plant }) {
@@ -111,9 +122,9 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
     catch(e){setNotice(e.message);}
   };
   return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>Server-authorized employee account management</p></div><ShieldCheck size={23}/></div>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>{DEMO_MODE ? 'Local demo · employee creation and user details' : 'Server-authorized employee account management'}</p></div><ShieldCheck size={23}/></div>
     <section class="admin-panel">
-      <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>Only server-authorized admins can manage accounts</p></div><button class="admin-action" type="button" onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
+      <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>{DEMO_MODE ? 'Preview employee records, roles and active status' : 'Only server-authorized admins can manage accounts'}</p></div><button class="admin-action" type="button" onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
       {expanded && <form class="admin-user-form" onSubmit={submit}>
         <label>Username<input value={name} onInput={e=>setName(e.currentTarget.value)} placeholder="employee_name" required minLength={3} maxLength={40} autoComplete="off"/></label>
         <label>Temporary password<input value={password} onInput={e=>setPassword(e.currentTarget.value)} placeholder="Minimum 12 characters" type="password" required minLength={12} maxLength={128} autoComplete="new-password"/></label>
@@ -128,12 +139,14 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
         {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
       </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
     </section>
-    <div class="admin-info"><LockKeyhole size={19}/><p>Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here; configure those on the server. This portal does not issue machine-control commands.</p></div>
+    <div class="admin-info"><LockKeyhole size={19}/><p>{DEMO_MODE ? 'Demo user records stay on this phone only. Passwords are not saved or used for sign-in. Live admin accounts require the secure AWS backend.' : 'Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here.'}</p></div>
   </>;
 }
 
 export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
+  const [selectedPlant,setSelectedPlant] = useState(null);
+  const [selectedMachine,setSelectedMachine] = useState(null);
   const [users,setUsers] = useState([]);
   const [plants,setPlants] = useState([]);
   const [userError,setUserError] = useState('');
@@ -161,7 +174,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     try {
       if (demo) {
         const items = demoReadUsers();
-        if (values.username === 'admin-demo' || items.some(x => x.username === values.username)) throw new Error('Username already exists');
+        if (values.username === 'demo' || items.some(x => x.username === values.username)) throw new Error('Username already exists');
         if (!/^[a-zA-Z][a-zA-Z0-9_.-]{2,39}$/.test(values.username)) throw new Error('Invalid username');
         if (values.password.length < 12) throw new Error('Password must contain at least 12 characters');
         // Demo passwords are intentionally discarded; no real credentials stored.
@@ -179,7 +192,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       await loadUsers();
     } catch (e) { setUserError(e.message); } finally { setBusy(false); }
   };
-  const selectedPlant=plants[0];
+  const selectedPlantInfo=plants.find(p=>p.id===selectedPlant) || plants[0];
   return <div class="admin-root">
     <aside class="admin-sidebar">
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>ADMIN CONSOLE</span></div>
@@ -191,8 +204,8 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <header class="admin-topbar"><div class="admin-top-title"><span class="admin-top-overline">NITHIL INNOVATIONS / {demo ? 'ADMIN DEMO' : 'JAW AI'}</span><b>Operations control center</b></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
         {demo && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
-        {active==='dashboard'&&<DashboardPanel plant={selectedPlant}/>}
-        {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants}/>}
+        {active==='dashboard'&&<DashboardPanel plant={selectedPlantInfo}/>}
+        {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants} selectedPlant={selectedPlant} setSelectedPlant={setSelectedPlant} selectedMachine={selectedMachine} setSelectedMachine={setSelectedMachine} onViewDashboard={()=>setActive('dashboard')}/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
         <footer class="admin-footer">Jaw AI · {demo ? 'Standalone Admin Demo' : 'Admin workspace'} <span>{demo ? 'Preview only · No backend' : 'Read-only monitoring · Plant 1 configured'}</span></footer>
