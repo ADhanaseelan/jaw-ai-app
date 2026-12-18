@@ -637,3 +637,46 @@
  .dash-plant-directory .dash-client-plant-tile .dash-plant-arrow{flex-basis:23px;width:23px;}
  .dash-plant-directory .dash-client-footer .dash-plant-state{font-size:9px;padding:3px 5px;}
 }
+
+/* Client Plant cards: remove forced charcoal background; follow selected app theme. */
+.dash-plant-directory .dash-client-plant-tile,
+.dash-plant-directory .dash-plant-tile {
+  background:var(--d-surface)!important;
+  border-color:var(--d-border)!important;
+  color:var(--d-ink)!important;
+}
+.dash-plant-directory .dash-client-plant-tile h3,
+.dash-plant-directory .dash-plant-content h3 {
+  color:var(--d-ink)!important;
+}
+.dash-plant-directory .dash-client-label,
+.dash-plant-directory .dash-site-index {
+  color:var(--d-sub)!important;
+}
+.dash-plant-directory .dash-client-location,
+.dash-plant-directory .dash-plant-content p {
+  color:var(--d-sub)!important;
+}
+.dash-plant-directory .dash-client-metrics>span {
+  background:var(--admin-bg)!important;
+  border:1px solid var(--d-border);
+  color:var(--d-ink)!important;
+}
+.dash-plant-directory .dash-client-footer {
+  border-color:var(--d-border)!important;
+}
+.dash-plant-directory .dash-client-alerts {
+  color:var(--d-sub)!important;
+}
+.dash-plant-directory .dash-client-plant-tile .dash-plant-arrow {
+  border-color:var(--d-border)!important;
+}
+:root:not([data-theme="dark"]) .dash-plant-directory .dash-plant-state.running {
+  background:#e0f4e9!important;color:#156344!important;
+}
+:root:not([data-theme="dark"]) .dash-plant-directory .dash-plant-state.partial {
+  background:#fff0d1!important;color:#855819!important;
+}
+:root:not([data-theme="dark"]) .dash-plant-directory .dash-plant-state.stopped {
+  background:#fce5e4!important;color:#963b38!important;
+}
