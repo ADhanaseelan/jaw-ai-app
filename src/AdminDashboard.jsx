@@ -42,7 +42,7 @@ function Metric({label,v,note,icon:Icon}) {
 }
 function PlantCards({openPlant}) {
   return <section class="dash-section dash-section-plants">
-    <SectionHeading title="Client plants" sub="Separate demo client sites · select to view their machines" icon={Factory} extra={<span class="dash-count">{plants.length} SITES</span>}/>
+    <SectionHeading title="Client plants" icon={Factory} extra={<span class="dash-count">{plants.length} SITES</span>}/>
     <div class="dash-plant-grid dash-client-grid">
       {plants.map((plant,index)=>{
         const assigned=demoAssignedUsers(plant.id);
@@ -63,8 +63,7 @@ function PlantCards({openPlant}) {
               <span class="dash-client-alerts"><Bell size={12}/>{plantAlerts.length} alerts</span>
             </div>
           </div>
-          <span class="dash-plant-arrow" aria-hidden="true"><ChevronRight size={23} strokeWidth={2.6}/></span>
-        </button>;
+          </button>;
       })}
     </div>
     <p class="dash-client-disclaimer">Demo clients and user counts are illustrative. Plant-specific access requires a secure backend.</p>
@@ -233,7 +232,7 @@ export default function AdminDashboard({view='dashboard'}) {
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1><p>Four separate demo client sites · plant-specific machine views</p></div><PlantCards openPlant={openPlant}/></>
+      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant}/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1><p>Machine events across all plants · temporary demo records</p></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
