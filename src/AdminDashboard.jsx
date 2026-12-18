@@ -212,7 +212,7 @@ export default function AdminDashboard({view='dashboard'}) {
   const machine=plant?.machines.find(m=>m.id===machineId);
   const openPlant=id=>{setPlantId(id);setMachineId(null);};
   const openMachine=(pid,mid)=>{setPlantId(pid);setMachineId(mid);};
-  return <div class="dash-root dash-v3">
+  return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
