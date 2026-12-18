@@ -80,6 +80,37 @@ function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
     </button>})}</div> : <div class="dash-empty">No events recorded in the temporary data file.</div>}
   </section>;
 }
+function PerformanceGraph() {
+  const [period,setPeriod] = useState('day');
+  const [series,setSeries] = useState('production');
+  const periodData = data.performance[period];
+  const values = periodData[series];
+  const points = values.map((v,i)=>({x:34+i*(322/(values.length-1)), y:145-v*1.2, v}));
+  const path = points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  return <section class="dash-section dash-performance">
+    <div class="dash-performance-heading">
+      <SectionHeading title="Performance overview" sub="Production and runtime trends · illustrative data" icon={TrendingUp}/>
+      <div class="dash-chart-period" role="group" aria-label="Graph date range">
+        <button type="button" class={period==='day'?'active':''} aria-pressed={period==='day'} onClick={()=>setPeriod('day')}>Today</button>
+        <button type="button" class={period==='week'?'active':''} aria-pressed={period==='week'} onClick={()=>setPeriod('week')}>Week</button>
+      </div>
+    </div>
+    <div class="dash-graph-selector" role="group" aria-label="Graph metric">
+      <button type="button" class={series==='production'?'active':''} aria-pressed={series==='production'} onClick={()=>setSeries('production')}><span class="dash-graph-dot prod"/>Production</button>
+      <button type="button" class={series==='runtime'?'active':''} aria-pressed={series==='runtime'} onClick={()=>setSeries('runtime')}><span class="dash-graph-dot run"/>Runtime</button>
+    </div>
+    <div class="dash-graph-frame" key={period+'-'+series}>
+      <svg class="dash-graph-svg" viewBox="0 0 385 184" role="img" aria-label={series+' '+period+' trend, temporary demo values'} preserveAspectRatio="none">
+        {[30,70,110,150].map(y=><line key={y} x1="31" x2="360" y1={y} y2={y} stroke="currentColor" strokeDasharray="3 6" opacity=".16"/>)}
+        {[100,75,50,25].map((n,i)=><text key={n} x="2" y={34+i*40} fill="currentColor" fontSize="9" opacity=".55">{n}</text>)}
+        <path d={path} stroke={series==='production'?'#b58b17':'#188d68'} strokeWidth="3.3" fill="none" strokeLinecap="round" strokeLinejoin="round" class="dash-animated-path"/>
+        {points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="3.7" fill={series==='production'?'#b58b17':'#188d68'} stroke="var(--admin-panel)" strokeWidth="2" class="dash-animated-point"/>)}
+        {periodData.labels.map((v,i)=><text key={i} x={34+i*(322/(values.length-1))} y="176" fill="currentColor" textAnchor="middle" fontSize="10" opacity=".7">{v}</text>)}
+      </svg>
+    </div>
+    <p class="dash-performance-note">Demonstration trend only · not an actual production log.</p>
+  </section>;
+}
 function Home({openPlant,openMachine}) {
   return <>
     
@@ -108,6 +139,7 @@ function Home({openPlant,openMachine}) {
         </div>
       </div>
     </section>
+    <PerformanceGraph/>
     <PlantCards openPlant={openPlant}/>
     <Overview openMachine={openMachine}/>
     <CameraPreviews openPlant={openPlant}/>
@@ -135,36 +167,45 @@ function DetailRow({label,v}) {
   return <div class="dash-detail-row"><span>{label}</span><b>{v}</b></div>;
 }
 function MachinePage({plant,machine,onBack,openMachine}) {
+  const state = stateLabel(machine.state);
   return <>
     <Back onClick={onBack}>{plant.name} / Machines</Back>
-    <div class="dash-page-title"><span class="dash-eyebrow">MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.name} · {machine.type}</p></div>
-    <div class="dash-machine-detail-status"><span class="dash-machine-symbol"><Gauge size={24}/></span><div><strong>{stateLabel(machine.state)}</strong><small>Machine operating status</small></div><StateBadge state={machine.state}/></div>
-    <div class="dash-metric-grid">
-      <Metric label="Runtime" v={value(machine.runtime)} icon={Clock3}/>
-      <Metric label="Downtime" v={value(machine.downtime)} icon={Clock3}/>
-      <Metric label="Production today" v={value(machine.production,' t')} icon={TrendingUp}/>
-      <Metric label="VFD frequency" v={value(machine.hz,' Hz')} icon={Zap}/>
-    </div>
-    <section class="dash-section"><SectionHeading title="Machine control status" sub="Read-only monitoring information" icon={Settings2}/>
-      <div class="dash-detail-panel">
+    <div class="dash-machine-booking">
+      <div class="dash-machine-booking-top">
+        <img src={plant.image} alt={plant.name+' temporary illustration'}/>
+        <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.name} · {machine.type}</p></div>
+        <StateBadge state={machine.state}/>
+      </div>
+      <div class="dash-machine-booking-info">
+        <DetailRow label="Operating status" v={state}/>
+        <DetailRow label="Runtime" v={value(machine.runtime)}/>
+        <DetailRow label="Downtime" v={value(machine.downtime)}/>
+        <DetailRow label="Production today" v={value(machine.production,' tonnes')}/>
         <DetailRow label="Control mode" v={value(machine.mode)}/>
+        <DetailRow label="Output frequency" v={value(machine.hz,' Hz')}/>
         <DetailRow label="Requested frequency" v={value(machine.targetHz,' Hz')}/>
         <DetailRow label="Motor current" v={value(machine.amps,' A')}/>
         <DetailRow label="Feeder state" v={value(machine.feeder)}/>
         <DetailRow label="AI confidence" v={value(machine.aiConfidence,'%')}/>
       </div>
+      <div class="dash-machine-booking-foot"><span>Read-only monitoring</span><ShieldCheck size={17}/></div>
+    </div>
+    <section class="dash-section">
+      <SectionHeading title="Camera status" sub="Machine video availability" icon={Camera}/>
+      <div class="dash-camera-box dash-detail-camera"><div><Video size={28}/><b>No camera feed</b><small>Offline Admin Demo · not connected</small></div></div>
     </section>
-    <section class="dash-section"><SectionHeading title="Camera status" sub="Machine video availability" icon={Camera}/>
-      <div class="dash-camera-box dash-detail-camera"><div><Video size={28}/><b>Camera preview offline</b><small>Not connected in temporary demo data</small></div></div>
-    </section>
-    <section class="dash-section"><SectionHeading title="Machine reports" sub="Daily activity and production" icon={LayoutGrid}/>
-      <div class="dash-detail-panel"><DetailRow label="Runtime" v={value(machine.runtime)}/><DetailRow label="Downtime" v={value(machine.downtime)}/><DetailRow label="Today's production" v={value(machine.production,' t')}/></div>
-      <p class="dash-footnote">Historical reports require plant-specific backend integration.</p>
+    <section class="dash-section">
+      <SectionHeading title="Machine reports" sub="Today’s operating summary" icon={LayoutGrid}/>
+      <div class="dash-report-summaries">
+        <Metric label="Runtime" v={value(machine.runtime)} icon={Clock3}/>
+        <Metric label="Downtime" v={value(machine.downtime)} icon={Clock3}/>
+        <Metric label="Production" v={value(machine.production,' t')} icon={TrendingUp}/>
+      </div>
     </section>
     <Alerts openMachine={openMachine} machineId={machine.id}/>
   </>;
 }
-export default function AdminDashboard() {
+export default function AdminDashboard({view='dashboard'}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
   const plant=plants.find(p=>p.id===plantId);
@@ -175,6 +216,6 @@ export default function AdminDashboard() {
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : <Home openPlant={openPlant} openMachine={openMachine}/>}
+      : view==='plants' ? <><div class="dash-directory-heading"><span>PLANT DIRECTORY</span><h1>All plants</h1><p>Select a plant to view machines and operating status</p></div><PlantCards openPlant={openPlant}/></> : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
 }
