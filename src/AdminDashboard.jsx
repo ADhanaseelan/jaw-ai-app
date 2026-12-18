@@ -249,7 +249,7 @@ export default function AdminDashboard({view='dashboard'}) {
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant}/></>
+      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1><p>Machine events across all plants · temporary demo records</p></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
