@@ -1,6 +1,6 @@
 // Without a server address the app is a DEMO: the values below are SAMPLES.
 // With VITE_API_URL set, they start empty and api.js fills them with live data.
-export const isSample = !import.meta.env.VITE_API_URL;
+export const isSample = import.meta.env.MODE === 'admin-demo' || !import.meta.env.VITE_API_URL;
 export const machine = { plant: 'Plant 1', name: 'Jaw Crusher 01' };
 export const status = { online: { plc: isSample, ai: isSample, camera: isSample }, simulated: false, role: null, cloudMode: false, error: '' };
 
