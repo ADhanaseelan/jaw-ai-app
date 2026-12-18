@@ -135,3 +135,20 @@
 :root[data-theme="dark"] .admin-plant-symbol {background:#463b16;color:#ffda56;}
 :root[data-theme="dark"] .admin-plant-card.inactive .admin-plant-symbol {background:#292b30;color:#b7bbbe;}
 :root[data-theme="dark"] .admin-user-avatar {background:#3d3419;color:#ffd154;}
+
+/* Prominent disclosure: standalone demo never represents current machine values. */
+.admin-demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 13px 16px;
+  border: 1px solid #e5c24c;
+  border-radius: 12px;
+  background: #fff1b4;
+  color: #3e3109;
+  font-size: 12px;
+}
+.admin-demo-banner strong { font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+.admin-demo-banner span { flex: 1; min-width: 200px; }
+:root[data-theme="dark"] .admin-demo-banner { background: #473914; color: #ffecaf; border-color: #9e8121; }
