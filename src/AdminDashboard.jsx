@@ -70,14 +70,31 @@ function PlantCards({openPlant}) {
   </section>;
 }
 function Overview({openMachine}) {
-  return <section class="dash-section">
-    <SectionHeading title="Machine overview" sub="Equipment status across all plants" icon={Activity}/>
-    {plants.map(plant=><div class="dash-overview-group" key={plant.id}>
-      <div class="dash-overview-plant"><span class="dash-overview-icon"><Factory size={17}/></span><b>{plant.name}</b><small>{plant.machines.length} machines</small></div>
-      {plant.machines.map(machine=><button class="dash-overview-row" type="button" key={machine.id} onClick={()=>openMachine(plant.id,machine.id)}>
-        <span class="dash-machine-name">{machine.name}<small>{machine.type}</small></span><StateBadge state={machine.state}/><ChevronRight size={16}/>
-      </button>)}
-    </div>)}
+  return <section class="dash-section dash-machines-catalog">
+    <SectionHeading title="Machine overview" icon={Activity} extra={<span class="dash-count">{allMachines.length} MACHINES</span>}/>
+    <div class="dash-machine-card-grid">
+      {plants.flatMap(plant=>plant.machines.map(machine=><button
+        type="button"
+        class="dash-machine-feature-card"
+        key={machine.id}
+        onClick={()=>openMachine(plant.id,machine.id)}
+        aria-label={'Open '+machine.name+' at '+plant.name}
+      >
+        <div class="dash-machine-feature-media">
+          <img src={plant.image} alt={plant.name+' illustrative facility image'} loading="lazy"/>
+          <span class={'dash-machine-feature-status '+stateTone(machine.state)}><span/>{stateLabel(machine.state)}</span>
+        </div>
+        <div class="dash-machine-feature-body">
+          <span class="dash-machine-feature-eyebrow"><Factory size={13}/>{plant.name} · {plant.client}</span>
+          <h3>{machine.name}</h3>
+          <p>{machine.type}</p>
+          <div class="dash-machine-feature-foot">
+            <span><Clock3 size={14}/> Runtime {value(machine.runtime)}</span>
+            <span class="dash-machine-feature-view">Details <ChevronRight size={16}/></span>
+          </div>
+        </div>
+      </button>))}
+    </div>
   </section>;
 }
 function CameraPreviews({openPlant}) {
