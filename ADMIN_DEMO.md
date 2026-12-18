@@ -65,3 +65,30 @@ npx cap sync android
 ```
 
 Then Android Studio → Run. If `git switch` refuses due to local modifications, do not discard the changes — inspect `git status` first.
+
+## Dashboard V3 — temporary data / mobile layout
+
+This update changes the **Dashboard tab and its app chrome only**. Plants / Reports / Settings modules, login, factory gateway and AWS backend are left alone.
+
+Temporary dashboard values are maintained in `src/adminTemporaryData.js`.
+- `plants[]`: edit plant names, locations, and each plant's machines.
+- Each `machines[]`: edit `state`, `runtime`, `downtime`, `production`, `hz`, `mode`, `amps`, etc.
+- `alerts[]`: company-wide events linked by plant ID and machine ID.
+
+All values are **fictional UI demonstration data**. The persistent header notice identifies them as temporary and the app still makes no AWS connection. Camera boxes explicitly say offline.
+
+Header: displays the already existing Nithil Innovations logo (`logo.png` for light mode, `logo-light.png` for dark mode), not the admin-demo header text. Responsive layout reserves space for Android status and bottom gesture/navigation bars.
+
+To update an existing clean detached worktree on Windows:
+
+```cmd
+cd /d "E:\Downloads\jaw-ai-admin-demo"
+git status
+git fetch origin
+git switch --detach origin/feature/admin-demo-standalone-20261218
+npm run build
+npx cap sync android
+npx cap open android
+```
+
+In Android Studio, press Run to reinstall the new demo build. For local changes, preserve them before switching branches; do not force reset.
