@@ -394,3 +394,61 @@
   .dash-v3 .dash-plant-arrow {flex-basis:31px;}
   .dash-v3 .dash-plant-arrow svg {width:21px;height:21px;}
 }
+
+/* Reference-inspired Admin analytics and detailed machine readout */
+.dash-performance {gap:16px;}
+.dash-performance-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.dash-performance-heading>.dash-heading {flex:1;}
+.dash-chart-period {display:flex;align-items:center;border:1px solid var(--admin-border);border-radius:99px;padding:3px;background:var(--admin-bg);gap:2px;}
+.dash-chart-period button {padding:6px 10px;border:none;border-radius:99px;background:transparent;color:var(--admin-muted);font-size:11px;font-weight:750;}
+.dash-chart-period button.active {background:#24282d;color:white;}
+.dash-graph-selector {display:flex;gap:10px;align-items:center;}
+.dash-graph-selector button {display:flex;align-items:center;gap:7px;border:1px solid var(--admin-border);border-radius:8px;padding:7px 10px;background:transparent;color:var(--admin-muted);font-size:11px;font-weight:650;}
+.dash-graph-selector button.active {border-color:#b99938;color:var(--admin-text);background:var(--admin-bg);}
+.dash-graph-dot {width:9px;height:9px;border-radius:50%;display:inline-block;}
+.dash-graph-dot.prod {background:#b58b17;}
+.dash-graph-dot.run {background:#188d68;}
+.dash-graph-frame {width:100%;overflow:hidden;}
+.dash-graph-svg {width:100%;height:clamp(160px,31vw,230px);display:block;color:var(--admin-text);}
+.dash-animated-path {stroke-dasharray:900;stroke-dashoffset:900;animation:dashLineEnter 1.3s cubic-bezier(.3,.7,.2,1) forwards;}
+.dash-animated-point {opacity:0;animation:dashPointIn .25s ease-out .9s forwards;}
+@keyframes dashLineEnter {to {stroke-dashoffset:0;}}
+@keyframes dashPointIn {to {opacity:1;}}
+.dash-performance-note {font-size:10px;color:var(--admin-muted);}
+.dash-directory-heading {display:flex;flex-direction:column;gap:4px;}
+.dash-directory-heading span {font-size:10px;color:#a38013;font-weight:800;letter-spacing:1.4px;}
+.dash-directory-heading h1 {margin:0;font-size:24px;letter-spacing:-.5px;}
+.dash-directory-heading p {font-size:12px;color:var(--admin-muted);}
+.dash-machine-booking {background:#181b20;color:#f7f7f7;padding:20px;border-radius:16px;display:flex;flex-direction:column;gap:18px;}
+.dash-machine-booking-top {display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+.dash-machine-booking-top img {width:110px;height:95px;border-radius:11px;object-fit:cover;flex:none;}
+.dash-machine-booking-heading {display:flex;flex-direction:column;flex:1;gap:5px;min-width:140px;}
+.dash-machine-booking-heading>span {color:#e5c15f;font-size:10px;font-weight:800;letter-spacing:1.5px;}
+.dash-machine-booking-heading h1 {font-size:20px;line-height:1.2;color:#fff;font-weight:800;}
+.dash-machine-booking-heading p {font-size:11px;color:#c4c6cc;}
+.dash-machine-booking-top>.dash-state-pill {flex:none;}
+.dash-machine-booking-info {display:flex;flex-direction:column;}
+.dash-machine-booking-info .dash-detail-row {padding:11px 0;border-color:#34383e;}
+.dash-machine-booking-info .dash-detail-row>span {color:#aaaeb5;font-size:12px;}
+.dash-machine-booking-info .dash-detail-row>b {color:white;font-size:12px;}
+.dash-machine-booking-foot {border-top:1px solid #34383e;display:flex;justify-content:space-between;align-items:center;padding-top:15px;font-size:11px;color:#b6bcc3;}
+.dash-report-summaries {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+.dash-report-summaries .dash-metric {padding:11px;min-height:95px;}
+.dash-report-summaries .dash-metric strong {font-size:18px;}
+@media(max-width:760px) {
+ .dash-performance {gap:13px;}
+ .dash-graph-svg {height:165px;}
+ .dash-machine-booking {padding:15px;gap:12px;}
+ .dash-machine-booking-top img {width:85px;height:75px;}
+ .dash-machine-booking-heading {min-width:0;}
+ .dash-machine-booking-heading h1 {font-size:17px;}
+ .dash-machine-booking-top>.dash-state-pill {margin-left:auto;}
+ .dash-report-summaries .dash-metric strong {font-size:15px;}
+}
+@media(max-width:380px) {
+ .dash-machine-booking-top img {width:75px;height:75px;}
+ .dash-machine-booking-heading h1 {font-size:15px;}
+ .dash-report-summaries .dash-metric {padding:8px;}
+ .dash-report-summaries .dash-metric strong {font-size:14px;}
+}
+@media(prefers-reduced-motion:reduce){.dash-animated-path,.dash-animated-point{animation:none;stroke-dashoffset:0;opacity:1;}}
