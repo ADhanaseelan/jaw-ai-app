@@ -140,7 +140,7 @@ function ReportsPanel({ plant }) {
             const production=p.machines.reduce((sum,m)=>sum+(Number(m.production)||0),0);
             const alertCount=adminDemoData.alerts.filter(a=>a.plantId===p.id).length;
             return <article class="admin-demo-report-plant" key={p.id}>
-              <img src={p.image} alt={p.name+' demo illustration'} loading="lazy"/>
+              <img src={p.image} alt={p.client+' logo'} loading="lazy"/>
               <div class="admin-demo-report-copy">
                 <strong>{p.name} · {p.client || 'Demo client'}</strong>
                 <small>{p.location}</small>
