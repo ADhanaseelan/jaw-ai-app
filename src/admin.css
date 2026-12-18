@@ -752,3 +752,10 @@
 :root[data-theme="dark"] .admin-root .admin-floating-nav button:not(.admin-fab).selected{
   color:#fff!important;
 }
+
+/* Client logos in the sample Reports directory: avoid cutting off names and logos. */
+.admin-demo-report-plant>img{
+  object-fit:contain!important;object-position:center!important;
+  background:#fff!important;padding:6px!important;
+  border:1px solid var(--admin-border);
+}
