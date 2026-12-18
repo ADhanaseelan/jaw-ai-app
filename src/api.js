@@ -4,7 +4,7 @@ import { alerts, live, machine, reasons, status } from './data';
 import { setRange } from './reportData';
 import { applyCloudData } from './cloudMapper';
 
-export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+export const API_URL = import.meta.env.MODE === 'admin-demo' ? '' : (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 let token = null;
 let onExpired = () => {};
