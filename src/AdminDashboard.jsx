@@ -40,10 +40,10 @@ function Back({children,onClick}) {
 function Metric({label,v,note,icon:Icon}) {
   return <article class="dash-metric">{Icon && <span class="dash-metric-icon"><Icon size={17}/></span>}<span class="dash-metric-caption">{label}</span><strong>{v}</strong>{note && <small>{note}</small>}</article>;
 }
-function PlantCards({openPlant}) {
-  return <section class="dash-section dash-section-plants">
+function PlantCards({openPlant,compact=false}) {
+  return <section class={'dash-section dash-section-plants'+(compact?' dash-home-plant-section':'')}>
     <SectionHeading title="Client plants" icon={Factory} extra={<span class="dash-count">{plants.length} SITES</span>}/>
-    <div class="dash-plant-grid dash-client-grid">
+    <div class={'dash-plant-grid dash-client-grid'+(compact?' dash-home-plant-grid':'')}>
       {plants.map((plant,index)=>{
         const assigned=demoAssignedUsers(plant.id);
         const active=plant.machines.filter(m=>m.state==='RUNNING').length;
@@ -66,7 +66,7 @@ function PlantCards({openPlant}) {
           </button>;
       })}
     </div>
-    <p class="dash-client-disclaimer">Demo clients and user counts are illustrative. Plant-specific access requires a secure backend.</p>
+    {!compact && <p class="dash-client-disclaimer">Demo clients and user counts are illustrative. Plant-specific access requires a secure backend.</p>}
   </section>;
 }
 function Overview({openMachine}) {
@@ -175,7 +175,7 @@ function Home({openPlant,openMachine}) {
       </div>
     </section>
     <PerformanceGraph/>
-    <PlantCards openPlant={openPlant}/>
+    <PlantCards openPlant={openPlant} compact/>
     <CameraPreviews openPlant={openPlant}/>
   </>;
 }
