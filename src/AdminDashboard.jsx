@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Activity, ArrowLeft, Bell, Camera, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
+import { Activity, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
 
@@ -97,15 +97,6 @@ function Overview({openMachine}) {
     </div>
   </section>;
 }
-function CameraPreviews({openPlant}) {
-  return <section class="dash-section">
-    <SectionHeading title="Camera overview" sub="Preview availability by plant" icon={Camera}/>
-    <div class="dash-camera-grid">{plants.map(plant=><button type="button" class="dash-camera-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
-      <div class="dash-camera-box"><div><Video size={26}/><b>No live feed</b><small>Preview not connected</small></div></div>
-      <div class="dash-camera-label"><b>{plant.name}</b><span class="dash-camera-off">Offline</span></div>
-    </button>)}</div>
-  </section>;
-}
 function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
   const filtered=alerts.filter(a=>(!plantId || a.plantId===plantId)&&(!machineId || a.machineId===machineId)).slice(0,limit);
   return <section class="dash-section">
@@ -176,7 +167,6 @@ function Home({openPlant,openMachine}) {
     </section>
     <PerformanceGraph/>
     <PlantCards openPlant={openPlant} compact/>
-    <CameraPreviews openPlant={openPlant}/>
   </>;
 }
 function PlantPage({plant,onBack,openMachine}) {
@@ -189,10 +179,6 @@ function PlantPage({plant,onBack,openMachine}) {
         <span class="dash-machine-symbol"><Activity size={20}/></span>
         <span class="dash-machine-copy"><strong>{m.name}</strong><small>{m.type}</small></span><StateBadge state={m.state}/><ChevronRight size={18}/>
       </button>)}</div>
-    </section>
-    <section class="dash-section">
-      <SectionHeading title="Plant cameras" sub="Machine camera availability" icon={Camera}/>
-      <div class="dash-camera-box dash-detail-camera"><div><Video size={27}/><b>Camera previews offline</b><small>Temporary data file has no video streams</small></div></div>
     </section>
   </>;
 }
@@ -223,10 +209,6 @@ function MachinePage({plant,machine,onBack,openMachine}) {
       </div>
       <div class="dash-machine-booking-foot"><span>Temporary demo readings · Read-only</span><ShieldCheck size={17}/></div>
     </div>
-    <section class="dash-section">
-      <SectionHeading title="Camera status" sub="Machine video availability" icon={Camera}/>
-      <div class="dash-camera-box dash-detail-camera"><div><Video size={28}/><b>No camera feed</b><small>Offline Admin Demo · not connected</small></div></div>
-    </section>
     <section class="dash-section">
       <SectionHeading title="Machine reports" sub="Today’s operating summary" icon={LayoutGrid}/>
       <div class="dash-report-summaries">
