@@ -1,5 +1,5 @@
 {
-  "name": "jaw-app",
+  "name": "jaw-ai-admin-demo",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -7,7 +7,9 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
     "build": "vite build",
-    "sync": "vite build && cap sync android"
+    "build:admin-demo": "vite build --mode admin-demo",
+    "sync": "vite build && cap sync android",
+    "sync:admin-demo": "npm run build:admin-demo && cap sync android"
   },
   "keywords": [],
   "author": "",
