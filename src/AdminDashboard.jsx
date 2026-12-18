@@ -175,8 +175,7 @@ function Home({openPlant,openMachine}) {
       </div>
     </section>
     <PerformanceGraph/>
-    <Overview openMachine={openMachine}/>
-    <CameraPreviews openPlant={openPlant}/>
+    <PlantCards openPlant={openPlant}/>
   </>;
 }
 function PlantPage({plant,onBack,openMachine}) {
