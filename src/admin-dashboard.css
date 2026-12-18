@@ -773,68 +773,67 @@
  .dash-v3 .dash-machine-feature-card,.dash-v3 .dash-machine-feature-media img{transition:none!important;}
 }
 
-/* Dashboard plant gallery: match Camera Overview's two-column image/card rhythm.
-   Plants directory keeps its separate full-width client cards. */
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid{
+/* Shared dashboard and Plants-tab gallery: image-top cards in a two-column grid. */
+.dash-v3 .dash-home-plant-grid{
  display:grid!important;
  grid-template-columns:repeat(2,minmax(0,1fr))!important;
  gap:12px!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-plant-tile{
+.dash-v3 .dash-home-plant-grid .dash-client-plant-tile{
  display:flex!important;flex-direction:column!important;align-items:stretch!important;
  min-width:0!important;min-height:0!important;max-height:none!important;
  width:100%!important;overflow:hidden;border-radius:13px!important;
  background:var(--d-surface)!important;color:var(--d-ink)!important;
  border:1px solid var(--d-border)!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-plant-tile>.dash-site-art{
+.dash-v3 .dash-home-plant-grid .dash-client-plant-tile>.dash-site-art{
  flex:none!important;width:100%!important;min-width:0!important;max-width:none!important;
  height:auto!important;min-height:0!important;aspect-ratio:1.3/1;
  overflow:hidden!important;border-radius:0!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-site-art .dash-plant-image{
+.dash-v3 .dash-home-plant-grid .dash-site-art .dash-plant-image{
  display:block;width:100%!important;height:100%!important;object-fit:cover;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-plant-tile .dash-plant-content{
+.dash-v3 .dash-home-plant-grid .dash-client-plant-tile .dash-plant-content{
  flex:1 1 auto!important;width:100%!important;min-width:0!important;
  padding:10px!important;gap:5px!important;align-items:flex-start!important;
  justify-content:flex-start!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-label{
+.dash-v3 .dash-home-plant-grid .dash-client-label{
  color:var(--d-sub)!important;font-size:9px!important;line-height:1.3;
  overflow-wrap:anywhere;white-space:normal;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-plant-content h3{
+.dash-v3 .dash-home-plant-grid .dash-plant-content h3{
  color:var(--d-ink)!important;font-size:16px!important;line-height:1.2;
  margin:0!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-location{
+.dash-v3 .dash-home-plant-grid .dash-client-location{
  color:var(--d-sub)!important;font-size:10px!important;line-height:1.4;
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
  overflow:hidden;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-metrics{
+.dash-v3 .dash-home-plant-grid .dash-client-metrics{
  display:flex;gap:4px!important;flex-wrap:wrap!important;width:100%;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-metrics>span{
+.dash-v3 .dash-home-plant-grid .dash-client-metrics>span{
  background:var(--admin-bg)!important;color:var(--d-ink)!important;
  border:1px solid var(--d-border);border-radius:6px!important;
  padding:4px 5px!important;font-size:9px!important;
  display:inline-flex;align-items:center;gap:3px!important;white-space:normal!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-footer{
+.dash-v3 .dash-home-plant-grid .dash-client-footer{
  width:100%;margin-top:auto!important;padding-top:8px!important;
  border-top:1px solid var(--d-border)!important;
  display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:5px;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-footer .dash-plant-state{
+.dash-v3 .dash-home-plant-grid .dash-client-footer .dash-plant-state{
  font-size:9px!important;padding:4px 6px!important;white-space:normal!important;
 }
-.dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-alerts{
+.dash-v3 .dash-home-plant-grid .dash-client-alerts{
  font-size:9px!important;color:var(--d-sub)!important;white-space:nowrap!important;
 }
 @media(max-width:360px){
- .dash-v3:not(.dash-plant-directory) .dash-home-plant-grid{gap:8px!important;}
- .dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-client-plant-tile .dash-plant-content{padding:8px!important;}
- .dash-v3:not(.dash-plant-directory) .dash-home-plant-grid .dash-plant-content h3{font-size:14px!important;}
+ .dash-v3 .dash-home-plant-grid{gap:8px!important;}
+ .dash-v3 .dash-home-plant-grid .dash-client-plant-tile .dash-plant-content{padding:8px!important;}
+ .dash-v3 .dash-home-plant-grid .dash-plant-content h3{font-size:14px!important;}
 }
