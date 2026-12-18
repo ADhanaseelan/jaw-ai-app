@@ -1,8 +1,26 @@
+import { Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
+
+
+// A rendering failure inside the dashboard must not leave the entire tab blank.
+class DashboardRecovery extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { console.error('Admin Dashboard render error', error); }
+  render({ children }, { error }) {
+    if (!error) return children;
+    return <section class="admin-panel" role="alert">
+      <h3>Dashboard couldn't load</h3>
+      <p>Dashboard preview encountered an error. Other admin pages remain available.</p>
+      <p class="admin-muted">{String(error?.message || error)}</p>
+      <button type="button" class="admin-action" onClick={()=>this.setState({error:null})}>Try dashboard again</button>
+    </section>;
+  }
+}
 
 const MENU = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -205,7 +223,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
         {demo && active !== 'dashboard' && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
-        {active==='dashboard'&&<AdminDashboard/>}
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
         {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants} selectedPlant={selectedPlant} setSelectedPlant={setSelectedPlant} selectedMachine={selectedMachine} setSelectedMachine={setSelectedMachine} onViewDashboard={()=>setActive('dashboard')}/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
