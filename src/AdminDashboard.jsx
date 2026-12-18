@@ -275,16 +275,23 @@ function MachinePage({plant,machine,onBack,openMachine}) {
 export default function AdminDashboard({view='dashboard'}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
+  const [homePanel,setHomePanel]=useState('home');
+  const [statusFilter,setStatusFilter]=useState(null);
   const plant=plants.find(p=>p.id===plantId);
   const machine=plant?.machines.find(m=>m.id===machineId);
-  const openPlant=id=>{setPlantId(id);setMachineId(null);};
-  const openMachine=(pid,mid)=>{setPlantId(pid);setMachineId(mid);};
+  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);};
+  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);};
+  const navigateHome=key=>{setPlantId(null);setMachineId(null);setStatusFilter(null);setHomePanel(key);};
+  const backToHome=()=>navigateHome('home');
   return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
-    
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
       : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
-      : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1><p>Machine events across all plants · temporary demo records</p></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
-      : <Home openPlant={openPlant} openMachine={openMachine}/>}
+      : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
+      : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Plant details</h1></div><PlantCards openPlant={openPlant} compact/></>
+      : homePanel==='running' ? <RunningMachines openMachine={openMachine} onBack={backToHome}/>
+      : homePanel==='alerts' ? <><Back onClick={backToHome}>Dashboard</Back><Alerts openMachine={openMachine} limit={alerts.length}/></>
+      : <Home openPlant={openPlant} onNavigate={navigateHome} onStatusClick={setStatusFilter}/>}
+    {statusFilter && <StatusDialog state={statusFilter} onClose={()=>setStatusFilter(null)} openMachine={openMachine}/>}
   </div>;
 }
