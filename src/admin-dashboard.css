@@ -452,3 +452,24 @@
  .dash-report-summaries .dash-metric strong {font-size:14px;}
 }
 @media(prefers-reduced-motion:reduce){.dash-animated-path,.dash-animated-point{animation:none;stroke-dashoffset:0;opacity:1;}}
+
+/* Plant directory specifically follows the dark, horizontal reference cards. */
+.dash-plant-directory .dash-section-plants {
+ background:transparent;border:0;padding:0;box-shadow:none;
+}
+.dash-plant-directory .dash-plant-grid {grid-template-columns:1fr;gap:11px;}
+.dash-plant-directory .dash-plant-tile {
+ background:#1e242b!important;border:1px solid #303942!important;color:#f5f5f5!important;
+ min-height:120px;box-shadow:0 5px 15px rgba(0,0,0,.06);
+}
+.dash-plant-directory .dash-plant-tile>.dash-site-art {min-height:120px;flex-basis:31%;width:31%;min-width:105px;}
+.dash-plant-directory .dash-plant-content {padding-top:10px;padding-bottom:10px;gap:5px;}
+.dash-plant-directory .dash-plant-content h3 {color:#fff;font-size:18px;}
+.dash-plant-directory .dash-plant-content p {color:#bac4ca;font-size:11px;}
+.dash-plant-directory .dash-site-index {color:#e6c259!important;}
+.dash-plant-directory .dash-plant-arrow {color:#f5cf61;border-color:#3a4149;}
+.dash-plant-directory .dash-plant-state.running {background:#1b4937;color:#b3ffce;}
+.dash-plant-directory .dash-plant-state.partial {background:#614322;color:#ffe0ab;}
+.dash-plant-directory .dash-plant-state.stopped {background:#612d2d;color:#ffd3d3;}
+@media(min-width:960px){.dash-plant-directory .dash-plant-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:355px){.dash-plant-directory .dash-plant-tile>.dash-site-art{min-width:90px;flex-basis:32%;width:32%;}.dash-plant-directory .dash-plant-content h3{font-size:16px;}}
