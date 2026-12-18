@@ -173,6 +173,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   const [name,setName] = useState('');
   const [password,setPassword] = useState('');
   const [role,setRole] = useState('operator');
+  const [staffPlant,setStaffPlant] = useState('plant-001');
   const [notice,setNotice] = useState('');
   const [theme,setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const selectTheme = value => {
@@ -182,7 +183,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   };
   const submit = async (event) => {
     event.preventDefault();setNotice('');
-    try { await onCreate({username:name.trim(),password,role,plant_id:'plant-001'});setName('');setPassword('');setRole('operator');setExpanded(false);setNotice('Account created.');}
+    try { await onCreate({username:name.trim(),password,role,plant_id:DEMO_MODE ? staffPlant : 'plant-001'});setName('');setPassword('');setRole('operator');setStaffPlant('plant-001');setExpanded(false);setNotice('Account created.');}
     catch(e){setNotice(e.message);}
   };
   return <>
@@ -200,6 +201,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
         <label>Username<input value={name} onInput={e=>setName(e.currentTarget.value)} placeholder="employee_name" required minLength={3} maxLength={40} autoComplete="off"/></label>
         <label>Temporary password<input value={password} onInput={e=>setPassword(e.currentTarget.value)} placeholder="Minimum 12 characters" type="password" required minLength={12} maxLength={128} autoComplete="new-password"/></label>
         <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
+        {DEMO_MODE && <label>Assigned plant<select value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}>{adminDemoData.plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
         <div class="admin-form-actions"><button class="admin-outline" type="button" onClick={()=>setExpanded(false)}>Cancel</button><button class="admin-action" type="submit" disabled={busy}>Create account</button></div>
       </form>}
       {notice && <p class={notice.startsWith('Account') ? 'admin-success' : 'admin-error'} role="status">{notice}</p>}
@@ -239,7 +241,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
   const loadPlants = async () => {
     setLoadingPlants(true); setPlantError('');
     try {
-      if (demo) setPlants([{id:'plant-001',name:'Plant 1',machine:'Jaw Crusher 01',configured:true}]);
+      if (demo) setPlants(adminDemoData.plants.map(p=>({id:p.id,name:p.name,machine:p.machines[0]?.name || 'Machine',configured:true})));
       else { const result = await adminListPlants(); setPlants(result.plants || []); }
     } catch (e) { setPlantError(e.message); } finally { setLoadingPlants(false); }
   };
@@ -253,7 +255,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         if (!/^[a-zA-Z][a-zA-Z0-9_.-]{2,39}$/.test(values.username)) throw new Error('Invalid username');
         if (values.password.length < 12) throw new Error('Password must contain at least 12 characters');
         // Demo passwords are intentionally discarded; no real credentials stored.
-        demoSaveUsers([...items, {username:values.username, role:values.role, plant_id:'plant-001',active:true,managed:true}]);
+        demoSaveUsers([...items, {username:values.username, role:values.role, plant_id:adminDemoData.plants.some(p=>p.id===values.plant_id)?values.plant_id:'plant-001',active:true,managed:true}]);
       } else await adminCreateUser(values);
       await loadUsers();
     } finally { setBusy(false); }
