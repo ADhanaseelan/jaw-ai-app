@@ -680,3 +680,18 @@
 :root:not([data-theme="dark"]) .dash-plant-directory .dash-plant-state.stopped {
   background:#fce5e4!important;color:#963b38!important;
 }
+
+/* Client plant cards: fill the area formerly reserved for the right arrow strip. */
+.dash-plant-directory .dash-client-plant-tile .dash-plant-content {
+  flex:1 1 0!important;
+  width:auto!important;
+  padding-right:14px!important;
+}
+.dash-plant-directory .dash-client-plant-tile .dash-client-footer {
+  margin-right:0;
+}
+@media(max-width:395px){
+  .dash-plant-directory .dash-client-plant-tile .dash-plant-content{
+    padding-right:10px!important;
+  }
+}
