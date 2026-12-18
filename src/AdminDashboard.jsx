@@ -120,7 +120,6 @@ function Home({openPlant,openMachine}) {
       <div><span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
       <div><span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b><small>Recent records</small></div>
     </div>
-    <PlantCards openPlant={openPlant}/>
     <section class="dash-section dash-chart-card">
       <SectionHeading title="Machine operating status" sub="Running, stopped and maintenance across all plants" icon={Activity}/>
       <div class="dash-status-chart">
@@ -142,9 +141,9 @@ function Home({openPlant,openMachine}) {
       </div>
     </section>
     <PerformanceGraph/>
+    <PlantCards openPlant={openPlant}/>
     <Overview openMachine={openMachine}/>
     <CameraPreviews openPlant={openPlant}/>
-    <Alerts openMachine={openMachine}/>
   </>;
 }
 function PlantPage({plant,onBack,openMachine}) {
@@ -217,6 +216,8 @@ export default function AdminDashboard({view='dashboard'}) {
     
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <><div class="dash-directory-heading"><span>PLANT DIRECTORY</span><h1>All plants</h1><p>Select a plant to view machines and operating status</p></div><PlantCards openPlant={openPlant}/></> : <Home openPlant={openPlant} openMachine={openMachine}/>}
+      : view==='plants' ? <><div class="dash-directory-heading"><span>PLANT DIRECTORY</span><h1>All plants</h1><p>Select a plant to view machines and operating status</p></div><PlantCards openPlant={openPlant}/></>
+      : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1><p>Machine events across all plants · temporary demo records</p></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
+      : <Home openPlant={openPlant} openMachine={openMachine}/>}
   </div>;
 }
