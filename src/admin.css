@@ -660,3 +660,95 @@
     opacity:var(--nav-indicator-opacity,1)!important;
   }
 }
+
+/* Reference-style floating pill navigation: yellow center action, soft white active tab.
+   Five equal slots remain responsive across narrow and wide Android screens. */
+@media(max-width:760px){
+  .admin-root .admin-mobile-dock{
+    padding-left:max(4px,env(safe-area-inset-left,0px))!important;
+    padding-right:max(4px,env(safe-area-inset-right,0px))!important;
+    padding-top:14px!important;
+  }
+  .admin-root .admin-mobile-dock .admin-floating-nav{
+    width:100%!important;max-width:100%!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    align-items:center!important;gap:0!important;
+    min-height:70px!important;
+    padding:6px 6px!important;
+    border-radius:999px!important;
+    background:#f0f0f0!important;
+    border:1px solid rgba(255,255,255,.95)!important;
+    box-shadow:0 6px 19px rgba(22,26,30,.09)!important;
+  }
+  .admin-root .admin-floating-nav .admin-nav-indicator{
+    left:6px!important;top:6px!important;bottom:6px!important;
+    width:calc((100% - 12px)/5)!important;
+    border-radius:999px!important;
+    background:#ffffff!important;
+    box-shadow:0 2px 8px rgba(0,0,0,.045)!important;
+    opacity:var(--nav-indicator-opacity,1)!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab){
+    height:56px!important;min-height:56px!important;max-height:none!important;
+    border-radius:999px!important;
+    gap:3px!important;padding:5px 1px!important;
+    color:#404449!important;
+    transform:none!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab).selected{
+    color:#171b1f!important;transform:none!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) svg{
+    width:21px!important;height:21px!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) span{
+    font-size:clamp(8px,2.3vw,10px)!important;
+    letter-spacing:0!important;
+    white-space:nowrap!important;overflow:hidden!important;
+    text-overflow:ellipsis!important;
+  }
+  .admin-root .admin-floating-nav .admin-fab{
+    position:relative!important;
+    width:56px!important;height:56px!important;
+    max-width:calc(100% - 3px)!important;
+    margin:0!important;justify-self:center!important;
+    align-self:center!important;
+    border:0!important;border-radius:50%!important;
+    background:#ffc212!important;color:#171717!important;
+    box-shadow:0 3px 10px rgba(153,110,0,.20)!important;
+    transform:none!important;
+  }
+  .admin-root .admin-floating-nav .admin-fab::before{display:none!important;}
+  .admin-root .admin-floating-nav .admin-fab>svg{width:27px!important;height:27px!important;}
+  .admin-root .admin-floating-nav .admin-fab:active{transform:scale(.94)!important;}
+  .admin-root .admin-floating-nav .admin-fab.opened{transform:none!important;}
+}
+@media(max-width:360px){
+  .admin-root .admin-mobile-dock .admin-floating-nav{min-height:64px!important;padding:5px 4px!important;}
+  .admin-root .admin-floating-nav .admin-nav-indicator{
+    left:4px!important;top:5px!important;bottom:5px!important;
+    width:calc((100% - 8px)/5)!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab){
+    height:52px!important;min-height:52px!important;
+  }
+  .admin-root .admin-floating-nav .admin-fab{
+    width:48px!important;height:48px!important;margin:0!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) svg{
+    width:19px!important;height:19px!important;
+  }
+  .admin-root .admin-floating-nav button:not(.admin-fab) span{font-size:8px!important;}
+}
+:root[data-theme="dark"] .admin-root .admin-mobile-dock .admin-floating-nav{
+  background:#272a30!important;border-color:#42454d!important;
+}
+:root[data-theme="dark"] .admin-root .admin-floating-nav .admin-nav-indicator{
+  background:#454952!important;
+}
+:root[data-theme="dark"] .admin-root .admin-floating-nav button:not(.admin-fab){
+  color:#d1d4db!important;
+}
+:root[data-theme="dark"] .admin-root .admin-floating-nav button:not(.admin-fab).selected{
+  color:#fff!important;
+}
