@@ -28,6 +28,7 @@ const MENU = [
   { id: 'plants', label: 'Plants', icon: Factory },
   { id: 'cameras', label: 'Cameras', icon: Camera },
   { id: 'reports', label: 'Reports', icon: ChartColumn },
+  { id: 'alerts', label: 'Alerts', icon: AlertCircle },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
@@ -247,6 +248,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
         {active==='cameras'&&<AdminCameras/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
         <footer class="admin-footer">Jaw AI · {demo ? 'Standalone Admin Demo' : 'Admin workspace'} <span>{demo ? 'Preview only · No backend' : 'Read-only monitoring · Plant 1 configured'}</span></footer>
       </main>
@@ -257,12 +259,13 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
         <button type="button" onClick={()=>changePage('cameras')}><Camera size={17}/> View cameras</button>
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
+        <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
       </div>}
-      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='cameras'?3:active==='reports'?4:5}}>
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='cameras'?2:active==='reports'?4:active==='alerts'?5:6}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
-        {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        {MENU.slice(0,3).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
         <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
-        {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        {MENU.slice(3).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
   </div>;
