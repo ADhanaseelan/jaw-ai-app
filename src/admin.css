@@ -648,3 +648,15 @@
    width:calc((100% - 10px)/6)!important;
  }
 }
+
+/* Clean five-slot admin dock: Dashboard, Plants, +, Reports, Settings.
+   Alerts remain accessible from the Plus quick-actions menu. */
+@media(max-width:760px){
+  .admin-root .admin-mobile-dock .admin-floating-nav{
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  }
+  .admin-root .admin-floating-nav .admin-nav-indicator{
+    width:calc((100% - 10px)/5)!important;
+    opacity:var(--nav-indicator-opacity,1)!important;
+  }
+}
