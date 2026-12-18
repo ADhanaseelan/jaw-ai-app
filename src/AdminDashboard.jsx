@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Activity, ArrowLeft, Bell, Camera, ChevronRight, CircleAlert, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video, Clock3, Settings2, Zap, TrendingUp, Radio, AlertTriangle } from 'lucide-preact';
+import { Activity, ArrowLeft, Bell, Camera, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
 
@@ -104,7 +104,10 @@ function PlantPage({plant,onBack,openMachine}) {
         <span class="dash-machine-copy"><strong>{m.name}</strong><small>{m.type}</small></span><StateBadge state={m.state}/><ChevronRight size={18}/>
       </button>)}</div>
     </section>
-    <CameraPreviews openPlant={()=>{}}/>
+    <section class="dash-section">
+      <SectionHeading title="Plant cameras" sub="Machine camera availability" icon={Camera}/>
+      <div class="dash-camera-box dash-detail-camera"><div><Video size={27}/><b>Camera previews offline</b><small>Temporary data file has no video streams</small></div></div>
+    </section>
   </>;
 }
 function DetailRow({label,v}) {
