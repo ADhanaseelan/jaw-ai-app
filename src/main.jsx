@@ -10,6 +10,11 @@ import './responsive.css';
 import './color-theme.css';
 import './admin.css';
 
+// The standalone review APK does not authenticate against or contact live AWS.
+const ADMIN_DEMO = import.meta.env.MODE === 'admin-demo';
+const DEMO_USER = 'admin-demo';
+const DEMO_PASSWORD = 'JawAI-Demo-2026!';
+
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
 
 class PageErrorBoundary extends Component {
@@ -47,7 +52,7 @@ const store = {
 document.documentElement.dataset.theme = store.get('theme') || 'light';
 
 function App() {
-  const [user, setUser] = useState(() => (!API_URL || hasSession() ? store.get('user') : null));
+  const [user, setUser] = useState(() => ADMIN_DEMO ? null : (!API_URL || hasSession() ? store.get('user') : null));
   const [hash, setHash] = useState(location.hash);
   const [role, setRole] = useState(null);
 
@@ -65,6 +70,17 @@ function App() {
   const serverRole = API_URL ? (status.role || role) : 'operator';
 
   const signIn = async (id, password, keep) => {
+    if (ADMIN_DEMO) {
+      // Explicit demo-only check; not a real authorization method.
+      if (id.trim() !== DEMO_USER || password !== DEMO_PASSWORD) {
+        throw new Error('Incorrect demo credentials. Use the demo account.');
+      }
+      setRole('admin');
+      status.role = 'admin';
+      setUser(DEMO_USER);
+      location.replace('#dashboard');
+      return;
+    }
     // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.
     const result = API_URL ? await login(id, password, keep) : { user: id, role: 'operator' };
     store.set('user', keep ? result.user : null);
@@ -75,7 +91,7 @@ function App() {
   };
   if (!user) return <Login onLogin={signIn} />;
 
-  if (serverRole === 'admin') return <AdminPortal user={user} onLogout={logout} dataVersion={dataVersion} />;
+  if (ADMIN_DEMO || serverRole === 'admin') return <AdminPortal user={user} onLogout={logout} dataVersion={dataVersion} demo={ADMIN_DEMO} />;
 
   const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
   const Page = PAGES[key];
