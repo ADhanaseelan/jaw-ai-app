@@ -10,7 +10,20 @@ const MENU = [
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
-const siteOnline = () => status.cloudMode ? status.siteOnline === true : Boolean(status.online?.plc);
+const DEMO_MODE = import.meta.env.MODE === 'admin-demo';
+const siteOnline = () => DEMO_MODE ? false : (status.cloudMode ? status.siteOnline === true : Boolean(status.online?.plc));
+const demoStaffStorageKey = 'jawai-admin-demo-staff-v1';
+const demoReadUsers = () => {
+  try {
+    const data = JSON.parse(localStorage.getItem(demoStaffStorageKey) || '[]');
+    return Array.isArray(data) ? data : [];
+  } catch { return []; }
+};
+const demoSaveUsers = (items) => {
+  try { localStorage.setItem(demoStaffStorageKey, JSON.stringify(items)); } catch { /* local preview only */ }
+};
+const demoUserSeed = { username: 'admin-demo', role: 'admin', plant_id: 'plant-001', active: true, managed: false };
+
 const plantLabel = (plant) => plant?.name || machine.plant || 'Plant 1';
 
 function SummaryCard({ caption, value, sub, tone }) {
@@ -25,16 +38,16 @@ function DashboardPanel({ plant }) {
   const online = siteOnline();
   const state = live.crusherState || (live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED');
   return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>Authorized cloud telemetry · last reported values</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{online ? '● Site online' : '● Site offline / stale'}</span></div>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>{DEMO_MODE ? 'Illustrative sample values · NOT connected to factory' : 'Authorized cloud telemetry · last reported values'}</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{online ? '● Site online' : '● Site offline / stale'}</span></div>
     <div class="admin-stat-grid">
-      <SummaryCard caption="Connected plants" value="1" sub="Multi-plant routing not enabled"/>
-      <SummaryCard caption="Crusher status" value={state} sub={online ? 'Latest reported machine state' : 'Last known — verify onsite'} tone={state === 'RUNNING' ? 'ok' : state === 'STOPPED' ? 'danger' : ''}/>
+      <SummaryCard caption={DEMO_MODE ? 'Demo plant cards' : 'Connected plants'} value="1" sub={DEMO_MODE ? 'Sample setup · not connected' : 'Multi-plant routing not enabled'}/>
+      <SummaryCard caption="Crusher status" value={state} sub={DEMO_MODE ? 'SAMPLE ONLY — not live' : online ? 'Latest reported machine state' : 'Last known — verify onsite'} tone={state === 'RUNNING' ? 'ok' : state === 'STOPPED' ? 'danger' : ''}/>
       <SummaryCard caption="Output frequency" value={fmt(live.hz, ' Hz')} sub="VFD-reported output"/>
       <SummaryCard caption="AI confidence" value={fmt(live.confidence, '%')} sub={fmt(live.feeder, ' feeder status')}/>
     </div>
     <div class="admin-content-grid">
       <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>Live machine overview</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}</p></div><Activity size={20}/></div>
+        <div class="admin-panel-heading"><div><h3>Live machine overview</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}{DEMO_MODE ? ' · Sample' : ''}</p></div><Activity size={20}/></div>
         <div class="admin-detail-list">
           <div><span>Machine status</span><b>{state}</b></div>
           <div><span>Control mode</span><b>{fmt(live.mode)}</b></div>
@@ -51,7 +64,7 @@ function DashboardPanel({ plant }) {
       </section>
     </div>
     <section class="admin-panel">
-      <div class="admin-panel-heading"><div><h3>Recent alerts</h3><p>Latest events from connected plant</p></div><AlertCircle size={20}/></div>
+      <div class="admin-panel-heading"><div><h3>Recent alerts</h3><p>{DEMO_MODE ? 'Sample alerts for interface review' : 'Latest events from connected plant'}</p></div><AlertCircle size={20}/></div>
       {alerts.length ? <div class="admin-alerts">{alerts.slice(0,5).map((item,i)=><div key={(item[3] || item[0]) + String(i)}><span class={'admin-alert-dot ' + (item[2] === 'Alarm' ? 'danger' : 'warning')}/><div><b>{item[1]}</b><small>{item[2]}</small></div><time>{item[0]}</time></div>)}</div> : <p class="admin-muted">No current alert records available.</p>}
     </section>
   </>;
@@ -76,7 +89,7 @@ function PlantsPanel({ plants, loading, error, onReload }) {
 }
 function ReportsPanel({ plant }) {
   return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>Available live operational summary</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>{DEMO_MODE ? 'Illustrative metrics, not actual production' : 'Available live operational summary'}</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
     <div class="admin-stat-grid">
       <SummaryCard caption="Runtime" value={fmt(live.runtime)} sub="Latest telemetry"/>
       <SummaryCard caption="Downtime" value={fmt(live.downtime)} sub="Latest telemetry"/>
@@ -119,7 +132,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   </>;
 }
 
-export default function AdminPortal({ user, onLogout }) {
+export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
   const [users,setUsers] = useState([]);
   const [plants,setPlants] = useState([]);
@@ -128,11 +141,44 @@ export default function AdminPortal({ user, onLogout }) {
   const [loading,setLoading] = useState(false);
   const [loadingPlants,setLoadingPlants] = useState(false);
   const [busy,setBusy] = useState(false);
-  const loadUsers = async () => {setLoading(true);setUserError('');try {const result=await adminListUsers();setUsers(result.users || []);}catch(e){setUserError(e.message);}finally{setLoading(false);}};
-  const loadPlants = async () => {setLoadingPlants(true);setPlantError('');try {const result=await adminListPlants();setPlants(result.plants || []);}catch(e){setPlantError(e.message);}finally{setLoadingPlants(false);}};
+  const loadUsers = async () => {
+    setLoading(true); setUserError('');
+    try {
+      if (demo) { setUsers([demoUserSeed, ...demoReadUsers()]); }
+      else { const result = await adminListUsers(); setUsers(result.users || []); }
+    } catch (e) { setUserError(e.message); } finally { setLoading(false); }
+  };
+  const loadPlants = async () => {
+    setLoadingPlants(true); setPlantError('');
+    try {
+      if (demo) setPlants([{id:'plant-001',name:'Plant 1',machine:'Jaw Crusher 01',configured:true}]);
+      else { const result = await adminListPlants(); setPlants(result.plants || []); }
+    } catch (e) { setPlantError(e.message); } finally { setLoadingPlants(false); }
+  };
   useEffect(()=>{loadUsers();loadPlants();},[]);
-  const createUser = async values => {setBusy(true);try {await adminCreateUser(values);await loadUsers();}finally{setBusy(false);}};
-  const toggleUser = async (username,activeValue) => {setBusy(true);setUserError('');try{await adminSetUserActive(username,activeValue);await loadUsers();}catch(e){setUserError(e.message);}finally{setBusy(false);}};
+  const createUser = async values => {
+    setBusy(true);
+    try {
+      if (demo) {
+        const items = demoReadUsers();
+        if (values.username === 'admin-demo' || items.some(x => x.username === values.username)) throw new Error('Username already exists');
+        if (!/^[a-zA-Z][a-zA-Z0-9_.-]{2,39}$/.test(values.username)) throw new Error('Invalid username');
+        if (values.password.length < 12) throw new Error('Password must contain at least 12 characters');
+        // Demo passwords are intentionally discarded; no real credentials stored.
+        demoSaveUsers([...items, {username:values.username, role:values.role, plant_id:'plant-001',active:true,managed:true}]);
+      } else await adminCreateUser(values);
+      await loadUsers();
+    } finally { setBusy(false); }
+  };
+  const toggleUser = async (username,activeValue) => {
+    setBusy(true); setUserError('');
+    try {
+      if (demo) {
+        demoSaveUsers(demoReadUsers().map(x => x.username === username ? {...x,active:activeValue} : x));
+      } else await adminSetUserActive(username,activeValue);
+      await loadUsers();
+    } catch (e) { setUserError(e.message); } finally { setBusy(false); }
+  };
   const selectedPlant=plants[0];
   return <div class="admin-root">
     <aside class="admin-sidebar">
@@ -142,13 +188,14 @@ export default function AdminPortal({ user, onLogout }) {
       <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title"><span class="admin-top-overline">NITHIL INNOVATIONS / JAW AI</span><b>Operations control center</b></div><div class="admin-identity"><span class="admin-online-indicator">{siteOnline()?'● Connected':'○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title"><span class="admin-top-overline">NITHIL INNOVATIONS / {demo ? 'ADMIN DEMO' : 'JAW AI'}</span><b>Operations control center</b></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
+        {demo && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
         {active==='dashboard'&&<DashboardPanel plant={selectedPlant}/>}
         {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants}/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
-        <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>
+        <footer class="admin-footer">Jaw AI · {demo ? 'Standalone Admin Demo' : 'Admin workspace'} <span>{demo ? 'Preview only · No backend' : 'Read-only monitoring · Plant 1 configured'}</span></footer>
       </main>
     </div>
     <nav class="admin-mobile-nav" aria-label="Admin mobile navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>setActive(item.id)}><Icon size={21}/><span>{item.label}</span></button>;})}</nav>
