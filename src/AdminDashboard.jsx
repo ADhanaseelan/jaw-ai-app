@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Activity, ArrowLeft, Bell, Camera, ChevronRight, CircleAlert, Factory, Gauge, HardDrive, Image as ImageIcon, LayoutGrid, RadioTower, ShieldCheck, Timer, Video } from 'lucide-preact';
+import { Activity, ArrowLeft, Bell, Camera, ChevronRight, CircleAlert, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Video } from 'lucide-preact';
 import { alerts, live, status } from './data';
 import { useCameraFrame } from './api';
 import './admin-dashboard.css';
