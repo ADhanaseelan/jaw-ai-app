@@ -287,7 +287,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
-        <footer class="admin-footer">Jaw AI · {demo ? 'Standalone Admin Demo' : 'Admin workspace'} <span>{demo ? 'Preview only · No backend' : 'Read-only monitoring · Plant 1 configured'}</span></footer>
+        {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
       </main>
     </div>
     <div class="admin-mobile-dock">
