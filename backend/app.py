@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 
 import config
+import admin_accounts
 import sources
 from engine import Engine, parse_range
 
@@ -38,8 +39,8 @@ def sign(payload):
     return hmac.new(config.SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def make_token(user, role, seconds):
-    payload = base64.urlsafe_b64encode(json.dumps({"u": user, "r": role, "e": time.time() + seconds}).encode())
+def make_token(user, role, seconds, version=1):
+    payload = base64.urlsafe_b64encode(json.dumps({"u": user, "r": role, "v": version, "e": time.time() + seconds}).encode())
     return f"{payload.decode()}.{sign(payload)}"
 
 
@@ -49,8 +50,11 @@ def verify(token):
     if payload and hmac.compare_digest(signature.encode(), sign(payload.encode()).encode()):
         try:
             data = json.loads(base64.urlsafe_b64decode(payload))
-            if data["e"] > time.time() and data["u"] in config.USERS:
-                return {"name": data["u"], "role": data["r"], "exp": data["e"]}
+            account = admin_accounts.lookup(data["u"])
+            if (account and account["active"] and data["e"] > time.time()
+                    and data.get("r") == account["role"]
+                    and data.get("v", 1) == account["version"]):
+                return {"name": data["u"], "role": account["role"], "plant_id": account["plant_id"], "exp": data["e"]}
         except (ValueError, KeyError):
             pass
     return None
@@ -75,13 +79,62 @@ def login(body: Login, request: Request):
     recent = [t for t in failed_logins.get(address, []) if t > time.time() - 60]
     if len(recent) >= 5:
         raise HTTPException(429, "Too many attempts. Wait one minute.")
-    password, role = config.USERS.get(body.username, ("", ""))
-    if not (hmac.compare_digest(body.password.encode(), password.encode()) and password):
+    account = admin_accounts.authenticate(body.username, body.password)
+    if account is None:
         failed_logins[address] = recent + [time.time()]
         raise HTTPException(401, "Wrong username or password")
     failed_logins.pop(address, None)
     lifetime = 30 * 86400 if body.remember else 12 * 3600
-    return {"token": make_token(body.username, role, lifetime), "user": body.username, "role": role}
+    return {"token": make_token(body.username, account["role"], lifetime, account["version"]),
+            "user": body.username, "role": account["role"], "plant_id": account["plant_id"]}
+
+
+# ---- admin control plane (separate from industrial telemetry) -----------------
+def require_admin(user=Depends(current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Admin access required")
+    return user
+
+
+class NewStaff(BaseModel):
+    username: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=12, max_length=128)
+    role: Literal["admin", "operator"] = "operator"
+    plant_id: Literal["plant-001"] = "plant-001"
+
+
+class StaffStatus(BaseModel):
+    active: bool
+
+
+@app.get("/api/admin/users")
+def admin_users(_admin=Depends(require_admin)):
+    return {"users": admin_accounts.list_accounts()}
+
+
+@app.post("/api/admin/users", status_code=201)
+def admin_create_user(body: NewStaff, _admin=Depends(require_admin)):
+    try:
+        return admin_accounts.create_account(body.username, body.password, body.role, body.plant_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/api/admin/users/{username}")
+def admin_update_user(username: str, body: StaffStatus, admin=Depends(require_admin)):
+    if username == admin["name"]:
+        raise HTTPException(400, "Cannot deactivate your own account")
+    try:
+        return admin_accounts.set_active(username, body.active)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/admin/plants")
+def admin_plants(_admin=Depends(require_admin)):
+    return {"plants": [{"id": "plant-001", "name": config.PLANT,
+                         "machine": config.MACHINE, "configured": True}],
+            "multi_plant_enabled": False}
 
 
 # ---- data for the app --------------------------------------------------------
@@ -233,7 +286,8 @@ async def ws_app(ws: WebSocket):
     global app_clients
     await ws.accept()
     try:
-        user = verify(str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", "")))
+        bearer_token = str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", ""))
+        user = verify(bearer_token)
     except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
         user = None
     if not user or app_clients >= 100:
@@ -244,22 +298,23 @@ async def ws_app(ws: WebSocket):
     try:
         while True:
             now = time.time()
-            if now > user["exp"]:
-                await ws.close(4401)
-                break
             if now - last_data >= 2:
+                # Recheck at each telemetry send so disabled users lose live access.
+                if now > user["exp"] or verify(bearer_token) is None:
+                    await ws.close(4401)
+                    break
                 snapshot = {**engine.snapshot(), "role": user["role"]}
-                if user["name"] == "admin":
+                if user.get("plant_id") == "plant-001":
                     snapshot["source"] = await asyncio.to_thread(latest_cloud_data, "plant-001")
                 await ws.send_text(json.dumps(snapshot))
                 last_data = now
             # Cloud-source camera is separate from the legacy engine camera.
             # Only an authorized plant user can receive the ephemeral preview.
-            if user["name"] == "admin" and now - last_frame >= 0.5:
+            if user.get("plant_id") == "plant-001" and now - last_frame >= 0.5:
                 camera = latest_camera_frame("plant-001")
                 if camera and camera[0] != sent_frame:
                     await ws.send_bytes(camera[1])
-                    sent_frame, last_frame = camera[0], now, now
+                    sent_frame, last_frame = camera[0], now
             try:  # also notices when the phone disconnects
                 await asyncio.wait_for(ws.receive_text(), 0.25)
             except asyncio.TimeoutError:
@@ -277,6 +332,6 @@ app.include_router(sync_router)
 
 @app.get("/api/cloud/latest")
 def cloud_latest(user=Depends(current_user)):
-    if user["name"] != "admin":
+    if user.get("plant_id") != "plant-001":
         raise HTTPException(403, "Plant access denied")
     return latest_cloud_data("plant-001")

@@ -43,8 +43,14 @@ export async function login(username, password, remember) {
   const body = await reply.json();
   token = body.token;
   storage.set(remember ? token : null);
-  return body.user;
+  return { user: body.user, role: body.role, plant_id: body.plant_id };
 }
+
+// Admin requests use the same authenticated session as the existing login.
+export const adminListUsers = async () => (await request('/api/admin/users')).json();
+export const adminListPlants = async () => (await request('/api/admin/plants')).json();
+export const adminCreateUser = async (values) => (await request('/api/admin/users', { method: 'POST', body: JSON.stringify(values) })).json();
+export const adminSetUserActive = async (username, active) => (await request(`/api/admin/users/${encodeURIComponent(username)}`, { method: 'PATCH', body: JSON.stringify({ active }) })).json();
 
 export const getReportData = async (mode, start, end) =>
   (await request(`/api/reports?mode=${mode}&start=${start}&end=${end}`)).json();
