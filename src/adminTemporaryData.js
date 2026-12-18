@@ -4,6 +4,11 @@
 export const temporaryDashboardData = {
   generatedFor: 'offline-ui-preview',
   company: 'Nithil Innovations',
+  // Illustrative timeline only; no measurements from live sensors.
+  performance: {
+    day: { labels:['06','08','10','12','14','16','18'], production:[22,42,37,61,54,75,69], runtime:[34,57,72,66,85,77,92] },
+    week: { labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], production:[38,58,45,69,54,81,73], runtime:[55,72,61,86,77,90,83] }
+  },
   plants: [
     {
       id:'plant-001', name:'Plant 1', location:'Primary crushing division', tag:'Crusher plant', image:'/admin-crusher.svg',
