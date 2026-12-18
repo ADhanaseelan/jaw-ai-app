@@ -2,10 +2,13 @@ import { render, Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
-import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
+import AdminPortal from './AdminPortal';
+import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData, refresh } from './api';
+import { status } from './data';
 import './style.css';
 import './responsive.css';
 import './color-theme.css';
+import './admin.css';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
 
@@ -46,6 +49,7 @@ document.documentElement.dataset.theme = store.get('theme') || 'light';
 function App() {
   const [user, setUser] = useState(() => (!API_URL || hasSession() ? store.get('user') : null));
   const [hash, setHash] = useState(location.hash);
+  const [role, setRole] = useState(null);
 
   useEffect(() => {
     const onHash = () => setHash(location.hash);
@@ -53,18 +57,25 @@ function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  const logout = () => { clearSession(); store.set('user', null); location.replace('#'); setUser(null); };
+  const logout = () => { clearSession(); store.set('user', null); status.role = null; setRole(null); location.replace('#'); setUser(null); };
   setExpiredHandler(logout);
-  useLiveData(Boolean(user));
+  const dataVersion = useLiveData(Boolean(user));
+  // Role comes from signed backend login / authenticated live payload, never username text.
+  useEffect(() => { if (user && API_URL) refresh().then(() => setRole(status.role)).catch(() => {}); }, [user]);
+  const serverRole = API_URL ? (status.role || role) : 'operator';
 
   const signIn = async (id, password, keep) => {
     // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.
-    const name = API_URL ? await login(id, password, keep) : id;
-    store.set('user', keep ? name : null);
+    const result = API_URL ? await login(id, password, keep) : { user: id, role: 'operator' };
+    store.set('user', keep ? result.user : null);
+    setRole(result.role);
+    status.role = result.role;
     location.replace('#dashboard');
-    setUser(name);
+    setUser(result.user);
   };
   if (!user) return <Login onLogin={signIn} />;
+
+  if (serverRole === 'admin') return <AdminPortal user={user} onLogout={logout} dataVersion={dataVersion} />;
 
   const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
   const Page = PAGES[key];
