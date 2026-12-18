@@ -1,6 +1,6 @@
 import { Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
@@ -129,8 +129,9 @@ function ReportsPanel({ plant }) {
     <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><ChartColumn size={21}/></div><div class="admin-empty"><ChartColumn size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
   </>;
 }
-function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user }) {
+function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user, createRequest = 0 }) {
   const [expanded,setExpanded] = useState(false);
+  useEffect(()=>{ if (createRequest > 0) setExpanded(true); },[createRequest]);
   const [name,setName] = useState('');
   const [password,setPassword] = useState('');
   const [role,setRole] = useState('operator');
@@ -177,6 +178,10 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
 
 export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
+  const [quickOpen,setQuickOpen] = useState(false);
+  const [createRequest,setCreateRequest] = useState(0);
+  const changePage = id => { setActive(id); setQuickOpen(false); };
+  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setQuickOpen(false); };
   const [selectedPlant,setSelectedPlant] = useState(null);
   const [selectedMachine,setSelectedMachine] = useState(null);
   const [users,setUsers] = useState([]);
@@ -229,7 +234,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     <aside class="admin-sidebar">
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>ADMIN CONSOLE</span></div>
       <p class="admin-menu-label">WORKSPACE</p>
-      <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>setActive(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
+      <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
       <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
     </aside>
     <div class="admin-body">
@@ -237,12 +242,24 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <main class="admin-main">
         {demo && active !== 'dashboard' && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
-        {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants} selectedPlant={selectedPlant} setSelectedPlant={setSelectedPlant} selectedMachine={selectedMachine} setSelectedMachine={setSelectedMachine} onViewDashboard={()=>setActive('dashboard')}/>}
+        {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants} selectedPlant={selectedPlant} setSelectedPlant={setSelectedPlant} selectedMachine={selectedMachine} setSelectedMachine={setSelectedMachine} onViewDashboard={()=>changePage('dashboard')}/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
-        {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
+        {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
         <footer class="admin-footer">Jaw AI · {demo ? 'Standalone Admin Demo' : 'Admin workspace'} <span>{demo ? 'Preview only · No backend' : 'Read-only monitoring · Plant 1 configured'}</span></footer>
       </main>
     </div>
-    <nav class="admin-mobile-nav" aria-label="Admin mobile navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>setActive(item.id)}><Icon size={21}/><span>{item.label}</span></button>;})}</nav>
+    <div class="admin-mobile-dock">
+      {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
+        <button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>
+        <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
+        <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
+      </div>}
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4}}>
+        <span class="admin-nav-indicator" aria-hidden="true"/>
+        {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
+        {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+      </nav>
+    </div>
   </div>;
 }
