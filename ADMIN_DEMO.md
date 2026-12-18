@@ -92,3 +92,26 @@ npx cap open android
 ```
 
 In Android Studio, press Run to reinstall the new demo build. For local changes, preserve them before switching branches; do not force reset.
+
+## Admin reference-inspired UI update
+
+New review on the standalone **admin-demo only** branch:
+- Plants navigation: dark photo/illustration + text + machine status + arrow horizontal cards (from supplied reference).
+- Dashboard: overview KPIs, animated original SVG trend graph with Today / Week and Production / Runtime toggles; status ring, machine overview and alerts. Graph numbers come from `src/adminTemporaryData.js` only.
+- Machine detail: dark monitoring summary with machine photo, plant, running/stopped/maintenance, runtime, downtime, today's production, VFD, feeder and camera availability, report and alerts (read-only).
+- Cameras: added a visible bottom-navigation and sidebar tab, all-plant filter, individual machine camera tiles. Camera signals are **unavailable in demo mode** and the UI never claims live footage.
+- Bottom navigation: Dashboard / Plants / + / Cameras / Reports / Settings; animated selected-tab indicator and Create User quick action.
+
+No production user app, factory API, AWS credentials, video relay, or original control software is modified by this branch. The demo remains offline-only. Real multi-plant camera integration will need an independently authorized per-plant backend.
+
+Run from clean local admin worktree:
+```cmd
+cd /d "E:\Downloads\jaw-ai-admin-demo"
+git fetch origin feature/admin-demo-standalone-20261218
+git switch --detach FETCH_HEAD
+git log -1 --oneline
+npm run build
+npx cap sync android
+npx cap open android
+```
+Install from Android Studio Run after sync. Keep local Gradle files and npm lockfile edits; do not reset or clean them automatically.
