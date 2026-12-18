@@ -145,7 +145,7 @@ function ReportsPanel({ plant }) {
             return <article class="admin-demo-report-plant" key={p.id}>
               <img src={p.image} alt={p.name+' demo illustration'} loading="lazy"/>
               <div class="admin-demo-report-copy">
-                <strong>{p.name}</strong>
+                <strong>{p.name} · {p.client || 'Demo client'}</strong>
                 <small>{p.location}</small>
                 <span>{active}/{p.machines.length} running · {production.toLocaleString()} t sample · {alertCount} alerts</span>
               </div>
@@ -208,7 +208,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
       {error && <div class="admin-error" role="status">{error}. Admin APIs must be deployed on AWS before staff management works.</div>}
       <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={onRefresh} disabled={loading || busy}><RefreshCw size={15}/> Refresh</button></div>
       {loading ? <p class="admin-muted">Loading accounts…</p> : users.length ? <div class="admin-users-list">{users.map(entry=><div class="admin-user-row" key={entry.username}>
-        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{entry.username}</b><span>{entry.role === 'admin' ? 'Administrator' : 'Employee'} · {entry.plant_id}</span></div><span class={'admin-user-status ' + (entry.active ? 'on':'off')}>{entry.active ? 'Active' : 'Disabled'}</span>
+        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{entry.username}</b><span>{entry.role === 'admin' ? 'Administrator' : 'Employee'} · {adminDemoData.plants.find(p=>p.id===entry.plant_id)?.name || entry.plant_id}{DEMO_MODE && adminDemoData.plants.some(p=>p.id===entry.plant_id) ? ' · '+adminDemoData.plants.find(p=>p.id===entry.plant_id)?.client : ''}</span></div><span class={'admin-user-status ' + (entry.active ? 'on':'off')}>{entry.active ? 'Active' : 'Disabled'}</span>
         {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
       </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
     </section>
