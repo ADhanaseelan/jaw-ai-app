@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
+import AdminDashboard from './AdminDashboard';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
 
 const MENU = [
@@ -203,8 +204,8 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title"><span class="admin-top-overline">NITHIL INNOVATIONS / {demo ? 'ADMIN DEMO' : 'JAW AI'}</span><b>Operations control center</b></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
-        {demo && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
-        {active==='dashboard'&&<DashboardPanel plant={selectedPlantInfo}/>}
+        {demo && active !== 'dashboard' && <div class="admin-demo-banner" role="status"><strong>DEMO / OFFLINE PREVIEW</strong><span>All machine values and alerts are samples. Account changes are stored only on this device. No AWS or factory data is accessed.</span></div>}
+        {active==='dashboard'&&<AdminDashboard/>}
         {active==='plants'&&<PlantsPanel plants={plants} loading={loadingPlants} error={plantError} onReload={loadPlants} selectedPlant={selectedPlant} setSelectedPlant={setSelectedPlant} selectedMachine={selectedMachine} setSelectedMachine={setSelectedMachine} onViewDashboard={()=>setActive('dashboard')}/>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user}/>}
