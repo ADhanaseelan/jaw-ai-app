@@ -923,3 +923,27 @@
 @media(prefers-reduced-motion:reduce){
  .dash-v3 .dash-chart-ring-animated{animation:none!important;}
 }
+
+/* Supplied client logos replace generic plant illustrations. Preserve full marks and lettering. */
+.dash-v3 .dash-site-art,
+.dash-v3 .dash-client-plant-tile>.dash-site-art,
+.dash-v3 .dash-plant-detail-hero>.dash-site-art {
+  background:#fff!important;
+}
+.dash-v3 .dash-site-art .dash-plant-image,
+.dash-v3 .dash-client-plant-tile>.dash-site-art .dash-plant-image {
+  display:block!important;
+  width:100%!important;height:100%!important;
+  padding:10px!important;
+  object-fit:contain!important;object-position:center!important;
+  background:#fff!important;
+}
+.dash-v3 .dash-machine-booking-top>img,
+.dash-v3 .dash-machine-feature-media img {
+  object-fit:contain!important;object-position:center!important;
+  background:#fff!important;padding:8px!important;
+}
+.dash-v3 .dash-plant-detail-hero .dash-plant-image{padding:8px!important;}
+@media(max-width:400px){
+ .dash-v3 .dash-site-art .dash-plant-image{padding:6px!important;}
+}
