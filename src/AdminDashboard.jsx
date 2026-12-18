@@ -7,6 +7,8 @@ const plants = data.plants;
 const allMachines = plants.flatMap(plant => plant.machines.map(machine => ({...machine, plantId:plant.id, plantName:plant.name})));
 const total = allMachines.length;
 const running = allMachines.filter(m => m.state === 'RUNNING').length;
+const stopped = allMachines.filter(m => m.state === 'STOPPED').length;
+const maintenance = allMachines.filter(m => m.state === 'MAINTENANCE').length;
 const alerts = data.alerts;
 const value = (v,suffix='') => v === null || v === undefined || v === '' ? '—' : String(v)+suffix;
 const stateTone = state => state === 'RUNNING' ? 'running' : state === 'STOPPED' ? 'stopped' : state === 'MAINTENANCE' ? 'maint' : 'unknown';
@@ -15,10 +17,7 @@ const plantStatus = plant => plant.machines.every(m=>m.state==='RUNNING') ? 'All
 
 function PlantArt({plant}) {
   return <div class="dash-site-art">
-    <div class="dash-art-illustration" aria-hidden="true">
-      <Factory size={48} strokeWidth={1.2}/>
-      <span class="dash-art-track"/><span class="dash-art-gravel a"/><span class="dash-art-gravel b"/>
-    </div>
+    <img class="dash-plant-image" src={plant.image} alt={plant.name + ' temporary site illustration'} loading="lazy"/>
     <span class="dash-art-label">{plant.tag}</span>
   </div>;
 }
@@ -81,12 +80,32 @@ function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
 }
 function Home({openPlant,openMachine}) {
   return <>
-    <div class="dash-home-intro"><span class="dash-eyebrow">OPERATIONS OVERVIEW</span><h1>Admin dashboard</h1><p>All facilities. One control center.</p></div>
+    
     <div class="dash-kpis">
       <div><span>Total plants</span><b>{plants.length}</b><small>Facilities overview</small></div>
-      <div><span>Machines online*</span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
+      <div><span>Running machines</span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
       <div><span>Alerts</span><b>{alerts.length}</b><small>Recent records</small></div>
     </div>
+    <section class="dash-section dash-chart-card">
+      <SectionHeading title="Machine operating status" sub="Running, stopped and maintenance across all plants" icon={Activity}/>
+      <div class="dash-status-chart">
+        <div class="dash-chart-ring" role="img" aria-label={running + ' running, ' + stopped + ' stopped, ' + maintenance + ' maintenance of ' + total + ' demo machines'} style={{background:`conic-gradient(#1f9c69 0 ${running/total*100}%, #df6559 ${running/total*100}% ${(running+stopped)/total*100}%, #e5b751 ${(running+stopped)/total*100}% 100%)`}}>
+          <div class="dash-chart-center"><strong>{total}</strong><span>Machines</span></div>
+        </div>
+        <div class="dash-chart-stats">
+          {[
+            {name:'Running',count:running,color:'running'},
+            {name:'Stopped',count:stopped,color:'stopped'},
+            {name:'Maintenance',count:maintenance,color:'maintenance'}
+          ].map(a=><div class="dash-chart-stat" key={a.name}>
+            <span class={'dash-chart-dot '+a.color}/>
+            <span>{a.name}</span>
+            <strong>{a.count}</strong>
+          </div>)}
+          <small>Temporary dashboard data · not actual machine states</small>
+        </div>
+      </div>
+    </section>
     <PlantCards openPlant={openPlant}/>
     <Overview openMachine={openMachine}/>
     <CameraPreviews openPlant={openPlant}/>
@@ -151,7 +170,7 @@ export default function AdminDashboard() {
   const openPlant=id=>{setPlantId(id);setMachineId(null);};
   const openMachine=(pid,mid)=>{setPlantId(pid);setMachineId(mid);};
   return <div class="dash-root dash-v3">
-    <div class="dash-temporary-note"><ShieldCheck size={15}/><span>Dashboard V3.1 · Temporary test data · Not live factory readings</span></div>
+    
     {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
       : <Home openPlant={openPlant} openMachine={openMachine}/>}
