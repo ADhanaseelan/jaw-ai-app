@@ -298,11 +298,11 @@ async def ws_app(ws: WebSocket):
     try:
         while True:
             now = time.time()
-            # Immediately revoke an existing stream when staff is disabled.
-            if now > user["exp"] or verify(bearer_token) is None:
-                await ws.close(4401)
-                break
             if now - last_data >= 2:
+                # Recheck at each telemetry send so disabled users lose live access.
+                if now > user["exp"] or verify(bearer_token) is None:
+                    await ws.close(4401)
+                    break
                 snapshot = {**engine.snapshot(), "role": user["role"]}
                 if user.get("plant_id") == "plant-001":
                     snapshot["source"] = await asyncio.to_thread(latest_cloud_data, "plant-001")
