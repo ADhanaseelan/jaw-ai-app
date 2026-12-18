@@ -38,16 +38,16 @@ function DashboardPanel({ plant }) {
   const online = siteOnline();
   const state = live.crusherState || (live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED');
   return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>{DEMO_MODE ? 'Illustrative sample values · NOT connected to factory' : 'Authorized cloud telemetry · last reported values'}</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{online ? '● Site online' : '● Site offline / stale'}</span></div>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>{DEMO_MODE ? 'Illustrative sample values · NOT connected to factory' : 'Authorized cloud telemetry · last reported values'}</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{DEMO_MODE ? '● Demo · offline' : online ? '● Site online' : '● Site offline / stale'}</span></div>
     <div class="admin-stat-grid">
       <SummaryCard caption={DEMO_MODE ? 'Demo plant cards' : 'Connected plants'} value="1" sub={DEMO_MODE ? 'Sample setup · not connected' : 'Multi-plant routing not enabled'}/>
       <SummaryCard caption="Crusher status" value={state} sub={DEMO_MODE ? 'SAMPLE ONLY — not live' : online ? 'Latest reported machine state' : 'Last known — verify onsite'} tone={state === 'RUNNING' ? 'ok' : state === 'STOPPED' ? 'danger' : ''}/>
-      <SummaryCard caption="Output frequency" value={fmt(live.hz, ' Hz')} sub="VFD-reported output"/>
-      <SummaryCard caption="AI confidence" value={fmt(live.confidence, '%')} sub={fmt(live.feeder, ' feeder status')}/>
+      <SummaryCard caption="Output frequency" value={fmt(live.hz, ' Hz')} sub={DEMO_MODE ? 'Illustrative VFD value' : 'VFD-reported output'}/>
+      <SummaryCard caption="AI confidence" value={fmt(live.confidence, '%')} sub={DEMO_MODE ? 'Sample feeder detection' : fmt(live.feeder, ' feeder status')}/>
     </div>
     <div class="admin-content-grid">
       <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>Live machine overview</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}{DEMO_MODE ? ' · Sample' : ''}</p></div><Activity size={20}/></div>
+        <div class="admin-panel-heading"><div><h3>{DEMO_MODE ? 'Machine 1 · sample overview' : 'Live machine overview'}</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}{DEMO_MODE ? ' · Sample' : ''}</p></div><Activity size={20}/></div>
         <div class="admin-detail-list">
           <div><span>Machine status</span><b>{state}</b></div>
           <div><span>Control mode</span><b>{fmt(live.mode)}</b></div>
