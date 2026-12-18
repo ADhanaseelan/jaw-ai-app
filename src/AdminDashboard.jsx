@@ -35,7 +35,7 @@ function Metric({label,v,note,icon:Icon}) {
 }
 function PlantCards({openPlant}) {
   return <section class="dash-section dash-section-plants">
-    <SectionHeading title="Plant details" sub="Select a facility to view its machines" icon={Factory} extra={<span class="dash-count">{plants.length} PLANTS</span>}/>
+    <SectionHeading title="Plant overview" sub="Select a facility to view its machines" icon={Factory} extra={<span class="dash-count">{plants.length} PLANTS</span>}/>
     <div class="dash-plant-grid">
       {plants.map((plant,index)=><button type="button" class="dash-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)}>
         <PlantArt plant={plant}/>
@@ -74,10 +74,10 @@ function CameraPreviews({openPlant}) {
 function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
   const filtered=alerts.filter(a=>(!plantId || a.plantId===plantId)&&(!machineId || a.machineId===machineId)).slice(0,limit);
   return <section class="dash-section">
-    <SectionHeading title={machineId ? 'Machine alerts' : 'Company alerts'} sub={machineId ? 'Events for selected machine' : 'Recent events across plants'} icon={Bell}/>
+    <SectionHeading title={machineId ? 'Machine alerts' : 'Latest alerts'} sub={machineId ? 'Events for selected machine' : 'Recent alerts across all plants · demo records'} icon={Bell}/>
     {filtered.length ? <div class="dash-alert-list">{filtered.map(a=>{const plant=plants.find(p=>p.id===a.plantId);return <button class="dash-alert-entry" type="button" key={a.id} onClick={()=>openMachine(a.plantId,a.machineId)}>
       <span class={'dash-alert-icon '+a.severity.toLowerCase()}><AlertTriangle size={17}/></span>
-      <span class="dash-alert-content"><strong>{a.text}</strong><small>{plant?.name} · {a.severity}</small></span><time>{a.time}</time><ChevronRight size={15}/>
+      <span class="dash-alert-content"><strong>{a.text}</strong><small>{plant?.name} · {plant?.machines.find(m=>m.id===a.machineId)?.name || 'Machine'} · {a.severity}</small></span><time>{a.time}</time><ChevronRight size={15}/>
     </button>})}</div> : <div class="dash-empty">No events recorded in the temporary data file.</div>}
   </section>;
 }
@@ -115,10 +115,10 @@ function PerformanceGraph() {
 function Home({openPlant,openMachine}) {
   return <>
     
-    <div class="dash-kpis">
-      <div><span>Total plants</span><b>{plants.length}</b><small>Facilities overview</small></div>
-      <div><span>Running machines</span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
-      <div><span>Alerts</span><b>{alerts.length}</b><small>Recent records</small></div>
+    <div class="dash-kpis dash-kpis-refined">
+      <div><span class="dash-kpi-head"><span>Total plants</span><Factory size={16}/></span><b>{plants.length}</b><small>Facilities overview</small></div>
+      <div><span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
+      <div><span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b><small>Recent records</small></div>
     </div>
     <PlantCards openPlant={openPlant}/>
     <section class="dash-section dash-chart-card">
