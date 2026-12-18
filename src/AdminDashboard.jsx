@@ -109,7 +109,7 @@ function PerformanceGraph() {
   const path = points.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
   return <section class="dash-section dash-performance">
     <div class="dash-performance-heading">
-      <SectionHeading title="Performance overview" sub="Production and runtime trends · illustrative data" icon={TrendingUp}/>
+      <SectionHeading title="Performance overview" icon={TrendingUp}/>
       <div class="dash-chart-period" role="group" aria-label="Graph date range">
         <button type="button" class={period==='day'?'active':''} aria-pressed={period==='day'} onClick={()=>setPeriod('day')}>Today</button>
         <button type="button" class={period==='week'?'active':''} aria-pressed={period==='week'} onClick={()=>setPeriod('week')}>Week</button>
@@ -128,19 +128,18 @@ function PerformanceGraph() {
         {periodData.labels.map((v,i)=><text key={i} x={34+i*(322/(values.length-1))} y="176" fill="currentColor" textAnchor="middle" fontSize="10" opacity=".7">{v}</text>)}
       </svg>
     </div>
-    <p class="dash-performance-note">Demonstration trend only · not an actual production log.</p>
   </section>;
 }
 function Home({openPlant,openMachine}) {
   return <>
     
     <div class="dash-kpis dash-kpis-refined">
-      <div><span class="dash-kpi-head"><span>Total plants</span><Factory size={16}/></span><b>{plants.length}</b><small>Facilities overview</small></div>
-      <div><span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b><small>Temporary state</small></div>
-      <div><span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b><small>Recent records</small></div>
+      <div><span class="dash-kpi-head"><span>Total plants</span><Factory size={16}/></span><b>{plants.length}</b></div>
+      <div><span class="dash-kpi-head"><span>Running machines</span><Activity size={16}/></span><b>{running}<em> / {total}</em></b></div>
+      <div><span class="dash-kpi-head"><span>Alerts</span><Bell size={16}/></span><b>{alerts.length}</b></div>
     </div>
     <section class="dash-section dash-chart-card">
-      <SectionHeading title="Machine operating status" sub="Running, stopped and maintenance across all plants" icon={Activity}/>
+      <SectionHeading title="Machine operating status" icon={Activity}/>
       <div class="dash-status-chart">
         <div class="dash-chart-ring" role="img" aria-label={running + ' running, ' + stopped + ' stopped, ' + maintenance + ' maintenance of ' + total + ' demo machines'} style={{background:`conic-gradient(#1f9c69 0 ${running/total*100}%, #df6559 ${running/total*100}% ${(running+stopped)/total*100}%, #e5b751 ${(running+stopped)/total*100}% 100%)`}}>
           <div class="dash-chart-center"><strong>{total}</strong><span>Machines</span></div>
@@ -155,7 +154,7 @@ function Home({openPlant,openMachine}) {
             <span>{a.name}</span>
             <strong>{a.count}</strong>
           </div>)}
-          <small>Temporary dashboard data · not actual machine states</small>
+          
         </div>
       </div>
     </section>
