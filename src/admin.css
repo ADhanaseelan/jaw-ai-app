@@ -545,3 +545,15 @@
  .admin-root .admin-floating-nav .admin-fab{width:40px!important;height:40px!important;margin-top:-12px!important;}
  .admin-root .admin-floating-nav button:not(.admin-fab) span{font-size:7px!important;letter-spacing:-.15px;}
 }
+
+/* Four-plant offline report directory; inherits current admin theme and colors. */
+.admin-demo-reports{display:flex;flex-direction:column;gap:15px;min-width:0;}
+.admin-demo-report-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.admin-demo-report-plant{display:flex;gap:11px;align-items:center;min-width:0;padding:11px;border:1px solid var(--admin-border);background:var(--admin-panel);border-radius:12px;}
+.admin-demo-report-plant>img{width:90px;height:76px;object-fit:cover;border-radius:8px;flex:none;}
+.admin-demo-report-copy{display:flex;flex-direction:column;min-width:0;gap:5px;}
+.admin-demo-report-copy strong{font-size:14px;font-weight:750;color:var(--admin-text);}
+.admin-demo-report-copy small{font-size:11px;color:var(--admin-muted);line-height:1.25;}
+.admin-demo-report-copy span{font-size:11px;color:var(--admin-text);line-height:1.4;}
+@media(max-width:880px){.admin-demo-report-list{grid-template-columns:1fr;}}
+@media(max-width:380px){.admin-demo-report-plant{padding:8px;gap:9px;}.admin-demo-report-plant>img{width:76px;height:72px;}.admin-demo-report-copy span{font-size:10px;}}
