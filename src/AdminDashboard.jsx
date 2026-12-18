@@ -44,6 +44,7 @@ function PlantCards({openPlant}) {
           <h3>{plant.name}</h3>
           <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
           <p>{plant.machines.length} Machines · {plant.location}</p>
+          <span class="dash-plant-card-alert"><Bell size={13}/><span>{alerts.filter(a=>a.plantId===plant.id).length} alerts</span><span class="dash-plant-alert-separator">·</span><span>{alerts.find(a=>a.plantId===plant.id)?.text || 'No alerts'}</span></span>
         </div>
         <span class="dash-plant-arrow" aria-hidden="true"><ChevronRight size={23} strokeWidth={2.6}/></span>
       </button>)}
