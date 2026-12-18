@@ -501,3 +501,47 @@
  .admin-root .admin-floating-nav .admin-fab {width:43px;height:43px;margin-top:-14px;}
  .admin-root .admin-floating-nav button:not(.admin-fab) svg{width:17px;height:17px;}
 }
+
+/* Admin dock: three tabs on each side of centered Plus. No palette changes. */
+@media(max-width:760px){
+ .admin-root .admin-mobile-dock .admin-floating-nav {
+   grid-template-columns:repeat(7,minmax(0,1fr))!important;
+   gap:0!important;
+ }
+ .admin-root .admin-floating-nav .admin-nav-indicator {
+   width:calc((100% - 10px)/7)!important;
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab){
+   min-width:0!important;
+   padding-left:1px!important;
+   padding-right:1px!important;
+   min-height:52px!important;
+   height:52px!important;
+   gap:3px!important;
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab) svg {
+   width:18px!important;
+   height:18px!important;
+ }
+ .admin-root .admin-floating-nav button:not(.admin-fab) span{
+   font-size:clamp(7px,1.9vw,9px)!important;
+   max-width:100%;
+   text-overflow:clip;
+   white-space:nowrap;
+   overflow:visible;
+ }
+ .admin-root .admin-floating-nav .admin-fab{
+   width:46px!important;
+   height:46px!important;
+   margin:-17px 0 5px!important;
+ }
+ .admin-root .admin-mobile-dock {
+   padding-left:max(5px,env(safe-area-inset-left,0px))!important;
+   padding-right:max(5px,env(safe-area-inset-right,0px))!important;
+ }
+}
+@media(max-width:360px){
+ .admin-root .admin-floating-nav button:not(.admin-fab) svg{width:16px!important;height:16px!important;}
+ .admin-root .admin-floating-nav .admin-fab{width:40px!important;height:40px!important;margin-top:-12px!important;}
+ .admin-root .admin-floating-nav button:not(.admin-fab) span{font-size:7px!important;letter-spacing:-.15px;}
+}
