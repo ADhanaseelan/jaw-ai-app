@@ -12,8 +12,8 @@ import './admin.css';
 
 // The standalone review APK does not authenticate against or contact live AWS.
 const ADMIN_DEMO = import.meta.env.MODE === 'admin-demo';
-const DEMO_USER = 'admin-demo';
-const DEMO_PASSWORD = 'JawAI-Demo-2026!';
+const DEMO_USER = 'demo';
+const DEMO_PASSWORD = 'demo123';
 
 const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
 
