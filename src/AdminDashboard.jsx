@@ -220,11 +220,11 @@ function StatusDialog({state,onClose,openMachine}) {
     </section>
   </div>;
 }
-function PlantPage({plant,onBack,openMachine}) {
+function PlantPage({plant,onBack,openMachine,onOpenCameras}) {
   return <>
     <Back onClick={onBack}>All plants</Back>
     <div class="dash-page-title"><h1>{plant.name}</h1></div>
-    <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
+    <div class="dash-plant-detail-hero"><button type="button" class="dash-plant-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"Open "+plant.name+" camera module"} title="View plant cameras"><PlantArt plant={plant}/></button><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
     <section class="dash-section"><SectionHeading title="Machine list" icon={HardDrive}/>
       <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
         <span class="dash-machine-symbol"><Activity size={20}/></span>
@@ -236,13 +236,13 @@ function PlantPage({plant,onBack,openMachine}) {
 function DetailRow({label,v}) {
   return <div class="dash-detail-row"><span>{label}</span><b>{v}</b></div>;
 }
-function MachinePage({plant,machine,onBack,openMachine}) {
+function MachinePage({plant,machine,onBack,openMachine,onOpenCameras}) {
   const state = stateLabel(machine.state);
   return <>
     <Back onClick={onBack}>{plant.name} / Machines</Back>
     <div class="dash-machine-booking">
       <div class="dash-machine-booking-top">
-        <img src={plant.image} alt={plant.client+' logo'}/>
+        <button type="button" class="dash-machine-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"Open "+plant.name+" camera module"} title="View plant cameras"><img src={plant.image} alt={plant.client+' logo'}/></button>
         <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.client} · {plant.name} · {machine.type}</p></div>
         <StateBadge state={machine.state}/>
       </div>
@@ -271,7 +271,7 @@ function MachinePage({plant,machine,onBack,openMachine}) {
     <Alerts openMachine={openMachine} machineId={machine.id}/>
   </>;
 }
-export default function AdminDashboard({view='dashboard',onPlantSelected}) {
+export default function AdminDashboard({view='dashboard',onPlantSelected,onOpenPlantCameras}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
   const [homePanel,setHomePanel]=useState('home');
@@ -283,8 +283,8 @@ export default function AdminDashboard({view='dashboard',onPlantSelected}) {
   const navigateHome=key=>{setPlantId(null);setMachineId(null);setStatusFilter(null);setHomePanel(key);};
   const backToHome=()=>navigateHome('home');
   return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
-    {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine}/>
-      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
+    {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine} onOpenCameras={onOpenPlantCameras}/>
+      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine} onOpenCameras={onOpenPlantCameras}/>
       : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Plant details</h1></div><PlantCards openPlant={openPlant} compact/></>
