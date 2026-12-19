@@ -1,7 +1,7 @@
 import { parseCoordinates } from './adminPlantMap.js';
 
 export const DEFAULT_ADDRESS_PROVIDER = 'https://nominatim.openstreetmap.org/search';
-export const ADDRESS_PROVIDER_KEY = 'jawai-admin-demo-address-provider-v1';
+export const ADDRESS_PROVIDER_KEY = 'jawai-live-address-provider-v1';
 
 const NUM = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
 const pair = new RegExp('^\\s*('+NUM+')\\s*,\\s*('+NUM+')\\s*$');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {temporaryDashboardData as data} from '../src/adminTemporaryData.js';
+import {temporaryDashboardData as data} from './fixtures/adminTemporaryData.js';
 import {defaultReportFilters, updateReportFilters, makeAdminReportSnapshot, reportFilterOptions, machineTypeKey, machineUnitKey} from '../src/adminReportFilters.js';
 import {buildAdminReportPdf,adminReportFilename} from '../src/adminReportPdf.js';
 
@@ -60,7 +60,7 @@ test('PDF contains only filtered records and valid object offsets',()=>{
   assert.match(pdf,/NESANS/);
   assert.match(pdf,/590 t/);
   for(const name of ['Cone Crusher 01','Jaw Crusher 01','Kannan Blue Metals','PITHAL Machines','RMX'])assert.ok(!pdf.includes(name),name);
-  assert.match(pdf,/DEMO SNAPSHOT/);
+  assert.match(pdf,/AUTHORIZED TELEMETRY REPORT/);
   const xref=Number(pdf.match(/startxref\n(\d+)/)[1]);
   assert.equal(pdf.slice(xref,xref+4),'xref');
   const lines=pdf.slice(xref).split('\n');
@@ -69,7 +69,7 @@ test('PDF contains only filtered records and valid object offsets',()=>{
     const offset=Number(lines[2+i].slice(0,10));
     assert.ok(pdf.slice(offset).startsWith(i+' 0 obj\n'));
   }
-  assert.match(adminReportFilename(snapshot,date),/^jaw-ai-demo-report-custom-plant-002-unit-plant-002-p2-screen-2026-12-19T08-00-00\.pdf$/);
+  assert.match(adminReportFilename(snapshot,date),/^jaw-ai-report-custom-plant-002-unit-plant-002-p2-screen-2026-12-19T08-00-00\.pdf$/);
 });
 test('PDF paginates additional rows',()=>{
   const snapshot=makeAdminReportSnapshot(data,initial());

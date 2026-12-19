@@ -1,262 +1,156 @@
 import { Component } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
-import { live, machine, status, alerts } from './data';
-import AdminDashboard from './AdminDashboard';
-import AdminDemoReports from './AdminDemoReports.jsx';
-import { temporaryDashboardData as adminDemoData } from './adminTemporaryData';
-import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
+import { useEffect,useState } from 'preact/hooks';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
+import AdminDashboard from './AdminDashboard.jsx';
+import AdminReports from './AdminReports.jsx';
+import {useLiveFleet,adminListUsers,adminCreateUser,adminSetUserActive,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
 
-
-// A rendering failure inside the dashboard must not leave the entire tab blank.
 class DashboardRecovery extends Component {
-  constructor(props) { super(props); this.state = { error: null }; }
-  static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error) { console.error('Admin Dashboard render error', error); }
-  render({ children }, { error }) {
-    if (!error) return children;
-    return <section class="admin-panel" role="alert">
-      <h3>Dashboard couldn't load</h3>
-      <p>Dashboard preview encountered an error. Other admin pages remain available.</p>
-      <p class="admin-muted">{String(error?.message || error)}</p>
-      <button type="button" class="admin-action" onClick={()=>this.setState({error:null})}>Try dashboard again</button>
-    </section>;
+  constructor(props){super(props);this.state={error:null};}
+  static getDerivedStateFromError(error){return {error};}
+  componentDidCatch(error){console.error('Dashboard render error',error);}
+  render({children},{error}){
+    return error?<section class="admin-panel" role="alert"><h3>Dashboard couldn't load</h3><button type="button" class="admin-action" onClick={()=>this.setState({error:null})}>Try again</button></section>:children;
   }
 }
-
-const MENU = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'plants', label: 'Plants', icon: Factory },
-  { id: 'reports', label: 'Reports', icon: ChartColumn },
-  { id: 'settings', label: 'Settings', icon: Settings2 },
+const MENU=[
+{id:'dashboard',label:'Dashboard',icon:LayoutDashboard},
+{id:'plants',label:'Plants',icon:Factory},
+{id:'reports',label:'Reports',icon:ChartColumn},
+{id:'settings',label:'Settings',icon:Settings2},
 ];
-const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
-const DEMO_MODE = import.meta.env.MODE === 'admin-demo';
-const siteOnline = () => DEMO_MODE ? false : (status.cloudMode ? status.siteOnline === true : Boolean(status.online?.plc));
-const demoStaffStorageKey = 'jawai-admin-demo-staff-v1';
-const demoReadUsers = () => {
-  try {
-    const data = JSON.parse(localStorage.getItem(demoStaffStorageKey) || '[]');
-    return Array.isArray(data) ? data : [];
-  } catch { return []; }
-};
-const demoSaveUsers = (items) => {
-  try { localStorage.setItem(demoStaffStorageKey, JSON.stringify(items)); } catch { /* local preview only */ }
-};
-const demoUserSeed = { username: 'demo', role: 'admin', plant_id: 'plant-001', active: true, managed: false };
+const forms={plant:{id:'',name:'',client:'',district:'',logo:'default'},machine:{plantId:'',id:'',name:'',type:'',camera_id:'',source:'plc'}};
+const changeField=(set,key)=>e=>set(s=>({...s,[key]:e.currentTarget.value}));
 
-const plantLabel = (plant) => plant?.name || machine.plant || 'Plant 1';
-
-function SummaryCard({ caption, value, sub, tone }) {
-  return <article class="admin-stat">
-    <span class="admin-stat-label">{caption}</span>
-    <strong class={tone ? 'admin-tone-' + tone : ''}>{value}</strong>
-    <span class="admin-stat-sub">{sub}</span>
-  </article>;
-}
-function DashboardPanel({ plant }) {
-  const image = useCameraFrame();
-  const online = siteOnline();
-  const state = live.crusherState || (live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED');
-  return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERATIONS OVERVIEW</span><h2>Plant monitoring</h2><p>{DEMO_MODE ? 'Illustrative sample values · NOT connected to factory' : 'Authorized cloud telemetry · last reported values'}</p></div><span class={'admin-live-tag ' + (online ? 'online' : 'offline')}>{DEMO_MODE ? '● Demo · offline' : online ? '● Site online' : '● Site offline / stale'}</span></div>
-    <div class="admin-stat-grid">
-      <SummaryCard caption={DEMO_MODE ? 'Demo plant cards' : 'Connected plants'} value="1" sub={DEMO_MODE ? 'Sample setup · not connected' : 'Multi-plant routing not enabled'}/>
-      <SummaryCard caption="Crusher status" value={state} sub={DEMO_MODE ? 'SAMPLE ONLY — not live' : online ? 'Latest reported machine state' : 'Last known — verify onsite'} tone={state === 'RUNNING' ? 'ok' : state === 'STOPPED' ? 'danger' : ''}/>
-      <SummaryCard caption="Output frequency" value={fmt(live.hz, ' Hz')} sub={DEMO_MODE ? 'Illustrative VFD value' : 'VFD-reported output'}/>
-      <SummaryCard caption="AI confidence" value={fmt(live.confidence, '%')} sub={DEMO_MODE ? 'Sample feeder detection' : fmt(live.feeder, ' feeder status')}/>
-    </div>
-    <div class="admin-content-grid">
-      <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>{DEMO_MODE ? 'Machine 1 · sample overview' : 'Live machine overview'}</h3><p>{plantLabel(plant)} · {plant?.machine || machine.name}{DEMO_MODE ? ' · Sample' : ''}</p></div><Activity size={20}/></div>
-        <div class="admin-detail-list">
-          <div><span>Machine status</span><b>{state}</b></div>
-          <div><span>Control mode</span><b>{fmt(live.mode)}</b></div>
-          <div><span>Runtime</span><b>{fmt(live.runtime)}</b></div>
-          <div><span>Downtime</span><b>{fmt(live.downtime)}</b></div>
-          <div><span>Production today</span><b>{fmt(live.tonnes, ' t')}</b></div>
-          <div><span>Last update</span><b>{status.cloudMode && Number.isFinite(status.syncAge) ? Math.round(status.syncAge) + ' seconds ago' : fmt(live.updated)}</b></div>
-        </div>
-      </section>
-      <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>Camera preview</h3><p>{DEMO_MODE ? 'Camera not connected in offline preview' : 'Read-only live JPEG relay'}</p></div><Camera size={20}/></div>
-        <div class="admin-preview">{image && status.online?.camera ? <img src={image} alt="Plant 1 latest camera frame"/> : <div class="admin-preview-empty"><Camera size={27}/><span>Camera offline</span><small>{DEMO_MODE ? 'Preview mode · no camera data' : 'Awaiting fresh gateway frames'}</small></div>}</div>
-        <span class={'admin-live-tag ' + (status.online?.camera ? 'online' : 'offline')}>{status.online?.camera ? '● Camera live' : '● Camera unavailable'}</span>
-      </section>
-    </div>
-    <section class="admin-panel">
-      <div class="admin-panel-heading"><div><h3>Recent alerts</h3><p>{DEMO_MODE ? 'Sample alerts for interface review' : 'Latest events from connected plant'}</p></div><AlertCircle size={20}/></div>
-      {alerts.length ? <div class="admin-alerts">{alerts.slice(0,5).map((item,i)=><div key={(item[3] || item[0]) + String(i)}><span class={'admin-alert-dot ' + (item[2] === 'Alarm' ? 'danger' : 'warning')}/><div><b>{item[1]}</b><small>{item[2]}</small></div><time>{item[0]}</time></div>)}</div> : <p class="admin-muted">No current alert records available.</p>}
-    </section>
-  </>;
-}
-function PlantsPanel({ plants, loading, error, onReload, selectedPlant, setSelectedPlant, selectedMachine, setSelectedMachine, onViewDashboard }) {
-  const connected = plants.length ? plants : [{ id:'plant-001',name:'Plant 1',machine:'Jaw Crusher 01',configured:true }];
-  return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">FACILITY DIRECTORY</span><h2>Plants & machines</h2><p>Plant-by-plant monitoring structure</p></div><button type="button" class="admin-outline" onClick={onReload}><RefreshCw size={16}/> Refresh</button></div>
-    {error && <p class="admin-error" role="status">Unable to load plant directory: {error}. Showing known single-plant configuration.</p>}
-    <div class="admin-plant-grid">
-      {connected.map(plant=><article class={'admin-plant-card ' + (selectedPlant === plant.id ? 'admin-plant-selected' : '')} key={plant.id}>
-        <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag online">Configured</span></div>
-        <h3>{plant.name}</h3><p>{plant.machine}</p>
-        <button type="button" class="admin-plant-open" onClick={()=>{setSelectedPlant(plant.id);setSelectedMachine('machine-001');}}>View machines <ChevronRight size={17}/></button>
-        <div class="admin-plant-footer"><span>Machine 1</span><b>{DEMO_MODE ? 'Demo only' : siteOnline() ? 'Cloud connected' : 'Offline / stale'}</b></div>
-      </article>)}
-      {['Plant 2','Plant 3'].map(name=><article class="admin-plant-card inactive" key={name}>
-        <div class="admin-plant-top"><span class="admin-plant-symbol"><Factory size={22}/></span><span class="admin-live-tag offline">Not configured</span></div>
-        <h3>{name}</h3><p>Machine assignment pending</p><div class="admin-plant-footer"><span>No gateway registered</span><LockKeyhole size={16}/></div>
-      </article>)}
-    </div>
-    {selectedPlant && <section class="admin-panel admin-machine-panel">
-      <div class="admin-panel-heading"><div><h3>Machine list · {connected.find(p=>p.id===selectedPlant)?.name || 'Plant 1'}</h3><p>Plant → Machine → Monitoring</p></div><Factory size={20}/></div>
-      <button class={'admin-machine-item ' + (selectedMachine === 'machine-001' ? 'chosen' : '')} type="button" onClick={()=>setSelectedMachine('machine-001')}>
-        <span class="admin-plant-symbol"><Activity size={21}/></span>
-        <span><b>Machine 1 · Jaw Crusher 01</b><small>{DEMO_MODE ? 'Sample dashboard · offline demo' : 'Plant 1 cloud machine'}</small></span>
-        <ChevronRight size={19}/>
-      </button>
-      <button class="admin-action admin-machine-action" type="button" onClick={onViewDashboard}>Open machine dashboard <ChevronRight size={16}/></button>
-    </section>}
-    <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : DEMO_MODE ? 'Plant 1 and its machine are sample entries. Plant 2 and Plant 3 are placeholders for future onboarding.' : 'Current AWS receiver supports Plant 1 only. Plant 2/3 need secure per-plant backend onboarding.'}</p></div>
-  </>;
-}
-function ReportsPanel({ plant }) {
-  if (DEMO_MODE) return <AdminDemoReports data={adminDemoData}/>;
-  return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>{DEMO_MODE ? 'Illustrative metrics, not actual production' : 'Available live operational summary'}</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
-    <div class="admin-stat-grid">
-      <SummaryCard caption="Runtime" value={fmt(live.runtime)} sub="Latest telemetry"/>
-      <SummaryCard caption="Downtime" value={fmt(live.downtime)} sub="Latest telemetry"/>
-      <SummaryCard caption="Production" value={fmt(live.tonnes, ' t')} sub="Unavailable if plant does not report tonnage"/>
-      <SummaryCard caption="Average throughput" value={fmt(live.tph, ' t/h')} sub="Latest telemetry"/>
-    </div>
-    <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><ChartColumn size={21}/></div><div class="admin-empty"><ChartColumn size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
-  </>;
-}
-function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user, createRequest = 0 }) {
-  const [expanded,setExpanded] = useState(false);
-  useEffect(()=>{ if (createRequest > 0) setExpanded(true); },[createRequest]);
-  const [name,setName] = useState('');
-  const [password,setPassword] = useState('');
-  const [role,setRole] = useState('operator');
-  const [staffPlant,setStaffPlant] = useState('plant-001');
-  const [notice,setNotice] = useState('');
-  const [theme,setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-  const selectTheme = value => {
-    setTheme(value);
-    document.documentElement.dataset.theme = value;
-    try { localStorage.setItem('theme', value); } catch { /* private browsing */ }
+function Registry({plants,connected}){
+  const [mode,setMode]=useState('');
+  const [plant,setPlant]=useState(forms.plant);
+  const [machine,setMachine]=useState(forms.machine);
+  const [secret,setSecret]=useState(null);
+  const [notice,setNotice]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const task=async fn=>{
+    if(busy)return;setBusy(true);setNotice(null);
+    try{await fn();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
   };
-  const submit = async (event) => {
-    event.preventDefault();setNotice('');
-    try { await onCreate({username:name.trim(),password,role,plant_id:DEMO_MODE ? staffPlant : 'plant-001'});setName('');setPassword('');setRole('operator');setStaffPlant('plant-001');setExpanded(false);setNotice('Account created.');}
-    catch(e){setNotice(e.message);}
+  const addPlant=e=>{e.preventDefault();task(async()=>{await createPlant(plant);setPlant(forms.plant);setMode('');setNotice({ok:true,message:'Plant registered. Add its actual machines next.'});});};
+  const addMachine=e=>{e.preventDefault();task(async()=>{
+    const {plantId,camera_id,...body}=machine;
+    const r=await createMachine(plantId,{...body,camera_id:camera_id||null});
+    setSecret(r);setMachine(forms.machine);setMode('');setNotice({ok:true,message:'Machine registered. Copy its gateway configuration now.'});
+  });};
+  const rotate=(pid,mid)=>{if(!window.confirm('Rotate this gateway key? The previous key will stop working.'))return;
+    task(async()=>{setSecret(await rotateMachineKey(pid,mid));setNotice({ok:true,message:'Gateway key rotated.'});});
+  };
+  const input=(obj,set,key,label,placeholder,required=true)=><label>{label}<input required={required} value={obj[key]} placeholder={placeholder} maxLength={key==='id'||key==='camera_id'?64:100} pattern={key==='id'||key==='camera_id'?'[A-Za-z0-9][A-Za-z0-9_-]*':undefined} onInput={changeField(set,key)}/></label>;
+  return <section class="admin-panel">
+    <div class="admin-panel-heading"><h3>Plants & machine registration</h3><Factory size={20}/></div>
+    <div class="admin-form-actions"><button type="button" class="admin-action" disabled={!connected||busy} onClick={()=>{setMode(mode==='plant'?'':'plant');setSecret(null);}}><Plus size={16}/> Add plant</button><button type="button" class="admin-outline" disabled={!connected||busy||!plants.length} onClick={()=>{setMode(mode==='machine'?'':'machine');setSecret(null);setMachine({...forms.machine,plantId:plants[0]?.id||''});}}><Plus size={16}/> Add machine</button></div>
+    {mode==='plant'&&<form class="admin-user-form" onSubmit={addPlant}>
+      {input(plant,setPlant,'id','Plant ID','plant-001')}{input(plant,setPlant,'name','Plant name','Registered plant')}{input(plant,setPlant,'client','Client / company','Company name')}{input(plant,setPlant,'district','District','District',false)}
+      <label>Company logo<select value={plant.logo} onChange={changeField(setPlant,'logo')}><option value="default">Nithil / default</option><option value="kannan">Kannan Blue Metals</option><option value="nesans">NESANS</option><option value="pithal">PITHAL</option><option value="rmx">RMX</option></select></label>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save plant</button></div>
+    </form>}
+    {mode==='machine'&&<form class="admin-user-form" onSubmit={addMachine}>
+      <label>Plant<select required value={machine.plantId} onChange={changeField(setMachine,'plantId')}>{plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>
+      {input(machine,setMachine,'id','Machine ID','crusher-01')}{input(machine,setMachine,'name','Machine name','Jaw Crusher 01')}{input(machine,setMachine,'type','Machine type','Primary crusher')}{input(machine,setMachine,'camera_id','Camera ID (optional)','CAM-01',false)}
+      <label>Gateway source<select value={machine.source} onChange={changeField(setMachine,'source')}><option value="plc">Direct Modbus PLC / AI</option><option value="api">Existing factory software API</option></select></label>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save machine</button></div>
+    </form>}
+    {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
+    {secret&&<div class="admin-gateway-secret"><strong>Gateway key — shown once</strong><p>Copy privately to this machine's plant PC .env. Do not share or commit it.</p>
+      <textarea aria-label="Gateway configuration" readOnly rows="4" value={'PLANT_ID='+secret.plant_id+'\nMACHINE_ID='+secret.machine_id+'\nMACHINE_INGEST_KEY='+secret.ingest_key}/>
+      <button class="admin-outline" type="button" onClick={()=>setSecret(null)}>Hide key</button>
+    </div>}
+    {!plants.length&&<p class="admin-muted">No plants registered yet.</p>}
+    {plants.map(p=><div key={p.id} class="admin-registry-row"><strong>{p.name} · {p.client}</strong><small>{p.id} · {p.district||'District not set'}</small>
+      {p.machines.map(m=><div key={m.id} class="admin-registry-machine"><HardDrive size={17}/><div><b>{m.name}</b><small>{m.id} · {m.source} · {m.online?'Receiving data':'Offline'}</small></div><button type="button" class="admin-small-btn" disabled={busy||!connected} onClick={()=>rotate(p.id,m.id)}>Rotate key</button></div>)}
+      {!p.machines.length&&<small>No registered machines</small>}
+    </div>)}
+  </section>;
+}
+function SettingsPanel({account,fleet,createRequest}){
+  const canManage=account.role==='admin';
+  const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme==='dark'?'dark':'light');
+  const [expanded,setExpanded]=useState(createRequest>0);
+  const [name,setName]=useState('');
+  const [password,setPassword]=useState('');
+  const [role,setRole]=useState('operator');
+  const [staffPlant,setStaffPlant]=useState('');
+  const [users,setUsers]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const chooseTheme=value=>{setTheme(value);document.documentElement.dataset.theme=value;try{localStorage.setItem('theme',value);}catch{}};
+  const loadUsers=async()=>{if(!canManage)return;setLoading(true);
+    try{const r=await adminListUsers();setUsers(r.users||[]);}catch(e){setNotice({ok:false,message:e.message});}finally{setLoading(false);}};
+  useEffect(()=>{if(canManage&&fleet.connected)loadUsers();},[fleet.connected,canManage]);
+  useEffect(()=>{if(createRequest>0)setExpanded(true);},[createRequest]);
+  const create=async e=>{e.preventDefault();setBusy(true);setNotice(null);
+    try{await adminCreateUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
+      setName('');setPassword('');setExpanded(false);setNotice({ok:true,message:'Account created.'});await loadUsers();
+    }catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
+  };
+  const toggle=async u=>{setBusy(true);setNotice(null);
+    try{await adminSetUserActive(u.username,!u.active);await loadUsers();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
   };
   return <>
-    <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>{DEMO_MODE ? 'Local demo · employee creation and user details' : 'Server-authorized employee account management'}</p></div><ShieldCheck size={23}/></div>
-    <section class="admin-panel admin-appearance-panel">
-      <div class="admin-panel-heading"><div><h3>Appearance</h3><p>Choose how the admin application looks</p></div><Sun size={19}/></div>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">WORKSPACE</span><h2>Settings & access</h2></div><ShieldCheck size={23}/></div>
+    <section class="admin-panel admin-appearance-panel"><div class="admin-panel-heading"><h3>Appearance</h3><Sun size={19}/></div>
       <div class="admin-theme-options" role="group" aria-label="Application appearance">
-        <button type="button" class={theme === 'light' ? 'selected' : ''} aria-pressed={theme === 'light'} onClick={()=>selectTheme('light')}><Sun size={19}/><span>Light mode</span></button>
-        <button type="button" class={theme === 'dark' ? 'selected' : ''} aria-pressed={theme === 'dark'} onClick={()=>selectTheme('dark')}><Moon size={19}/><span>Dark mode</span></button>
-      </div>
-    </section>
+      <button type="button" class={theme==='light'?'selected':''} aria-pressed={theme==='light'} onClick={()=>chooseTheme('light')}><Sun size={19}/> Light mode</button>
+      <button type="button" class={theme==='dark'?'selected':''} aria-pressed={theme==='dark'} onClick={()=>chooseTheme('dark')}><Moon size={19}/> Dark mode</button></div></section>
+    {canManage&&<><Registry plants={fleet.plants} connected={fleet.connected}/>
     <section class="admin-panel">
-      <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>{DEMO_MODE ? 'Preview employee records, roles and active status' : 'Only server-authorized admins can manage accounts'}</p></div><button class="admin-action" type="button" onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
-      {expanded && <form class="admin-user-form" onSubmit={submit}>
-        <label>Username<input value={name} onInput={e=>setName(e.currentTarget.value)} placeholder="employee_name" required minLength={3} maxLength={40} autoComplete="off"/></label>
-        <label>Temporary password<input value={password} onInput={e=>setPassword(e.currentTarget.value)} placeholder="Minimum 12 characters" type="password" required minLength={12} maxLength={128} autoComplete="new-password"/></label>
+      <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
+      {expanded&&<form class="admin-user-form" onSubmit={create}>
+        <label>Username<input required minLength={3} maxLength={40} value={name} onInput={e=>setName(e.currentTarget.value)} autoComplete="off"/></label>
+        <label>Password<input required type="password" minLength={12} maxLength={128} value={password} onInput={e=>setPassword(e.currentTarget.value)} autoComplete="new-password"/></label>
         <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
-        {DEMO_MODE && <label>Assigned plant<select value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}>{adminDemoData.plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-        <div class="admin-form-actions"><button class="admin-outline" type="button" onClick={()=>setExpanded(false)}>Cancel</button><button class="admin-action" type="submit" disabled={busy}>Create account</button></div>
+        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option value={p.id} key={p.id}>{p.name} · {p.client}</option>)}</select></label>}
+        <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setExpanded(false);setPassword('');}}>Cancel</button><button class="admin-action" disabled={busy||!fleet.connected}>Create account</button></div>
       </form>}
-      {notice && <p class={notice.startsWith('Account') ? 'admin-success' : 'admin-error'} role="status">{notice}</p>}
-      {error && <div class="admin-error" role="status">{error}. Admin APIs must be deployed on AWS before staff management works.</div>}
-      <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={onRefresh} disabled={loading || busy}><RefreshCw size={15}/> Refresh</button></div>
-      {loading ? <p class="admin-muted">Loading accounts…</p> : users.length ? <div class="admin-users-list">{users.map(entry=><div class="admin-user-row" key={entry.username}>
-        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{entry.username}</b><span>{entry.role === 'admin' ? 'Administrator' : 'Employee'} · {adminDemoData.plants.find(p=>p.id===entry.plant_id)?.name || entry.plant_id}{DEMO_MODE && adminDemoData.plants.some(p=>p.id===entry.plant_id) ? ' · '+adminDemoData.plants.find(p=>p.id===entry.plant_id)?.client : ''}</span></div><span class={'admin-user-status ' + (entry.active ? 'on':'off')}>{entry.active ? 'Active' : 'Disabled'}</span>
-        {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
-      </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
-    </section>
-    {DEMO_MODE && <section class="admin-panel"><div class="admin-panel-heading"><div><h3>App build</h3><p>Admin demo · Git revision</p></div></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>}
-    <div class="admin-info"><LockKeyhole size={19}/><p>{DEMO_MODE ? 'Demo user records stay on this phone only. Passwords are not saved or used for sign-in. Live admin accounts require the secure AWS backend.' : 'Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here.'}</p></div>
+      {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
+      <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={loadUsers} disabled={loading||busy||!fleet.connected}><RefreshCw size={15}/> Refresh</button></div>
+      {loading?<p class="admin-muted">Loading accounts…</p>:!fleet.connected?<p class="admin-muted">Account list requires a server connection.</p>:users.length?<div class="admin-users-list">{users.map(u=><div class="admin-user-row" key={u.username}>
+        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{u.username}</b><span>{u.role==='admin'?'Administrator · All plants':'Employee · '+(fleet.plants.find(p=>p.id===u.plant_id)?.name||u.plant_id)}</span></div><span class={'admin-user-status '+(u.active?'on':'off')}>{u.active?'Active':'Disabled'}</span>
+        {u.managed&&u.username!==account.username?<button type="button" class="admin-small-btn" disabled={busy} onClick={()=>toggle(u)}>{u.active?'Disable':'Enable'}</button>:<small>{u.username===account.username?'You':'System'}</small>}
+      </div>)}</div>:<p class="admin-muted">No account records.</p>}
+    </section></>}
+    <section class="admin-panel"><div class="admin-panel-heading"><h3>App build</h3></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>
   </>;
 }
-
-export default function AdminPortal({ user, onLogout, demo = false }) {
-  const [active,setActive] = useState('dashboard');
-  const [quickOpen,setQuickOpen] = useState(false);
-  const [createRequest,setCreateRequest] = useState(0);
-  const changePage = id => { setActive(id); setQuickOpen(false); };
-  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setQuickOpen(false); };
-  const [selectedPlant,setSelectedPlant] = useState(null);
-  const [selectedMachine,setSelectedMachine] = useState(null);
-  const [users,setUsers] = useState([]);
-  const [plants,setPlants] = useState([]);
-  const [userError,setUserError] = useState('');
-  const [plantError,setPlantError] = useState('');
-  const [loading,setLoading] = useState(false);
-  const [loadingPlants,setLoadingPlants] = useState(false);
-  const [busy,setBusy] = useState(false);
-  const loadUsers = async () => {
-    setLoading(true); setUserError('');
-    try {
-      if (demo) { setUsers([demoUserSeed, ...demoReadUsers()]); }
-      else { const result = await adminListUsers(); setUsers(result.users || []); }
-    } catch (e) { setUserError(e.message); } finally { setLoading(false); }
-  };
-  const loadPlants = async () => {
-    setLoadingPlants(true); setPlantError('');
-    try {
-      if (demo) setPlants(adminDemoData.plants.map(p=>({id:p.id,name:p.name,machine:p.machines[0]?.name || 'Machine',configured:true})));
-      else { const result = await adminListPlants(); setPlants(result.plants || []); }
-    } catch (e) { setPlantError(e.message); } finally { setLoadingPlants(false); }
-  };
-  useEffect(()=>{loadUsers();loadPlants();},[]);
-  const createUser = async values => {
-    setBusy(true);
-    try {
-      if (demo) {
-        const items = demoReadUsers();
-        if (values.username === 'demo' || items.some(x => x.username === values.username)) throw new Error('Username already exists');
-        if (!/^[a-zA-Z][a-zA-Z0-9_.-]{2,39}$/.test(values.username)) throw new Error('Invalid username');
-        if (values.password.length < 12) throw new Error('Password must contain at least 12 characters');
-        // Demo passwords are intentionally discarded; no real credentials stored.
-        demoSaveUsers([...items, {username:values.username, role:values.role, plant_id:adminDemoData.plants.some(p=>p.id===values.plant_id)?values.plant_id:'plant-001',active:true,managed:true}]);
-      } else await adminCreateUser(values);
-      await loadUsers();
-    } finally { setBusy(false); }
-  };
-  const toggleUser = async (username,activeValue) => {
-    setBusy(true); setUserError('');
-    try {
-      if (demo) {
-        demoSaveUsers(demoReadUsers().map(x => x.username === username ? {...x,active:activeValue} : x));
-      } else await adminSetUserActive(username,activeValue);
-      await loadUsers();
-    } catch (e) { setUserError(e.message); } finally { setBusy(false); }
-  };
-  const selectedPlantInfo=plants.find(p=>p.id===selectedPlant) || plants[0];
+export default function AdminPortal({account,onLogout}){
+  const {fleet,error}=useLiveFleet();
+  const canManage=account.role==='admin';
+  const [active,setActive]=useState('dashboard');
+  const [quickOpen,setQuickOpen]=useState(false);
+  const [profile,setProfile]=useState(false);
+  const [createRequest,setCreateRequest]=useState(0);
+  const changePage=id=>{setActive(id);setQuickOpen(false);setProfile(false);};
+  const startAddUser=()=>{if(canManage){setCreateRequest(v=>v+1);changePage('settings');}};
   return <div class="admin-root">
     <aside class="admin-sidebar">
-      <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>ADMIN CONSOLE</span></div>
+      <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>{canManage?"ADMIN CONSOLE":"PLANT WORKSPACE"}</span></div>
       <p class="admin-menu-label">WORKSPACE</p>
       <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
-      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
+      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button" aria-label="Account details" onClick={()=>setProfile(open=>!open)}><CircleUserRound size={28}/></button><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
-        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard"/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
-        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
-        {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
+        {profile&&<section class="admin-panel"><h3>{account.username}</h3><p>{canManage?"Administrator": "Operator · "+(fleet.plants[0]?.name||account.plant_id)}</p><button type="button" class="admin-outline" onClick={()=>setProfile(false)}>Close</button></section>}
+        {error&&<p class="admin-error" role="status">{error}</p>}
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='reports'&&<DashboardRecovery><AdminReports fleet={fleet}/></DashboardRecovery>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} createRequest={createRequest}/></DashboardRecovery>}
       </main>
     </div>
     <div class="admin-mobile-dock">
       {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
-        <button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>
+        {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
         <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
         <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>

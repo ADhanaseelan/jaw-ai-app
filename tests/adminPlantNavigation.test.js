@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { temporaryDashboardData } from '../src/adminTemporaryData.js';
+import { temporaryDashboardData } from './fixtures/adminTemporaryData.js';
 import {
   emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine,
   openSelectedCamera, backFromPlantSelection, filterAdminPlants,

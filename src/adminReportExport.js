@@ -29,7 +29,7 @@ export async function shareAdminReport(snapshot){
     if(!capability.value)throw new Error('Sharing is unavailable on this device. Use Download PDF instead.');
     // Capacitor Share allows files in the app cache directory by default.
     const saved=await Filesystem.writeFile({path:filename,data:btoa(pdf),directory:Directory.Cache});
-    await Share.share({title:'Jaw AI report',text:'Jaw AI demo report - sample data',files:[saved.uri],dialogTitle:'Share report PDF'});
+    await Share.share({title:'Jaw AI report',text:'Jaw AI authorized plant report',files:[saved.uri],dialogTitle:'Share report PDF'});
     return 'Share sheet closed.';
   }
   const file=new File([pdf],filename,{type:'application/pdf'});

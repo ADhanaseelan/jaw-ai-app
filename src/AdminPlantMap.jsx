@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { LocateFixed, MapPin, Plus, Minus, Maximize2, Crosshair, ChevronDown, Search } from 'lucide-preact';
 import { DEFAULT_MAP_CENTER, MAX_ZOOM, MIN_ZOOM, TILE_SIZE, parseCoordinates,
-  readPlantLocations, writePlantLocation, mappedPlants, screenPoint, visibleTiles, offsetCenter, fitMapPoints } from './adminPlantMap.js';
+  mappedPlants, screenPoint, visibleTiles, offsetCenter, fitMapPoints } from './adminPlantMap.js';
 import './admin-plant-map.css';
+import {savePlantLocation} from './liveApi.js';
 import { ADDRESS_PROVIDER_KEY, DEFAULT_ADDRESS_PROVIDER, normalizeAddressProvider, readAddressProvider,
   resolveLocationLink, createAddressSearcher } from './plantLocationSearch.js';
 
 const stopEvent=e=>e.stopPropagation();
 const displayNumber=value=>String(Math.round(value*1e6)/1e6);
 const storage=()=>window.localStorage;
-const initialLocations=plants=>{try{return readPlantLocations(storage(),plants);}catch{return {};}};
+const serverLocations=plants=>Object.fromEntries(plants.filter(p=>parseCoordinates(p.location?.latitude,p.location?.longitude)).map(p=>[p.id,p.location]));
 const tileUrl=tile=>'https://tile.openstreetmap.org/'+tile.z+'/'+tile.x+'/'+tile.y+'.png';
 const initialProvider=()=>{try{return readAddressProvider(storage());}catch{return DEFAULT_ADDRESS_PROVIDER;}};
 const searchAddresses=createAddressSearcher(async url=>{
   if(Capacitor.isNativePlatform()){
-    const result=await CapacitorHttp.get({url,headers:{Accept:'application/json','User-Agent':'JawAIAdminDemo/1.0 (+https://github.com/ADhanaseelan/jaw-ai-app)'},
+    const result=await CapacitorHttp.get({url,headers:{Accept:'application/json','User-Agent':'JawAILive/1.0 (+https://github.com/ADhanaseelan/jaw-ai-app)'},
       responseType:'json',disableRedirects:true,connectTimeout:12000,readTimeout:12000});
     if(result.status<200||result.status>=300)throw new Error('Address provider unavailable ('+result.status+'). Try again later or select a pin on the map.');
     return typeof result.data==='string'?JSON.parse(result.data):result.data;
@@ -31,8 +32,11 @@ const readShortRedirect=async url=>{
   return Object.entries(response.headers||{}).find(([key])=>key.toLowerCase()==='location')?.[1];
 };
 
-export default function AdminPlantMap({plants,allPlants,openPlant}) {
-  const [locations,setLocations]=useState(()=>initialLocations(allPlants));
+export default function AdminPlantMap({plants,allPlants,openPlant,canManage}) {
+  const [locations,setLocations]=useState(()=>serverLocations(allPlants));
+  const [saving,setSaving]=useState(false);
+  const locationKey=JSON.stringify(serverLocations(allPlants));
+  useEffect(()=>setLocations(JSON.parse(locationKey)),[locationKey]);
   const [center,setCenter]=useState(DEFAULT_MAP_CENTER);
   const [zoom,setZoom]=useState(7);
   const [size,setSize]=useState({width:0,height:0});
@@ -220,22 +224,30 @@ export default function AdminPlantMap({plants,allPlants,openPlant}) {
     cancelSearch();chooseDraft(phone,'phone','Phone GPS position');
     setNotice('Save only if you are physically at this plant.');
   };
-  const save=e=>{
+  const save=async e=>{
     e.preventDefault();
+    if(!canManage||searching||saving)return;
+    const point=parseCoordinates(latitude,longitude);
+    if(!point||!allPlants.some(p=>p.id===plantId)){setNotice('Choose a valid plant and coordinates.');return;}
+    setSaving(true);
     try{
-      if(searching)return;
-      const next=writePlantLocation(storage(),allPlants,plantId,{latitude,longitude,label:draftLabel},source);
-      setLocations(next);setNotice(plants.some(plant=>plant.id===plantId)
-        ?'Plant location saved on this device.':'Plant location saved. Change the plant filters to view its pin.');
+      const next={...point,label:draftLabel,source};
+      await savePlantLocation(plantId,next);
+      setLocations(previous=>({...previous,[plantId]:next}));setNotice('Plant location saved to the server.');
       cancelSearch();setPicking(false);setEditing(false);
     }catch(error){setNotice(error.message||'Could not save plant location.');}
+    finally{setSaving(false);}
   };
-  const remove=()=>{
+  const remove=async()=>{
+    if(!canManage||saving)return;
+    setSaving(true);
     try{
-      const next=writePlantLocation(storage(),allPlants,plantId,null);
-      setLocations(next);setLatitude('');setLongitude('');setSource('manual');setDraftLabel('');cancelSearch();setPicking(false);
-      setNotice('Plant location removed.');setEditing(false);
+      await savePlantLocation(plantId,null);
+      setLocations(previous=>{const next={...previous};delete next[plantId];return next;});
+      setLatitude('');setLongitude('');setSource('manual');setDraftLabel('');cancelSearch();setPicking(false);
+      setNotice('Plant location removed from the server.');setEditing(false);
     }catch(error){setNotice(error.message||'Could not remove plant location.');}
+    finally{setSaving(false);}
   };
 
   const tiles=visibleTiles(center,zoom,size.width,size.height);
@@ -287,8 +299,8 @@ export default function AdminPlantMap({plants,allPlants,openPlant}) {
       <span><i class="dash-map-legend-phone"/> {phone?'Phone GPS live':tracking?'GPS connecting':'Phone GPS off'}</span></div>
     {gpsState&&<p class="dash-map-status" role="status">{gpsState}</p>}
     {phone&&phone.accuracy!==null&&<p class="dash-map-status">Phone accuracy: ±{Math.round(phone.accuracy)} m</p>}
-    <div class="dash-map-register">
-      <button type="button" class="dash-map-action dash-map-edit" aria-expanded={editing} onClick={toggleEditor}>
+    {canManage&&<div class="dash-map-register">
+      <button type="button" class="dash-map-action dash-map-edit" aria-expanded={editing} onClick={toggleEditor} disabled={saving||!allPlants.length}>
         <MapPin size={16}/> Save / edit plant location <ChevronDown size={14}/>
       </button>
       {editing&&<form class="dash-map-form" onSubmit={save}>
@@ -320,8 +332,8 @@ export default function AdminPlantMap({plants,allPlants,openPlant}) {
           </div>
         </details>
         <div class="dash-map-form-actions">
-          <button type="submit" class="dash-map-action dash-map-active" disabled={!draft||searching||picking}>Save plant</button>
-          {locations[plantId]&&<button type="button" class="dash-map-action" onClick={remove}>Remove pin</button>}
+          <button type="submit" class="dash-map-action dash-map-active" disabled={!draft||searching||picking||saving}>{saving?"Saving…":"Save plant"}</button>
+          {locations[plantId]&&<button type="button" class="dash-map-action" onClick={remove} disabled={saving}>Remove pin</button>}
         </div>
         <details class="dash-map-advanced">
           <summary>Address search provider</summary>
@@ -331,7 +343,7 @@ export default function AdminPlantMap({plants,allPlants,openPlant}) {
         <p class="dash-map-status">Search sends the entered business address or map link to the selected map service. Do not enter private addresses. Shared links save a fixed pin, not WhatsApp live tracking.</p>
       </form>}
       {notice&&<p class="dash-map-status" role="status">{notice}</p>}
-    </div>
-    <p class="dash-map-status">Plant pins stay on this device. Map tiles need internet and the map provider receives the viewed map area. Phone GPS runs only while this panel is open.</p>
+    </div>}
+    <p class="dash-map-status">Registered plant pins are saved on the server. Map tiles need internet and the map provider receives the viewed map area. Phone GPS runs only while this panel is open.</p>
   </div>;
 }

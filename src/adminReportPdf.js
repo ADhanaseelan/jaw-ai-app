@@ -1,4 +1,4 @@
-// Minimal dependency-free ASCII PDF writer for the demo reports. All content
+// Minimal dependency-free ASCII PDF writer for authorized reports. All content
 // is derived from the exact filtered report snapshot used in the interface.
 const INK='0.13 0.18 0.21', MUTED='0.36 0.42 0.46', NAVY='0.12 0.19 0.24';
 const WHITE='1 1 1', LIGHT='0.95 0.96 0.97', GOLD='1 0.78 0.13', BORDER='0.87 0.89 0.90';
@@ -25,7 +25,7 @@ const fileSlug=s=>String(s).replace(/[^a-z0-9-]/gi,'-').replace(/-+/g,'-').toLow
 export function adminReportFilename(snapshot,date=new Date()){
   const stamp=date.toISOString().replace(/[:.]/g,'-').slice(0,19);
   const filter=[snapshot.filters.mode,snapshot.filters.plant,snapshot.filters.machine].map(fileSlug).join('-');
-  return 'jaw-ai-demo-report-'+filter+'-'+stamp+'.pdf';
+  return 'jaw-ai-report-'+filter+'-'+stamp+'.pdf';
 }
 
 export function buildAdminReportPdf(snapshot,date=new Date()){
@@ -38,21 +38,21 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
     rect(0,0,595,87,NAVY);rect(32,20,5,43,GOLD);
     text(48,17,'NITHIL INNOVATIONS',10,GOLD,true);
     text(48,33,'Jaw AI | Plant & machine report',19,WHITE,true);
-    text(48,61,'DEMO SNAPSHOT - illustrative data only',9,WHITE);
+    text(48,61,'AUTHORIZED TELEMETRY REPORT',9,WHITE);
     text(36,103,'Report scope',10,MUTED,true);
-    const scope=wrapText(snapshot.scope,76);
+    const scope=wrapText(snapshot.scope+(snapshot.start&&snapshot.end?" | "+snapshot.start+" to "+snapshot.end:""),76);
     multi(36,119,scope,10,INK,true);
     y=119+scope.length*12+10;
     text(36,y,'Generated: '+date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST',9,MUTED);y+=22;
     if(first){
-      const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Running machines',s.running+' / '+s.machineCount],['Sample production',production(s.production)],['Matched alerts',String(s.alertCount)]];
+      const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Reported running',s.running+' / '+s.machineCount],['Machine production',production(s.production)],['Matched alerts',String(s.alertCount)]];
       stats.forEach(([label,value],i)=>{
         const x=36+i*132;
         rect(x,y,125,56,LIGHT);
         text(x+8,y+7,label,8,MUTED,true);
         text(x+8,y+25,value,15,INK,true);
       });y+=64;
-      text(36,y,'Production is a sum of available sample machine readings, not a verified plant output.',8,MUTED);y+=19;
+      text(36,y,'Production is the sum of available machine readings; not net plant output. Missing intervals excluded.',8,MUTED);y+=19;
     }
   };
   const columns=[
@@ -96,7 +96,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
       text(500,y+6,group.summary.alertCount+' alerts',8,MUTED);y+=27;
     }
   }
-  pages.forEach((page,i)=>{ops=page;rect(36,804,523,1,BORDER);text(36,812,'Sample-only report. Not connected to AWS or factory telemetry.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});
+  pages.forEach((page,i)=>{ops=page;rect(36,804,523,1,BORDER);text(36,812,'Source: authorized plant readings. Verify coverage and missing measurements.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});
   const font=name=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+name+' >>';
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids ['+pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')+'] /Count '+pages.length+' >>',font('Helvetica'),font('Helvetica-Bold')];
   for(const [i,page] of pages.entries()){

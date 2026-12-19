@@ -1125,3 +1125,6 @@
  .dash-v3 .dash-directory-top h1 {font-size:21px;}
  .dash-v3 .dash-filter-toggle {padding:8px 9px;}
 }
+.dash-v3 .dash-chart-dot.unknown,.dash-v3 .dash-plant-state.unknown .dash-plant-status-dot{background:#9aa2a9;}
+.dash-v3 .dash-plant-state.unknown{color:var(--admin-muted);background:var(--admin-bg);}
+.dash-machine-camera-preview img{width:100%;height:auto;max-height:65vh;object-fit:contain;display:block;}

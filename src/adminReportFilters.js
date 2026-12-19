@@ -1,5 +1,4 @@
-// The standalone admin report operates only on the existing demo snapshot.
-// It does not invent date-wise data or query unscoped live endpoints.
+// Reports are derived from authorized live/history API snapshots.
 export const defaultReportFilters=()=>({mode:'plant',order:'plant-first',plant:'all',machine:'all'});
 export const machineUnitKey=(plantId,machineId)=>'unit:'+plantId+'/'+machineId;
 export const machineTypeKey=type=>'type:'+type;
@@ -16,7 +15,7 @@ export function reportRows(data){
     machineId:machine.id,machineName:machine.name,type:machine.type,state:machine.state,
     mode:machine.mode,runtime:machine.runtime,downtime:machine.downtime,
     production:typeof machine.production==='number'&&Number.isFinite(machine.production)?machine.production:null,
-    alerts:counts.get(pair(plant.id,machine.id))||0,
+    alerts:Number.isFinite(machine.alertCount)?machine.alertCount:(counts.get(pair(plant.id,machine.id))||0),
   })));
 }
 const machineMatches=(row,key)=>key==='all'||key===machineTypeKey(row.type)||key===machineUnitKey(row.plantId,row.machineId);
@@ -78,6 +77,6 @@ export function reportScopeLabel(data,filters){
 export const reportProductionLabel=value=>value===null?'—':value.toLocaleString('en-IN')+' t';
 export function makeAdminReportSnapshot(data,filters){
   const rows=filteredReportRows(data,filters);
-  return {filters:{...filters},scope:reportScopeLabel(data,filters),rows,summary:summarizeReportRows(rows),groups:groupReportPlants(rows),
+  return {filters:{...filters},start:data.start||null,end:data.end||null,generatedAt:data.generatedAt||null,scope:reportScopeLabel(data,filters),rows,summary:summarizeReportRows(rows),groups:groupReportPlants(rows),
     plantGrouped:filters.mode==='plant'||(filters.mode==='custom'&&filters.order==='plant-first')};
 }

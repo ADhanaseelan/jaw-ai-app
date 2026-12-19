@@ -5,11 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js tests/adminReportFilters.test.js",
-    "dev": "vite --mode admin-demo",
-    "build": "vite build --mode admin-demo",
-    "build:admin-demo": "vite build --mode admin-demo",
+    "dev": "vite",
+    "build": "vite build",
     "sync": "npm run build && cap sync android && npm run verify:android",
-    "sync:admin-demo": "npm run build:admin-demo && cap sync android && npm run verify:android",
     "verify:android": "node scripts/verify-android-assets.mjs"
   },
   "keywords": [],
