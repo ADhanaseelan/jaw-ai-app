@@ -1,0 +1,51 @@
+.dash-v3 .dash-live-map{display:flex;flex-direction:column;gap:9px;min-width:0;padding:10px;border:1px solid var(--admin-border);border-radius:12px;background:var(--admin-panel);color:var(--admin-text);}
+.dash-v3 .dash-live-map-toolbar,.dash-v3 .dash-map-form-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.dash-v3 .dash-live-map-toolbar h3{margin:0 auto 0 0;font-size:13px;font-weight:750;}
+.dash-v3 .dash-map-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:7px 9px;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-bg);color:var(--admin-text);font:inherit;font-size:11px;font-weight:650;cursor:pointer;}
+.dash-v3 .dash-map-action[disabled],.dash-v3 .dash-map-zoom button[disabled]{opacity:.55;cursor:default;}
+.dash-v3 .dash-map-active{background:#ffd641;border-color:#d7a915;color:#28220f;}
+.dash-v3 .dash-map-fit{padding:7px 8px;}
+.dash-v3 .dash-map-viewport{position:relative;height:clamp(230px,45vw,330px);overflow:hidden;border-radius:10px;border:1px solid var(--admin-border);background:#dfe6dd;touch-action:none;cursor:grab;isolation:isolate;}
+.dash-v3 .dash-map-viewport:active{cursor:grabbing;}
+.dash-v3 .dash-map-tile{position:absolute;display:block;max-width:none!important;max-height:none!important;object-fit:fill;pointer-events:none;user-select:none;}
+.dash-v3 .dash-map-pin{position:absolute;z-index:2;transform:translate(-50%,-100%);display:flex;flex-direction:column-reverse;align-items:center;gap:1px;padding:0;border:none;background:none;color:#3b3104;cursor:pointer;min-width:40px;touch-action:manipulation;}
+.dash-v3 .dash-map-pin span{background:#fff;color:#242424;box-shadow:0 1px 4px #0004;padding:3px 5px;border-radius:4px;font-size:10px;font-weight:700;white-space:nowrap;}
+.dash-v3 .dash-map-phone-marker{position:absolute;z-index:3;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;border:2px solid white;background:#2176ec;box-shadow:0 0 0 6px #2176ec45;pointer-events:none;}
+.dash-v3 .dash-map-zoom{position:absolute;right:7px;top:7px;z-index:5;display:flex;flex-direction:column;gap:5px;}
+.dash-v3 .dash-map-zoom button{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#fff;color:#252525;border:1px solid #b7bfc2;border-radius:7px;box-shadow:0 1px 5px #0002;cursor:pointer;touch-action:manipulation;}
+.dash-v3 .dash-map-attribution{position:absolute;z-index:5;right:0;bottom:0;background:#fff;color:#22577f;padding:2px 4px;font-size:9px;line-height:1.3;text-decoration:underline;touch-action:manipulation;}
+.dash-v3 .dash-map-load-error{position:absolute;z-index:4;bottom:19px;left:6px;right:6px;background:#fff9e6;color:#704912;padding:6px;border-radius:5px;font-size:10px;}
+.dash-v3 .dash-map-load-error button{font:inherit;font-weight:750;color:inherit;border:0;background:none;text-decoration:underline;cursor:pointer;}
+.dash-v3 .dash-map-legend{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--admin-muted);}
+.dash-v3 .dash-map-legend span{display:flex;align-items:center;gap:5px;}
+.dash-v3 .dash-map-legend i{width:10px;height:10px;border-radius:50%;}
+.dash-v3 .dash-map-legend-plant{background:#ffcc26;border:1px solid #ad8500;}
+.dash-v3 .dash-map-legend-phone{background:#2176ec;border:1px solid #1c5ea5;}
+.dash-v3 .dash-map-status{font-size:10px;color:var(--admin-muted);line-height:1.45;margin:0;}
+.dash-v3 .dash-map-register{display:flex;flex-direction:column;gap:7px;}
+.dash-v3 .dash-map-edit{width:100%;justify-content:space-between;}
+.dash-v3 .dash-map-form{display:flex;flex-direction:column;gap:8px;}
+.dash-v3 .dash-map-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:650;min-width:0;color:var(--admin-muted);}
+.dash-v3 .dash-map-form input,.dash-v3 .dash-map-form select{min-width:0;width:100%;min-height:42px;border:1px solid var(--admin-border);border-radius:8px;padding:8px;background:var(--admin-bg);color:var(--admin-text);font:inherit;font-size:12px;}
+.dash-v3 .dash-map-coordinate-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+@media(max-width:355px){.dash-v3 .dash-live-map{padding:7px;}.dash-v3 .dash-map-action{padding:6px;font-size:10px;}.dash-v3 .dash-map-zoom button{width:34px;height:34px;}}
+
+.dash-v3 .dash-map-search-row{display:flex;align-items:stretch;gap:6px;min-width:0;}
+.dash-v3 .dash-map-search-field{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.dash-v3 .dash-map-search-row input{flex:1;min-width:0;}
+.dash-v3 .dash-map-search-row button{flex:none;white-space:nowrap;}
+.dash-v3 .dash-map-results{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto;}
+.dash-v3 .dash-map-results button{display:flex;align-items:flex-start;text-align:left;gap:7px;border:1px solid var(--admin-border);border-radius:8px;padding:9px;background:var(--admin-bg);color:var(--admin-text);font:inherit;font-size:11px;line-height:1.4;cursor:pointer;}
+.dash-v3 .dash-map-results button svg{flex:none;color:#b88f18;}
+.dash-v3 .dash-map-selected{display:flex;align-items:flex-start;gap:7px;padding:9px;border:1px solid var(--admin-border);border-radius:8px;background:var(--admin-bg);color:var(--admin-text);}
+.dash-v3 .dash-map-selected>svg{color:#d65130;flex:none;}
+.dash-v3 .dash-map-selected>div{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;font-size:11px;}
+.dash-v3 .dash-map-selected small{font-size:10px;color:var(--admin-muted);}
+.dash-v3 .dash-map-picking{cursor:crosshair;border-color:#e1ac16;box-shadow:0 0 0 2px #ffd64166;}
+.dash-v3 .dash-map-pick-instruction{margin:0;font-size:11px;font-weight:650;color:var(--admin-text);}
+.dash-v3 .dash-map-draft-marker{position:absolute;z-index:4;transform:translate(-50%,-100%);display:flex;flex-direction:column-reverse;align-items:center;color:#842f1e;pointer-events:none;}
+.dash-v3 .dash-map-draft-marker span{background:#fff4e7;color:#7b301c;border-radius:4px;padding:3px 5px;white-space:nowrap;font-size:10px;font-weight:750;box-shadow:0 1px 4px #0003;}
+.dash-v3 .dash-map-advanced{border:1px solid var(--admin-border);border-radius:8px;padding:8px;font-size:11px;color:var(--admin-muted);}
+.dash-v3 .dash-map-advanced summary{cursor:pointer;color:var(--admin-text);font-weight:650;}
+.dash-v3 .dash-map-advanced[open] summary{margin-bottom:8px;}
+.dash-v3 .dash-map-advanced .dash-map-form-actions{margin-top:8px;}

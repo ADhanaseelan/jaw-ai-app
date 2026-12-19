@@ -4,7 +4,7 @@ android {
     namespace = "com.jawai.monitor"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.jawai.monitor"
+        applicationId "com.jawai.admindemo"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())

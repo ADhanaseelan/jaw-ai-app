@@ -1,6 +1,9 @@
 {
-  "appId": "com.jawai.monitor",
+  "appId": "com.jawai.admindemo",
   "appName": "Jaw AI",
   "webDir": "dist",
-  "android": { "allowMixedContent": true }
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "JawAILive/1.0"
+  }
 }

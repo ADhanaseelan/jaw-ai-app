@@ -1,94 +1,41 @@
-import { render, Component } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
-import Reports from './Reports';
-import AdminPortal from './AdminPortal';
-import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData, refresh } from './api';
-import { status } from './data';
+import { render } from 'preact';
+import { useState } from 'preact/hooks';
+import { User, Lock, Eye, EyeOff } from 'lucide-preact';
+import AdminPortal from './AdminPortal.jsx';
+import { API_URL,signIn,signOut,clearSession,setExpiredHandler } from './liveApi.js';
 import './style.css';
 import './responsive.css';
 import './color-theme.css';
 import './admin.css';
 
-const PAGES = { dashboard: Dashboard, alerts: Alerts, camera: Camera, reports: Reports, settings: Settings };
+try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light';}catch{}
 
-class PageErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  componentDidCatch(error) {
-    console.error('Jaw AI page render error', error);
-  }
-  render({ children }, { error }) {
-    if (!error) return children;
-    return <Screen title="Page unavailable" sub="This screen could not load">
-      <div class="card page-recovery" role="alert">
-        <h2>Unable to show this page</h2>
-        <p class="muted">The page encountered a display error. Other screens remain available.</p>
-        <button type="button" class="tab" onClick={() => {
-          this.setState({ error: null });
-          location.hash = '#dashboard';
-        }}>Return to Dashboard</button>
-      </div>
-    </Screen>;
-  }
-}
-
-// The browser and Android storage can fail; the app must still open.
-const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* ignore */ } },
-};
-
-document.documentElement.dataset.theme = store.get('theme') || 'light';
-
-function App() {
-  const [user, setUser] = useState(() => (!API_URL || hasSession() ? store.get('user') : null));
-  const [hash, setHash] = useState(location.hash);
-  const [role, setRole] = useState(null);
-
-  useEffect(() => {
-    const onHash = () => setHash(location.hash);
-    addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
-  }, []);
-
-  const logout = () => { clearSession(); store.set('user', null); status.role = null; setRole(null); location.replace('#'); setUser(null); };
-  setExpiredHandler(logout);
-  const dataVersion = useLiveData(Boolean(user));
-  // Role comes from signed backend login / authenticated live payload, never username text.
-  useEffect(() => { if (user && API_URL) refresh().then(() => setRole(status.role)).catch(() => {}); }, [user]);
-  const serverRole = API_URL ? (status.role || role) : 'operator';
-
-  const signIn = async (id, password, keep) => {
-    // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.
-    const result = API_URL ? await login(id, password, keep) : { user: id, role: 'operator' };
-    store.set('user', keep ? result.user : null);
-    setRole(result.role);
-    status.role = result.role;
-    location.replace('#dashboard');
-    setUser(result.user);
+function Login({onLogin}){
+  const [username,setUsername]=useState('');
+  const [password,setPassword]=useState('');
+  const [show,setShow]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const submit=async e=>{
+    e.preventDefault();setBusy(true);setError('');
+    try{const account=await signIn(username.trim(),password);setPassword('');onLogin(account);}
+    catch(e){setError(e.message);}finally{setBusy(false);}
   };
-  if (!user) return <Login onLogin={signIn} />;
-
-  if (serverRole === 'admin') return <AdminPortal user={user} onLogout={logout} dataVersion={dataVersion} />;
-
-  const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
-  const Page = PAGES[key];
-  return (
-    <Session.Provider value={{ user, onLogout: logout }}>
-      <div class="shell">
-        <PageErrorBoundary key={key}>
-          <Page store={store} />
-        </PageErrorBoundary>
-        <Nav active={key} />
-      </div>
-    </Session.Provider>
-  );
+  return <div class="shell login"><form onSubmit={submit}>
+    <img class="login-logo on-light" src="./logo.png" alt="Nithil Innovations"/>
+    <img class="login-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/>
+    <h1>Login</h1><p class="lead">Sign in to your plant workspace.</p>
+    <div class="field"><User size={18}/><input aria-label="Username" autoComplete="username" autoCapitalize="none" placeholder="Username" required value={username} onInput={e=>setUsername(e.currentTarget.value)}/></div>
+    <div class="field"><Lock size={18}/><input aria-label="Password" type={show?'text':'password'} autoComplete="current-password" required placeholder="Password" value={password} onInput={e=>setPassword(e.currentTarget.value)}/><button type="button" class="eye" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(v=>!v)}>{show?<Eye size={18}/>:<EyeOff size={18}/>}</button></div>
+    {!API_URL&&<p class="bad" role="alert">API server not configured. Set VITE_API_URL and rebuild.</p>}
+    {error&&<p class="bad" role="alert">{error}</p>}
+    <button class="signin" disabled={busy||!API_URL}>{busy?'Signing in…':'Sign In'}</button>
+  </form></div>;
 }
-
-render(<App />, document.getElementById('app'));
+function App(){
+  const [account,setAccount]=useState(null);
+  setExpiredHandler(()=>{clearSession();setAccount(null);});
+  const logout=()=>{const pending=signOut();setAccount(null);pending.catch(()=>{});};
+  return account?<AdminPortal key={account.username} account={account} onLogout={logout}/>:<Login onLogin={setAccount}/>;
+}
+render(<App/>,document.getElementById('app'));

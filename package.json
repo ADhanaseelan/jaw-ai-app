@@ -1,13 +1,14 @@
 {
-  "name": "jaw-app",
+  "name": "jaw-ai-admin-demo",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js tests/adminReportFilters.test.js",
     "dev": "vite",
     "build": "vite build",
-    "sync": "vite build && cap sync android"
+    "sync": "npm run build && cap sync android && npm run verify:android",
+    "verify:android": "node scripts/verify-android-assets.mjs"
   },
   "keywords": [],
   "author": "",
