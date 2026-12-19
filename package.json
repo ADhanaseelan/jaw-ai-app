@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/adminPlantNavigation.test.js",
     "dev": "vite --mode admin-demo",
     "build": "vite build --mode admin-demo",
     "build:admin-demo": "vite build --mode admin-demo",

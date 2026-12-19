@@ -1,4 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Capacitor } from '@capacitor/core';
+import { App as NativeApp } from '@capacitor/app';
+import { emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine, openSelectedCamera, backFromPlantSelection, filterAdminPlants } from './adminPlantNavigation.js';
 import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle, MapPin, SlidersHorizontal, Search, MapPinned } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
@@ -72,12 +75,7 @@ function PlantCards({openPlant,compact=false,items=plants}) {
 function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilter,setMachineFilter,plantSearch,setPlantSearch,mapInfoOpen,setMapInfoOpen}) {
   const districts=[...new Set(plants.map(p=>p.district).filter(Boolean))].sort();
   const types=[...new Set(plants.flatMap(p=>p.machines.map(m=>m.type)))].sort();
-  const query=plantSearch.trim().toLowerCase();
-  const filtered=plants.filter(p=>
-    (districtFilter==='all'||p.district===districtFilter) &&
-    (machineFilter==='all'||p.machines.some(m=>m.type===machineFilter)) &&
-    (!query||[p.name,p.client,p.district,...p.machines.map(m=>m.name)].some(v=>(v||'').toLowerCase().includes(query)))
-  );
+  const filtered=filterAdminPlants(plants,{district:districtFilter,machineType:machineFilter,search:plantSearch});
   const reset=()=>{setDistrictFilter('all');setMachineFilter('all');setPlantSearch('');};
   return <>
     <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
@@ -272,9 +270,9 @@ function StatusDialog({state,onClose,openMachine}) {
     </section>
   </div>;
 }
-function PlantPage({plant,onBack,openMachine}) {
+function PlantPage({plant,onBack,openMachine,backLabel='All plants'}) {
   return <>
-    <Back onClick={onBack}>All plants</Back>
+    <Back onClick={onBack}>{backLabel}</Back>
     <div class="dash-page-title"><h1>{plant.name}</h1></div>
     <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
     <section class="dash-section"><SectionHeading title="Machine list" icon={HardDrive}/>
@@ -347,29 +345,70 @@ function MachineCameraPage({plant,machine,onBack}) {
     </section>
   </>;
 }
-export default function AdminDashboard({view='dashboard'}) {
-  const [plantId,setPlantId]=useState(null);
-  const [machineId,setMachineId]=useState(null);
-  const [cameraVisible,setCameraVisible]=useState(false);
+export default function AdminDashboard({view='dashboard',onRootBack}) {
+  const [selection,setSelection]=useState(emptyPlantSelection);
   const [districtFilter,setDistrictFilter]=useState('all');
   const [machineFilter,setMachineFilter]=useState('all');
   const [plantSearch,setPlantSearch]=useState('');
   const [mapInfoOpen,setMapInfoOpen]=useState(false);
   const [homePanel,setHomePanel]=useState('home');
   const [statusFilter,setStatusFilter]=useState(null);
-  const plant=plants.find(p=>p.id===plantId);
-  const machine=plant?.machines.find(m=>m.id===machineId);
-  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);setCameraVisible(false);};
-  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);setCameraVisible(false);};
-  const navigateHome=key=>{setPlantId(null);setMachineId(null);setStatusFilter(null);setHomePanel(key);};
+  const {plant,machine,cameraVisible}=resolvePlantSelection(plants,selection);
+
+  // Both entry points use the same directory and preserve its filters on Back.
+  const openPlant=id=>{
+    setStatusFilter(null);
+    if (view==='dashboard') setHomePanel('plants');
+    setSelection(selectPlant(plants,id));
+  };
+  const openMachine=(pid,mid)=>{
+    setStatusFilter(null);
+    if (view==='dashboard') setHomePanel('plants');
+    setSelection(selectMachine(plants,pid,mid));
+  };
+  const backSelection=()=>setSelection(current=>backFromPlantSelection(current));
+  const navigateHome=key=>{
+    setSelection(emptyPlantSelection());
+    setStatusFilter(null);
+    setHomePanel(key);
+  };
   const backToHome=()=>navigateHome('home');
-  return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
-    {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={()=>setCameraVisible(false)}/>
-      : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>{setMachineId(null);setCameraVisible(false);}} onOpenCamera={()=>setCameraVisible(true)} openMachine={openMachine}/>
-      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <PlantsDirectory openPlant={openPlant} districtFilter={districtFilter} setDistrictFilter={setDistrictFilter} machineFilter={machineFilter} setMachineFilter={setMachineFilter} plantSearch={plantSearch} setPlantSearch={setPlantSearch} mapInfoOpen={mapInfoOpen} setMapInfoOpen={setMapInfoOpen}/>
+
+  // System Back follows the same hierarchy as the in-app Back button.
+  // Keep a single native listener, and remove it when leaving this module.
+  const nativeBack=useRef(null);
+  nativeBack.current=()=>{
+    if (statusFilter) { setStatusFilter(null); return; }
+    if (plant) { backSelection(); return; }
+    if (mapInfoOpen) { setMapInfoOpen(false); return; }
+    if (view==='dashboard' && homePanel!=='home') { backToHome(); return; }
+    if (onRootBack) { onRootBack(); return; }
+    if (view==='dashboard') NativeApp.exitApp();
+  };
+  useEffect(()=>{
+    if (!Capacitor.isNativePlatform()) return;
+    let disposed=false;
+    let listener;
+    NativeApp.addListener('backButton',()=>nativeBack.current?.()).then(handle=>{
+      if (disposed) handle.remove();
+      else listener=handle;
+    }).catch(error=>console.warn('Admin Back handler unavailable',error));
+    return ()=>{ disposed=true; listener?.remove(); };
+  },[]);
+
+  const directory=()=> <PlantsDirectory openPlant={openPlant}
+    districtFilter={districtFilter} setDistrictFilter={setDistrictFilter}
+    machineFilter={machineFilter} setMachineFilter={setMachineFilter}
+    plantSearch={plantSearch} setPlantSearch={setPlantSearch}
+    mapInfoOpen={mapInfoOpen} setMapInfoOpen={setMapInfoOpen}/>;
+  const directoryVisible=view==='plants'||(view==='dashboard'&&homePanel==='plants');
+  return <div class={'dash-root dash-v3 '+(directoryVisible?'dash-plant-directory':'')}>
+    {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={backSelection}/>
+      : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={backSelection} onOpenCamera={()=>setSelection(current=>openSelectedCamera(plants,current))} openMachine={openMachine}/>
+      : plant ? <PlantPage plant={plant} onBack={backSelection} openMachine={openMachine} backLabel={view==='alerts'?'All alerts':'All plants'}/>
+      : view==='plants' ? directory()
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
-      : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Plant details</h1></div><PlantCards openPlant={openPlant} compact/></>
+      : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back>{directory()}</>
       : homePanel==='running' ? <RunningMachines openMachine={openMachine} onBack={backToHome}/>
       : homePanel==='alerts' ? <><Back onClick={backToHome}>Dashboard</Back><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : <Home openPlant={openPlant} onNavigate={navigateHome} onStatusClick={setStatusFilter}/>}

@@ -277,10 +277,10 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
-        {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard"/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
-        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
       </main>
