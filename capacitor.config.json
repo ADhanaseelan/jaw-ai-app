@@ -2,5 +2,5 @@
   "appId": "com.jawai.admindemo",
   "appName": "Jaw AI Admin Demo",
   "webDir": "dist",
-  "android": { "allowMixedContent": true }
+  "android": { "allowMixedContent": true, "appendUserAgent": "JawAIAdminDemo/1.0" }
 }

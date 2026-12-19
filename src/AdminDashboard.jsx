@@ -4,6 +4,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine, openSelectedCamera, backFromPlantSelection, filterAdminPlants } from './adminPlantNavigation.js';
 import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle, MapPin, SlidersHorizontal, Search, MapPinned } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
+import AdminPlantMap from './AdminPlantMap';
 import './admin-dashboard.css';
 
 const plants = data.plants;
@@ -119,11 +120,7 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
       <div class="dash-plant-filter-bottom">
         <span>{filtered.length} of {plants.length} plants</span>
       </div>
-      {mapInfoOpen && <div id="plant-map-info" class="dash-plant-map-placeholder" role="status">
-        <MapPinned size={24}/>
-        <strong>Live GPS map not connected</strong>
-        <p>District filters use fictional demo assignments. Exact coordinates and live tracking require an authorized plant location integration.</p>
-      </div>}
+      {mapInfoOpen && <AdminPlantMap plants={filtered} allPlants={plants} openPlant={openPlant}/>}
     </section>}
     {!filtersOpen&&activeCount>0&&<div class="dash-filter-summary" role="status"><span>{filtered.length} of {plants.length} plants match</span><button type="button" onClick={reset}>Clear filters</button></div>}
     <PlantCards openPlant={openPlant} compact items={filtered}/>

@@ -1091,14 +1091,6 @@
 .dash-v3 .dash-plant-map-toggle svg{flex:none;color:#b88f18;}
 .dash-v3 .dash-plant-map-toggle[aria-expanded="true"]{background:#ffd641;border-color:#d7a915;color:#28220f;}
 .dash-v3 .dash-plant-map-toggle[aria-expanded="true"] svg{color:inherit;}
-.dash-v3 .dash-plant-map-placeholder{
- display:flex;flex-direction:column;align-items:center;gap:8px;
- padding:20px 14px;border:1px dashed var(--admin-border);border-radius:12px;
- background:var(--admin-bg);color:var(--admin-text);text-align:center;
-}
-.dash-v3 .dash-plant-map-placeholder>svg{color:#b88f18;}
-.dash-v3 .dash-plant-map-placeholder strong{font-size:12px;}
-.dash-v3 .dash-plant-map-placeholder p{color:var(--admin-muted);font-size:11px;line-height:1.5;margin:0;}
 .dash-v3 .dash-filter-empty{font-size:12px;line-height:1.5;color:var(--admin-muted);text-align:center;padding:24px 8px;}
 @media(max-width:355px){
  .dash-v3 .dash-plant-filters{padding:10px;}

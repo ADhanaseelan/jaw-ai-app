@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/adminPlantNavigation.test.js",
+    "test": "node --test tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js",
     "dev": "vite --mode admin-demo",
     "build": "vite build --mode admin-demo",
     "build:admin-demo": "vite build --mode admin-demo",
