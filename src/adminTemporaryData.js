@@ -14,36 +14,36 @@ export const temporaryDashboardData = {
     {
       id:'plant-001', name:'Plant 1', client:'Kannan Blue Metals', location:'Primary crushing division', tag:'Kannan Blue Metals', image:'/admin-client-kannan.svg',
       machines:[
-        {id:'p1-crusher', name:'Jaw Crusher 01', type:'Primary crusher', state:'RUNNING', mode:'AUTO', hz:43.0, targetHz:43.0,
+        {id:'p1-crusher', cameraId:'CAM-P1-JC01', name:'Jaw Crusher 01', type:'Primary crusher', state:'RUNNING', mode:'AUTO', hz:43.0, targetHz:43.0,
           amps:142, runtime:'06:24', downtime:'00:38', production:840, aiConfidence:95, feeder:'PARTIALLY FULL', camera:'Preview unavailable', events:3},
-        {id:'p1-feeder', name:'Vibrating Feeder 01', type:'Feeder', state:'RUNNING', mode:'AUTO', hz:38.5, targetHz:40.0,
+        {id:'p1-feeder', cameraId:'CAM-P1-VF01', name:'Vibrating Feeder 01', type:'Feeder', state:'RUNNING', mode:'AUTO', hz:38.5, targetHz:40.0,
           amps:57, runtime:'05:58', downtime:'00:52', production:null, aiConfidence:null, feeder:'NORMAL', camera:'Preview unavailable', events:1}
       ]
     },
     {
       id:'plant-002', name:'Plant 2', client:'NESANS', location:'Secondary crushing division', tag:'NESANS', image:'/admin-client-nesans.svg',
       machines:[
-        {id:'p2-crusher', name:'Cone Crusher 01', type:'Secondary crusher', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:35,
+        {id:'p2-crusher', cameraId:'CAM-P2-CC01', name:'Cone Crusher 01', type:'Secondary crusher', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:35,
           amps:0, runtime:'04:42', downtime:'02:20', production:620, aiConfidence:null, feeder:'EMPTY', camera:'Preview unavailable', events:2},
-        {id:'p2-screen', name:'Screening Unit 01', type:'Screening machine', state:'RUNNING', mode:'AUTO', hz:36, targetHz:36,
+        {id:'p2-screen', cameraId:'CAM-P2-SU01', name:'Screening Unit 01', type:'Screening machine', state:'RUNNING', mode:'AUTO', hz:36, targetHz:36,
           amps:73, runtime:'06:12', downtime:'00:44', production:590, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:1}
       ]
     },
     {
       id:'plant-003', name:'Plant 3', client:'PITHAL Machines', location:'Material processing division', tag:'PITHAL Machines', image:'/admin-client-pithal.svg',
       machines:[
-        {id:'p3-washer', name:'Sand Washer 01', type:'Washing machine', state:'MAINTENANCE', mode:'MANUAL', hz:0, targetHz:0,
+        {id:'p3-washer', cameraId:'CAM-P3-SW01', name:'Sand Washer 01', type:'Washing machine', state:'MAINTENANCE', mode:'MANUAL', hz:0, targetHz:0,
           amps:0, runtime:'02:16', downtime:'04:10', production:210, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:2},
-        {id:'p3-conveyor', name:'Belt Conveyor 01', type:'Material transport', state:'RUNNING', mode:'AUTO', hz:32, targetHz:32,
+        {id:'p3-conveyor', cameraId:'CAM-P3-BC01', name:'Belt Conveyor 01', type:'Material transport', state:'RUNNING', mode:'AUTO', hz:32, targetHz:32,
           amps:46, runtime:'05:12', downtime:'01:14', production:null, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:0}
       ]
     },
     {
       id:'plant-004', name:'Plant 4', client:'RMX', location:'Tertiary screening division', tag:'RMX', image:'/admin-client-rmx.svg',
       machines:[
-        {id:'p4-screen', name:'Vibrating Screen 02', type:'Tertiary screening', state:'RUNNING', mode:'AUTO', hz:39, targetHz:40,
+        {id:'p4-screen', cameraId:'CAM-P4-VS02', name:'Vibrating Screen 02', type:'Tertiary screening', state:'RUNNING', mode:'AUTO', hz:39, targetHz:40,
           amps:65, runtime:'06:10', downtime:'00:35', production:460, aiConfidence:null, feeder:'NORMAL', camera:'Preview unavailable', events:1},
-        {id:'p4-conveyor', name:'Transfer Conveyor 02', type:'Material transport', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:30,
+        {id:'p4-conveyor', cameraId:'CAM-P4-TC02', name:'Transfer Conveyor 02', type:'Material transport', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:30,
           amps:0, runtime:'03:20', downtime:'02:45', production:null, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:1}
       ]
     }
