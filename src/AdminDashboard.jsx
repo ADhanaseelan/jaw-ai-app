@@ -236,7 +236,7 @@ function PlantPage({plant,onBack,openMachine}) {
 function DetailRow({label,v}) {
   return <div class="dash-detail-row"><span>{label}</span><b>{v}</b></div>;
 }
-function MachinePage({plant,machine,onBack,onOpenCamera}) {
+function MachinePage({plant,machine,onBack,onOpenCamera,openMachine}) {
   const state = stateLabel(machine.state);
   return <>
     <Back onClick={onBack}>{plant.name} / Machines</Back>
@@ -305,7 +305,7 @@ export default function AdminDashboard({view='dashboard'}) {
   const backToHome=()=>navigateHome('home');
   return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
     {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={()=>setCameraVisible(false)}/>
-      : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>{setMachineId(null);setCameraVisible(false);}} onOpenCamera={()=>setCameraVisible(true)}/>
+      : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>{setMachineId(null);setCameraVisible(false);}} onOpenCamera={()=>setCameraVisible(true)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
       : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
