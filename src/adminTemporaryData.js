@@ -4,6 +4,7 @@
 export const temporaryDashboardData = {
   generatedFor: 'offline-ui-preview',
   // Client names and logos are supplied for this mock UI; machine values remain illustrative.
+  // District names below are fictional sample assignments, NOT verified facility addresses or GPS.
   company: 'Nithil Innovations',
   // Illustrative timeline only; no measurements from live sensors.
   performance: {
@@ -12,7 +13,7 @@ export const temporaryDashboardData = {
   },
   plants: [
     {
-      id:'plant-001', name:'Plant 1', client:'Kannan Blue Metals', location:'Primary crushing division', tag:'Kannan Blue Metals', image:'/admin-client-kannan.svg',
+      id:'plant-001', district:'Salem', name:'Plant 1', client:'Kannan Blue Metals', location:'Primary crushing division', tag:'Kannan Blue Metals', image:'/admin-client-kannan.svg',
       machines:[
         {id:'p1-crusher', cameraId:'CAM-P1-JC01', name:'Jaw Crusher 01', type:'Primary crusher', state:'RUNNING', mode:'AUTO', hz:43.0, targetHz:43.0,
           amps:142, runtime:'06:24', downtime:'00:38', production:840, aiConfidence:95, feeder:'PARTIALLY FULL', camera:'Preview unavailable', events:3},
@@ -21,7 +22,7 @@ export const temporaryDashboardData = {
       ]
     },
     {
-      id:'plant-002', name:'Plant 2', client:'NESANS', location:'Secondary crushing division', tag:'NESANS', image:'/admin-client-nesans.svg',
+      id:'plant-002', district:'Coimbatore', name:'Plant 2', client:'NESANS', location:'Secondary crushing division', tag:'NESANS', image:'/admin-client-nesans.svg',
       machines:[
         {id:'p2-crusher', cameraId:'CAM-P2-CC01', name:'Cone Crusher 01', type:'Secondary crusher', state:'STOPPED', mode:'MANUAL', hz:0, targetHz:35,
           amps:0, runtime:'04:42', downtime:'02:20', production:620, aiConfidence:null, feeder:'EMPTY', camera:'Preview unavailable', events:2},
@@ -30,7 +31,7 @@ export const temporaryDashboardData = {
       ]
     },
     {
-      id:'plant-003', name:'Plant 3', client:'PITHAL Machines', location:'Material processing division', tag:'PITHAL Machines', image:'/admin-client-pithal.svg',
+      id:'plant-003', district:'Erode', name:'Plant 3', client:'PITHAL Machines', location:'Material processing division', tag:'PITHAL Machines', image:'/admin-client-pithal.svg',
       machines:[
         {id:'p3-washer', cameraId:'CAM-P3-SW01', name:'Sand Washer 01', type:'Washing machine', state:'MAINTENANCE', mode:'MANUAL', hz:0, targetHz:0,
           amps:0, runtime:'02:16', downtime:'04:10', production:210, aiConfidence:null, feeder:null, camera:'Preview unavailable', events:2},
@@ -39,7 +40,7 @@ export const temporaryDashboardData = {
       ]
     },
     {
-      id:'plant-004', name:'Plant 4', client:'RMX', location:'Tertiary screening division', tag:'RMX', image:'/admin-client-rmx.svg',
+      id:'plant-004', district:'Tiruppur', name:'Plant 4', client:'RMX', location:'Tertiary screening division', tag:'RMX', image:'/admin-client-rmx.svg',
       machines:[
         {id:'p4-screen', cameraId:'CAM-P4-VS02', name:'Vibrating Screen 02', type:'Tertiary screening', state:'RUNNING', mode:'AUTO', hz:39, targetHz:40,
           amps:65, runtime:'06:10', downtime:'00:35', production:460, aiConfidence:null, feeder:'NORMAL', camera:'Preview unavailable', events:1},
