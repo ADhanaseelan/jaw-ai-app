@@ -841,3 +841,28 @@
    width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;flex-basis:40px!important;
  }
 }
+
+/* Plant picker in the profile-only Camera Module. One selected plant at a time. */
+.admin-profile-camera-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.admin-profile-camera-choice{
+  display:flex;flex-direction:column;align-items:stretch;gap:9px;
+  min-width:0;padding:12px!important;border-radius:14px!important;
+  border:1px solid var(--admin-border)!important;
+  background:var(--admin-panel)!important;color:var(--admin-text)!important;
+  font:inherit;text-align:left;cursor:pointer;position:relative;
+}
+.admin-profile-camera-choice>img{
+  width:100%;height:98px;object-fit:contain;object-position:center;
+  background:#fff;border-radius:9px;padding:7px;
+}
+.admin-profile-camera-choice>span{
+  display:flex;flex-direction:column;gap:4px;min-width:0;
+}
+.admin-profile-camera-choice strong{font-size:14px;line-height:1.2;}
+.admin-profile-camera-choice small{font-size:10px;line-height:1.45;color:var(--admin-muted);}
+.admin-profile-camera-choice>svg{position:absolute;right:10px;bottom:15px;color:#b38a1b;}
+.admin-profile-camera-choice:hover,.admin-profile-camera-choice:focus-visible{
+  border-color:#d6a921!important;outline-offset:2px;
+}
+@media(max-width:350px){.admin-profile-camera-picker{gap:8px;}.admin-profile-camera-choice{padding:8px!important;}.admin-profile-camera-choice>img{height:76px;}}
+@media(min-width:900px){.admin-profile-camera-picker{grid-template-columns:repeat(4,minmax(0,1fr));}}
