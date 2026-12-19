@@ -8,8 +8,9 @@
     "dev": "vite --mode admin-demo",
     "build": "vite build --mode admin-demo",
     "build:admin-demo": "vite build --mode admin-demo",
-    "sync": "npm run build && cap sync android",
-    "sync:admin-demo": "npm run build:admin-demo && cap sync android"
+    "sync": "npm run build && cap sync android && npm run verify:android",
+    "sync:admin-demo": "npm run build:admin-demo && cap sync android && npm run verify:android",
+    "verify:android": "node scripts/verify-android-assets.mjs"
   },
   "keywords": [],
   "author": "",

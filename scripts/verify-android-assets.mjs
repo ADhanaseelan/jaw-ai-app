@@ -1,0 +1,49 @@
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { resolve, relative } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const build = resolve(root, 'dist');
+const android = resolve(root, 'android/app/src/main/assets/public');
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+async function filesIn(folder) {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const nested = await Promise.all(entries.map(entry => {
+    const file = resolve(folder, entry.name);
+    return entry.isDirectory() ? filesIn(file) : file;
+  }));
+  return nested.flat();
+}
+
+async function verify() {
+  const files = await filesIn(build);
+  if (!files.some(file => relative(build, file) === 'index.html')) {
+    throw new Error('dist/index.html is missing. Build the admin demo first.');
+  }
+  const javascript = files.filter(file => file.endsWith('.js'));
+  const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
+  for (const label of ['Filter plants', 'All districts', 'All machine types']) {
+    if (!content.includes(label)) {
+      throw new Error(`The web build is missing the Plants filter UI (${label}). Pull the latest demo branch and rebuild.`);
+    }
+  }
+  for (const file of files) {
+    const name = relative(build, file);
+    const copied = resolve(android, name);
+    let bytes;
+    try { bytes = await readFile(copied); }
+    catch { throw new Error(`Android asset missing: ${name}. Run npm run sync again.`); }
+    if (digest(await readFile(file)) !== digest(bytes)) {
+      throw new Error(`Stale Android asset: ${name}. Run npm run sync again.`);
+    }
+  }
+  console.log(`Verified ${files.length} Android assets against dist, including Plants filters.`);
+  console.log('The latest web UI is ready for a clean Android APK build.');
+}
+
+verify().catch(error => {
+  console.error('Android UI verification failed:', error.message);
+  process.exitCode = 1;
+});
