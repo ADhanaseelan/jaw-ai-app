@@ -1002,3 +1002,22 @@
   .dash-v3 .dash-machine-booking-top .dash-machine-logo-action{width:95px;height:86px;}
   .dash-v3 .dash-plant-detail-hero>.dash-plant-logo-action{width:100px;height:88px;}
 }
+
+/* Visible camera cue on the clickable plant logo without changing its artwork. */
+.dash-v3 .dash-machine-booking-top .dash-machine-logo-action{
+  position:relative!important;
+  isolation:isolate;
+}
+.dash-v3 .dash-machine-booking-top .dash-machine-logo-action>img{
+  pointer-events:none!important;
+}
+.dash-v3 .dash-machine-logo-action .dash-camera-logo-cue{
+  position:absolute;bottom:4px;right:4px;z-index:2;
+  display:grid;place-items:center;width:25px;height:25px;
+  background:#ffc212;color:#1f2427;border-radius:8px;
+  box-shadow:0 1px 5px rgba(0,0,0,.12);
+  pointer-events:none;
+}
+.dash-v3 .dash-machine-logo-action:active{
+  transform:scale(.97);
+}
