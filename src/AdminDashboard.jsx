@@ -74,7 +74,7 @@ function PlantCards({openPlant,compact=false,items=plants}) {
   </section>;
 }
 function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilter,setMachineFilter,plantSearch,setPlantSearch,mapInfoOpen,setMapInfoOpen}) {
-  const [filtersOpen,setFiltersOpen]=useState(true);
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const districts=[...new Set(plants.map(p=>p.district).filter(Boolean))].sort();
   const types=[...new Set(plants.flatMap(p=>p.machines.map(m=>m.type)))].sort();
   const filtered=filterAdminPlants(plants,{district:districtFilter,machineType:machineFilter,search:plantSearch});
@@ -84,7 +84,7 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
     <div class="dash-directory-top">
       <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
       <button type="button" class="dash-filter-toggle" aria-label="Toggle plant filters"
-        aria-expanded={filtersOpen} aria-controls="plant-filter-controls" onClick={()=>setFiltersOpen(open=>!open)}>
+        aria-expanded={filtersOpen} aria-controls="plant-filter-controls" onClick={()=>{if(filtersOpen)setMapInfoOpen(false);setFiltersOpen(open=>!open);}}>
         <SlidersHorizontal size={17}/> Filters{activeCount>0&&<span class="dash-filter-count">{activeCount}</span>}
       </button>
     </div>
@@ -365,17 +365,20 @@ export default function AdminDashboard({view='dashboard',onRootBack}) {
 
   // Both entry points use the same directory and preserve its filters on Back.
   const openPlant=id=>{
+    setMapInfoOpen(false);
     setStatusFilter(null);
     if (view==='dashboard') setHomePanel('plants');
     setSelection(selectPlant(plants,id));
   };
   const openMachine=(pid,mid)=>{
+    setMapInfoOpen(false);
     setStatusFilter(null);
     if (view==='dashboard') setHomePanel('plants');
     setSelection(selectMachine(plants,pid,mid));
   };
   const backSelection=()=>setSelection(current=>backFromPlantSelection(current));
   const navigateHome=key=>{
+    setMapInfoOpen(false);
     setSelection(emptyPlantSelection());
     setStatusFilter(null);
     setHomePanel(key);

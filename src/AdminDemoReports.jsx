@@ -49,7 +49,7 @@ function MachineSelect({filters,options,onChange,includeTypes=true}){
 
 export default function AdminDemoReports({data}){
   const [filters,setFilters]=useState(defaultReportFilters);
-  const [expanded,setExpanded]=useState(true);
+  const [expanded,setExpanded]=useState(false);
   const [busy,setBusy]=useState('');
   const [notice,setNotice]=useState(null);
   const options=reportFilterOptions(data,filters);
