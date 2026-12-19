@@ -215,8 +215,8 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
 
 // Camera preview is intentionally profile-only in the standalone Admin Demo.
 // This screen does not connect to real cameras, AI or factory infrastructure.
-function ProfileCameraModule({onBack}) {
-  const [selectedPlantId,setSelectedPlantId] = useState(null);
+function ProfileCameraModule({onBack,initialPlantId=null}) {
+  const [selectedPlantId,setSelectedPlantId] = useState(initialPlantId);
   const selectedPlant = adminDemoData.plants.find(plant=>plant.id===selectedPlantId);
   return <section class="admin-profile-cameras" aria-label="Camera module">
     <div class="admin-profile-camera-head">
@@ -248,6 +248,7 @@ function ProfileCameraModule({onBack}) {
 export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
   const [cameraOpen,setCameraOpen] = useState(false);
+  const [cameraPlantId,setCameraPlantId] = useState(null);
   const mainRef = useRef(null);
   // Reset old machine-details scroll position when switching into the camera module.
   useEffect(()=>{ if (cameraOpen && mainRef.current) mainRef.current.scrollTop=0; },[cameraOpen]);
@@ -313,11 +314,11 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span>{demo ? <button type="button" class="admin-profile-camera-trigger" title="Camera module" aria-label={cameraOpen?'Close camera module':'Open camera module'} aria-pressed={cameraOpen} onClick={()=>{setCameraOpen(v=>!v);setQuickOpen(false);if(mainRef.current) mainRef.current.scrollTop=0;}}><CircleUserRound size={28}/></button> : <CircleUserRound size={28}/>}<button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main" key={cameraOpen?'camera-module':active} ref={mainRef}>
-        {cameraOpen ? <ProfileCameraModule onBack={()=>{setCameraOpen(false);setActive('dashboard');}}/> : <>
-        {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
+        {cameraOpen ? <ProfileCameraModule initialPlantId={cameraPlantId} onBack={()=>{setCameraOpen(false);setActive('dashboard');}}/> : <>
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard onPlantSelected={setCameraPlantId}/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants" onPlantSelected={setCameraPlantId}/></DashboardRecovery>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
-        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts" onPlantSelected={setCameraPlantId}/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
         </>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
