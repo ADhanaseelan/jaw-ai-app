@@ -1067,7 +1067,8 @@
  padding:7px 11px;border:1px solid var(--admin-border);border-radius:9px;
  color:var(--admin-text);background:var(--admin-bg);font-size:11px;cursor:pointer;
 }
-.dash-v3 .dash-plant-search{display:flex;align-items:center;gap:8px;border:1px solid var(--admin-border);
+.dash-v3 .dash-plant-search-row{display:flex;align-items:stretch;gap:8px;min-width:0;}
+.dash-v3 .dash-plant-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:1px solid var(--admin-border);
  background:var(--admin-bg);color:var(--admin-muted);border-radius:11px;padding:0 12px;min-height:44px;}
 .dash-v3 .dash-plant-search>svg{flex:none;}
 .dash-v3 .dash-plant-search>input{width:100%;min-width:0;padding:11px 0;border:0;outline:none;background:transparent;color:var(--admin-text);font:inherit;font-size:12px;}
@@ -1081,14 +1082,15 @@
 }
 .dash-v3 .dash-plant-filter-bottom{padding-top:2px;}
 .dash-v3 .dash-plant-filter-bottom>span{font-size:11px;color:var(--admin-muted);}
-.dash-v3 .dash-plant-filter-bottom>button{
- display:inline-flex;align-items:center;gap:6px;border:1px solid var(--admin-border);
- border-radius:9px;padding:9px 10px;color:var(--admin-text);background:var(--admin-bg);
- font-size:11px;font-weight:650;cursor:pointer;
+.dash-v3 .dash-plant-map-toggle{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;
+ min-height:44px;border:1px solid var(--admin-border);border-radius:11px;
+ padding:8px;color:var(--admin-text);background:var(--admin-bg);
+ font:inherit;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer;
 }
-.dash-v3 .dash-plant-filter-bottom>button svg{color:#b88f18;}
-.dash-v3 .dash-plant-filter-bottom>button span{color:var(--admin-muted);}
-.dash-v3 .dash-plant-filter-note{font-size:10px;line-height:1.45;color:var(--admin-muted);margin:0;}
+.dash-v3 .dash-plant-map-toggle svg{flex:none;color:#b88f18;}
+.dash-v3 .dash-plant-map-toggle[aria-expanded="true"]{background:#ffd641;border-color:#d7a915;color:#28220f;}
+.dash-v3 .dash-plant-map-toggle[aria-expanded="true"] svg{color:inherit;}
 .dash-v3 .dash-plant-map-placeholder{
  display:flex;flex-direction:column;align-items:center;gap:8px;
  padding:20px 14px;border:1px dashed var(--admin-border);border-radius:12px;

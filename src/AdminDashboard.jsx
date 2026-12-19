@@ -92,10 +92,16 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
         <h2><SlidersHorizontal size={18}/> Filter plants</h2>
         <button type="button" onClick={reset}>Reset</button>
       </div>
-      <label class="dash-plant-search">
-        <Search size={17}/><input type="search" value={plantSearch} onInput={e=>setPlantSearch(e.currentTarget.value)}
-          placeholder="Search plant, client or machine" aria-label="Search plants"/>
-      </label>
+      <div class="dash-plant-search-row">
+        <label class="dash-plant-search">
+          <Search size={17}/><input type="search" value={plantSearch} onInput={e=>setPlantSearch(e.currentTarget.value)}
+            placeholder="Search plants" aria-label="Search plants"/>
+        </label>
+        <button type="button" class="dash-plant-map-toggle" onClick={()=>setMapInfoOpen(!mapInfoOpen)}
+          aria-label="GPS map" title="GPS map" aria-expanded={mapInfoOpen} aria-controls="plant-map-info">
+          <MapPinned size={17}/> GPS map
+        </button>
+      </div>
       <div class="dash-plant-filter-fields">
         <label><span><MapPin size={14}/> Location / District</span>
           <select aria-label="Location / District" value={districtFilter} onChange={e=>setDistrictFilter(e.currentTarget.value)}>
@@ -112,16 +118,12 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
       </div>
       <div class="dash-plant-filter-bottom">
         <span>{filtered.length} of {plants.length} plants</span>
-        <button type="button" onClick={()=>setMapInfoOpen(!mapInfoOpen)} aria-expanded={mapInfoOpen}>
-          <MapPinned size={17}/> GPS map <span>{mapInfoOpen?'Hide':'Info'}</span>
-        </button>
       </div>
-      {mapInfoOpen && <div class="dash-plant-map-placeholder" role="status">
+      {mapInfoOpen && <div id="plant-map-info" class="dash-plant-map-placeholder" role="status">
         <MapPinned size={24}/>
         <strong>Live GPS map not connected</strong>
         <p>District filters use fictional demo assignments. Exact coordinates and live tracking require an authorized plant location integration.</p>
       </div>}
-      <p class="dash-plant-filter-note">Sample district assignments only — not verified real plant locations.</p>
     </section>}
     {!filtersOpen&&activeCount>0&&<div class="dash-filter-summary" role="status"><span>{filtered.length} of {plants.length} plants match</span><button type="button" onClick={reset}>Clear filters</button></div>}
     <PlantCards openPlant={openPlant} compact items={filtered}/>
