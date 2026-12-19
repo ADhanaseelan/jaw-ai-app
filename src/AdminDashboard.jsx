@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Activity, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
+import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
 
@@ -242,7 +242,7 @@ function MachinePage({plant,machine,onBack,openMachine,onOpenCameras}) {
     <Back onClick={onBack}>{plant.name} / Machines</Back>
     <div class="dash-machine-booking">
       <div class="dash-machine-booking-top">
-        <button type="button" class="dash-machine-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"Open "+plant.name+" camera module"} title="View plant cameras"><img src={plant.image} alt={plant.client+' logo'}/></button>
+        <button type="button" class="dash-machine-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"View cameras for "+plant.name} title="Tap logo to view cameras"><img src={plant.image} alt={plant.client+' logo'}/><span class="dash-camera-logo-cue" aria-hidden="true"><Camera size={13}/></span></button>
         <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.client} · {plant.name} · {machine.type}</p></div>
         <StateBadge state={machine.state}/>
       </div>
