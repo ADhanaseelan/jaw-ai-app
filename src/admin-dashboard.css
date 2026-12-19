@@ -973,3 +973,32 @@
 :root[data-theme="dark"] .dash-v3 .dash-machine-booking{
   box-shadow:0 6px 20px rgba(0,0,0,.14);
 }
+
+/* Plant/company logo is the camera shortcut, not the header account avatar. */
+.dash-v3 .dash-machine-booking-top .dash-machine-logo-action{
+  flex:none;display:block;width:110px;height:95px;min-width:0;
+  padding:0!important;background:#fff!important;border:1px solid var(--d-border)!important;
+  border-radius:11px!important;overflow:hidden;cursor:pointer;
+  touch-action:manipulation;
+}
+.dash-v3 .dash-machine-booking-top .dash-machine-logo-action>img{
+  display:block;width:100%!important;height:100%!important;
+  object-fit:contain!important;padding:8px!important;background:#fff!important;
+}
+.dash-v3 .dash-plant-detail-hero>.dash-plant-logo-action{
+  width:110px;height:93px;min-width:0;flex:none;
+  padding:0!important;border-radius:10px!important;
+  border:1px solid var(--d-border)!important;
+  background:#fff!important;overflow:hidden;cursor:pointer;touch-action:manipulation;
+}
+.dash-v3 .dash-plant-detail-hero>.dash-plant-logo-action .dash-site-art{
+  width:100%!important;height:100%!important;border:0!important;border-radius:0!important;
+}
+.dash-v3 .dash-machine-logo-action:focus-visible,
+.dash-v3 .dash-plant-logo-action:focus-visible{
+  outline:3px solid #e1b22a!important;outline-offset:3px;
+}
+@media(max-width:390px){
+  .dash-v3 .dash-machine-booking-top .dash-machine-logo-action{width:95px;height:86px;}
+  .dash-v3 .dash-plant-detail-hero>.dash-plant-logo-action{width:100px;height:88px;}
+}
