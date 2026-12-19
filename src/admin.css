@@ -817,3 +817,27 @@
 :root[data-theme="dark"] .admin-profile-camera-preview{
  background:#18242c!important;color:#f3f7fa!important;
 }
+
+/* Fix mobile profile camera shortcut: sufficiently large foreground hit target. */
+.admin-root .admin-topbar .admin-profile-camera-trigger{
+  position:relative;z-index:5;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 44px!important;width:44px!important;height:44px!important;
+  min-width:44px!important;min-height:44px!important;
+  padding:6px!important;border:1px solid var(--admin-border)!important;
+  border-radius:14px!important;background:var(--admin-panel)!important;
+  color:var(--admin-text)!important;touch-action:manipulation;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.admin-root .admin-topbar .admin-profile-camera-trigger svg{
+  display:block;pointer-events:none;width:27px;height:27px;
+}
+.admin-root .admin-topbar .admin-profile-camera-trigger[aria-pressed="true"]{
+  border-color:#d0a828!important;
+  box-shadow:0 0 0 2px rgba(255,194,18,.18);
+}
+@media(max-width:350px){
+ .admin-root .admin-topbar .admin-profile-camera-trigger{
+   width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;flex-basis:40px!important;
+ }
+}
