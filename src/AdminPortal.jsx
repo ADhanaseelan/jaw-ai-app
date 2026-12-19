@@ -216,26 +216,32 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
 // Camera preview is intentionally profile-only in the standalone Admin Demo.
 // This screen does not connect to real cameras, AI or factory infrastructure.
 function ProfileCameraModule({onBack}) {
+  const [selectedPlantId,setSelectedPlantId] = useState(null);
+  const selectedPlant = adminDemoData.plants.find(plant=>plant.id===selectedPlantId);
   return <section class="admin-profile-cameras" aria-label="Camera module">
     <div class="admin-profile-camera-head">
-      <button type="button" class="admin-profile-camera-back" onClick={onBack}><ChevronRight size={17}/> Back to Dashboard</button>
-      <h1><Camera size={22}/> Camera module</h1>
-      <p>Offline previews for demo machines</p>
+      <button type="button" class="admin-profile-camera-back" onClick={selectedPlant?()=>setSelectedPlantId(null):onBack}><ChevronRight size={17}/>{selectedPlant?'All plants':'Back to Dashboard'}</button>
+      <h1><Camera size={22}/>{selectedPlant?selectedPlant.name+' cameras':'Camera module'}</h1>
+      {!selectedPlant && <p>Select a plant to view its cameras</p>}
     </div>
-    <div class="admin-profile-camera-plants">
-      {adminDemoData.plants.map(plant=><section class="admin-profile-camera-plant" key={plant.id}>
-        <div class="admin-profile-camera-plant-head">
-          <img src={plant.image} alt={plant.client+' logo'} loading="lazy"/>
-          <div><h2>{plant.name}</h2><small>{plant.client}</small></div>
-        </div>
-        <div class="admin-profile-camera-grid">
-          {plant.machines.map(m=><article class="admin-profile-camera-tile" key={m.id}>
-            <div class="admin-profile-camera-preview"><Camera size={26}/><strong>No camera signal</strong></div>
-            <div class="admin-profile-camera-tile-footer"><span>{m.name}</span><small>Offline</small></div>
-          </article>)}
-        </div>
-      </section>)}
-    </div>
+    {!selectedPlant ? <div class="admin-profile-camera-picker">
+      {adminDemoData.plants.map(plant=><button key={plant.id} type="button" class="admin-profile-camera-choice" onClick={()=>setSelectedPlantId(plant.id)} aria-label={'View cameras for '+plant.name}>
+        <img src={plant.image} alt={plant.client+' logo'} loading="lazy"/>
+        <span><strong>{plant.name}</strong><small>{plant.client} · {plant.machines.length} cameras</small></span>
+        <ChevronRight size={20}/>
+      </button>)}
+    </div> : <section class="admin-profile-camera-plant">
+      <div class="admin-profile-camera-plant-head">
+        <img src={selectedPlant.image} alt={selectedPlant.client+' logo'} loading="lazy"/>
+        <div><h2>{selectedPlant.name}</h2><small>{selectedPlant.client}</small></div>
+      </div>
+      <div class="admin-profile-camera-grid">
+        {selectedPlant.machines.map(m=><article class="admin-profile-camera-tile" key={m.id}>
+          <div class="admin-profile-camera-preview"><Camera size={26}/><strong>No camera signal</strong></div>
+          <div class="admin-profile-camera-tile-footer"><span>{m.name}</span><small>Offline</small></div>
+        </article>)}
+      </div>
+    </section>}
     <p class="admin-profile-camera-notice">Demo preview only. No live video or AI detection connected.</p>
   </section>;
 }
