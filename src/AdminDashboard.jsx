@@ -271,15 +271,15 @@ function MachinePage({plant,machine,onBack,openMachine}) {
     <Alerts openMachine={openMachine} machineId={machine.id}/>
   </>;
 }
-export default function AdminDashboard({view='dashboard'}) {
+export default function AdminDashboard({view='dashboard',onPlantSelected}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
   const [homePanel,setHomePanel]=useState('home');
   const [statusFilter,setStatusFilter]=useState(null);
   const plant=plants.find(p=>p.id===plantId);
   const machine=plant?.machines.find(m=>m.id===machineId);
-  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);};
-  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);};
+  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);onPlantSelected?.(id);};
+  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);onPlantSelected?.(pid);};
   const navigateHome=key=>{setPlantId(null);setMachineId(null);setStatusFilter(null);setHomePanel(key);};
   const backToHome=()=>navigateHome('home');
   return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
