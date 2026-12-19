@@ -1103,3 +1103,31 @@
  .dash-v3 .dash-plant-filter-fields{gap:7px;}
  .dash-v3 .dash-plant-filter-fields select{font-size:10px;padding:7px 4px;}
 }
+
+
+/* Filter entry point stays visible above the plant directory, even when folded. */
+.dash-v3 .dash-directory-top {
+ display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;
+}
+.dash-v3 .dash-filter-toggle {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;
+ min-height:42px;padding:9px 12px;border-radius:11px;border:1px solid #d7a915;
+ color:#28220f;background:#ffd641;cursor:pointer;font-size:12px;font-weight:750;
+}
+.dash-v3 .dash-filter-count {
+ display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+ padding:0 4px;border-radius:50px;background:#28220f;color:#ffe36b;font-size:10px;
+}
+.dash-v3 .dash-filter-summary {
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+ color:var(--admin-muted);font-size:11px;
+}
+.dash-v3 .dash-filter-summary>button {
+ color:var(--admin-text);background:var(--admin-panel);border:1px solid var(--admin-border);
+ border-radius:7px;padding:7px 9px;cursor:pointer;font-size:11px;
+}
+@media(max-width:355px) {
+ .dash-v3 .dash-directory-top {gap:6px;}
+ .dash-v3 .dash-directory-top h1 {font-size:21px;}
+ .dash-v3 .dash-filter-toggle {padding:8px 9px;}
+}

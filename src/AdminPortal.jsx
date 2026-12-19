@@ -209,6 +209,7 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
         {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
       </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
     </section>
+    {DEMO_MODE && <section class="admin-panel"><div class="admin-panel-heading"><div><h3>App build</h3><p>Admin demo · Git revision</p></div></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>}
     <div class="admin-info"><LockKeyhole size={19}/><p>{DEMO_MODE ? 'Demo user records stay on this phone only. Passwords are not saved or used for sign-in. Live admin accounts require the secure AWS backend.' : 'Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here.'}</p></div>
   </>;
 }

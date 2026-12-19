@@ -73,13 +73,21 @@ function PlantCards({openPlant,compact=false,items=plants}) {
   </section>;
 }
 function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilter,setMachineFilter,plantSearch,setPlantSearch,mapInfoOpen,setMapInfoOpen}) {
+  const [filtersOpen,setFiltersOpen]=useState(true);
   const districts=[...new Set(plants.map(p=>p.district).filter(Boolean))].sort();
   const types=[...new Set(plants.flatMap(p=>p.machines.map(m=>m.type)))].sort();
   const filtered=filterAdminPlants(plants,{district:districtFilter,machineType:machineFilter,search:plantSearch});
+  const activeCount=Number(districtFilter!=='all')+Number(machineFilter!=='all')+Number(Boolean(plantSearch.trim()));
   const reset=()=>{setDistrictFilter('all');setMachineFilter('all');setPlantSearch('');};
   return <>
-    <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
-    <section class="dash-section dash-plant-filters">
+    <div class="dash-directory-top">
+      <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
+      <button type="button" class="dash-filter-toggle" aria-label="Toggle plant filters"
+        aria-expanded={filtersOpen} aria-controls="plant-filter-controls" onClick={()=>setFiltersOpen(open=>!open)}>
+        <SlidersHorizontal size={17}/> Filters{activeCount>0&&<span class="dash-filter-count">{activeCount}</span>}
+      </button>
+    </div>
+    {filtersOpen && <section id="plant-filter-controls" class="dash-section dash-plant-filters" aria-label="Plant filters">
       <div class="dash-plant-filter-head">
         <h2><SlidersHorizontal size={18}/> Filter plants</h2>
         <button type="button" onClick={reset}>Reset</button>
@@ -89,14 +97,14 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
           placeholder="Search plant, client or machine" aria-label="Search plants"/>
       </label>
       <div class="dash-plant-filter-fields">
-        <label><span><MapPin size={14}/> District</span>
-          <select value={districtFilter} onChange={e=>setDistrictFilter(e.currentTarget.value)}>
+        <label><span><MapPin size={14}/> Location / District</span>
+          <select aria-label="Location / District" value={districtFilter} onChange={e=>setDistrictFilter(e.currentTarget.value)}>
             <option value="all">All districts</option>
             {districts.map(d=><option key={d} value={d}>{d}</option>)}
           </select>
         </label>
         <label><span><Gauge size={14}/> Machine type</span>
-          <select value={machineFilter} onChange={e=>setMachineFilter(e.currentTarget.value)}>
+          <select aria-label="Machine type" value={machineFilter} onChange={e=>setMachineFilter(e.currentTarget.value)}>
             <option value="all">All machine types</option>
             {types.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
@@ -114,7 +122,8 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
         <p>District filters use fictional demo assignments. Exact coordinates and live tracking require an authorized plant location integration.</p>
       </div>}
       <p class="dash-plant-filter-note">Sample district assignments only — not verified real plant locations.</p>
-    </section>
+    </section>}
+    {!filtersOpen&&activeCount>0&&<div class="dash-filter-summary" role="status"><span>{filtered.length} of {plants.length} plants match</span><button type="button" onClick={reset}>Clear filters</button></div>}
     <PlantCards openPlant={openPlant} compact items={filtered}/>
   </>;
 }

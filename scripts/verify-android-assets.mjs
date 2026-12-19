@@ -24,7 +24,7 @@ async function verify() {
   }
   const javascript = files.filter(file => file.endsWith('.js'));
   const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
-  for (const label of ['Filter plants', 'All districts', 'All machine types']) {
+  for (const label of ['Toggle plant filters', 'Filter plants', 'All districts', 'All machine types']) {
     if (!content.includes(label)) {
       throw new Error(`The web build is missing the Plants filter UI (${label}). Pull the latest demo branch and rebuild.`);
     }
