@@ -1,7 +1,8 @@
 // Talks to the backend. With no VITE_API_URL the app runs as a demo with sample data.
 import { useEffect, useState } from 'preact/hooks';
-import { alerts, live, machine, reasons, status } from './data';
+import { alerts, live, machine, reasons, status, resetLiveState } from './data';
 import { setRange } from './reportData';
+import { applyCloudData } from './cloudMapper';
 
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -9,38 +10,54 @@ let token = null;
 let onExpired = () => {};
 
 const storage = {
-  get: () => { try { return localStorage.getItem('token'); } catch { return null; } },
-  set: (value) => { try { value ? localStorage.setItem('token', value) : localStorage.removeItem('token'); } catch { /* ignore */ } },
+  // A saved bearer belongs only to the backend that issued it. Rebuilding
+  // against a different origin requires a fresh login rather than reusing it.
+  get: () => { try { return localStorage.getItem('jawai-token-origin') === API_URL ? localStorage.getItem('token') : null; } catch { return null; } },
+  set: (value) => { try {
+    if (value) {
+      localStorage.setItem('token', value);
+      localStorage.setItem('jawai-token-origin', API_URL);
+    } else {
+      localStorage.removeItem('token');
+      localStorage.removeItem('jawai-token-origin');
+    }
+  } catch { /* storage unavailable */ } },
 };
 
 export const hasSession = () => Boolean((token ||= storage.get()));
-export const clearSession = () => { token = null; storage.set(null); };
+export const clearSession = () => { token = null; storage.set(null); resetLiveState(); setFrame(null); };
 export const setExpiredHandler = (handler) => { onExpired = handler; };
 
 async function request(path, options = {}) {
+  const session = token;
   let reply;
   try {
     reply = await fetch(`${API_URL}${path}`, {
       ...options,
       headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(options.body && { 'Content-Type': 'application/json' }) },
-      signal: AbortSignal.timeout(6000),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(6000)]) : AbortSignal.timeout(6000),
     });
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
     throw new Error('Cannot reach the server. Check the Wi-Fi and the server address.');
   }
-  if (reply.status === 401 && token) onExpired();
+  if (reply.status === 401 && session && session === token) onExpired();
   if (!reply.ok) {
     const detail = await reply.json().then((b) => b.detail).catch(() => null);
-    throw new Error(typeof detail === 'string' ? detail : `Server error ${reply.status}`);
+    const error = new Error(typeof detail === 'string' ? detail : `Server error ${reply.status}`);
+    error.status = reply.status;
+    throw error;
   }
   return reply;
 }
 
 export async function login(username, password, remember) {
-  token = null;
+  clearSession();
   const reply = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password, remember }) });
   const body = await reply.json();
+  if (!body.token || !body.user) throw new Error('Invalid login response. Check the original user-app backend URL.');
   token = body.token;
+  status.role = body.role ?? null;
   storage.set(remember ? token : null);
   return body.user;
 }
@@ -53,26 +70,85 @@ export async function saveSettings(values) {
   await refresh();
 }
 
-function applySnapshot(data) {
+export function isCloudSnapshot(source) {
+  return Boolean(source && typeof source.gateway_online === 'boolean' &&
+    source.data && typeof source.data === 'object' && !Array.isArray(source.data));
+}
+
+function applyCloud(source, role, fromSocket) {
+  if (!isCloudSnapshot(source)) throw new Error('Unexpected factory cloud response. Check the user-app backend URL.');
+  applyCloudData(source);
+  status.role = role ?? status.role;
+  if (!source.available && !source.data.live?.success) {
+    status.error = 'Waiting for factory data. Check the plant PC cloud gateway.';
+  }
+  // REST does not carry JPEG frames. Only the authenticated WebSocket can display them.
+  status.online.camera = source.gateway_online === true && source.camera_online === true && (fromSocket || frameUrl != null);
+  if (!status.online.camera) setFrame(null);
+}
+
+export function applySnapshot(data) {
+  if (data?.source) {
+    applyCloud(data.source, data.role, true);
+    return 'cloud';
+  }
+  if (!data || !data.live || !data.machine || !Array.isArray(data.alerts) ||
+      !Array.isArray(data.reasons) || typeof data.online?.plc !== 'boolean') {
+    throw new Error('Incompatible backend data. Use the original user-app server, not the multi-plant admin API.');
+  }
+  // Do not replace a previously received cloud snapshot with the unrelated
+  // legacy engine when the cloud source is temporarily absent.
+  if (status.cloudMode) return 'legacy-skipped';
+  if (data.simulated === true) {
+    throw new Error('Server returned simulator data. Waiting for real factory cloud telemetry.');
+  }
   Object.assign(live, data.live);
   Object.assign(machine, data.machine);
   alerts.splice(0, alerts.length, ...data.alerts.map((a) => [a.time, a.name, a.type, a.id]));
   reasons.splice(0, reasons.length, ...data.reasons);
-  Object.assign(status, { online: data.online, simulated: data.simulated, role: data.role, error: '' });
-  setRange(data.today, data.firstDay);
+  Object.assign(status, { online: data.online, simulated: false, role: data.role, error: '' });
+  if (data.today && data.firstDay) setRange(data.today, data.firstDay);
   if (!data.online.camera) setFrame(null);
+  return 'legacy';
 }
 
-// One-off fetch (used after saving limits; the server also pushes new data every 2 seconds).
-export async function refresh() {
-  applySnapshot(await (await request('/api/live')).json());
+// Request only this account's server-authorized original plant endpoint.
+// A 403 is not bypassed; a legacy server without the route may supply /api/live.
+export async function refresh(signal) {
+  if (!token) throw new Error('Sign in to load factory data.');
+  try {
+    const source = await (await request('/api/cloud/latest', {signal})).json();
+    if (signal?.aborted || !token) return 'cancelled';
+    applyCloud(source, status.role, false);
+    return 'cloud';
+  } catch (error) {
+    if (signal?.aborted || !token || error.status === 401) throw error;
+    if (error.status !== 404 && error.status !== 403) throw error;
+    const data = await (await request('/api/live', {signal})).json();
+    if (signal?.aborted || !token) return 'cancelled';
+    const kind = applySnapshot(data);
+    if (kind !== 'cloud') status.error = error.status === 403 ? 'Factory cloud access is not assigned to this account.' : 'Factory cloud endpoint unavailable; showing legacy telemetry.';
+    if (kind === 'legacy-skipped') throw new Error('Factory cloud data unavailable.');
+    return kind;
+  }
+}
+
+export function markTransportOffline(message) {
+  // Keep historical totals and a known status; never present them as fresh.
+  Object.assign(live, { running: null, hz: null, amps: null, mode: null, feeder: null, confidence: null, since: '--:--' });
+  status.online = { plc: false, ai: false, camera: false };
+  status.siteOnline = false;
+  status.machineDataStale = true;
+  status.vfdHardwareConnected = false;
+  status.error = message;
+  setFrame(null);
 }
 
 // The newest camera picture, shared by every screen that shows it.
 const frameListeners = new Set();
 let frameUrl = null;
 function setFrame(url) {
-  if (frameUrl) URL.revokeObjectURL(frameUrl);
+  if (frameUrl) setTimeout(() => URL.revokeObjectURL(frameUrl), 1000);
   frameUrl = url;
   frameListeners.forEach((listener) => listener(url));
 }
@@ -82,63 +158,97 @@ function setFrame(url) {
 export function useLiveData(active) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    if (!API_URL || !active) return undefined;
+    if (!API_URL || !active || !token) return undefined;
     let stopped = false;
-    let current = 0;
-    let retry = 0;
-    let timer;
-    let watchdog;
-    let socket;
-
+    let current = 0, retry = 0;
+    let timer, watchdog, socket, pollTimer, pollController;
+    let lastCloudSocket = 0, lastRest = 0, lastValidSocket = 0;
+    const update = () => { if (!stopped) setVersion(v => v + 1); };
+    const stillFresh = at => at > 0 && Date.now() - at < 8000;
     const lost = (message) => {
-      current += 1; // ignore anything the old connection still says
-      clearTimeout(watchdog);
-      try { socket?.close(); } catch { /* already closed */ }
-      // Never keep showing old values as if they were live.
-      Object.assign(live, { running: null, hz: null, amps: null, mode: null, feeder: null, confidence: null, since: '--:--' });
-      Object.assign(status, { online: { plc: false, ai: false, camera: false }, error: message });
-      setFrame(null);
-      setVersion((v) => v + 1);
-      timer = setTimeout(connect, Math.min(1000 * 2 ** retry, 15000));
-      retry += 1;
-    };
-
-    function connect() {
       if (stopped) return;
       current += 1;
-      const id = current;
-      socket = new WebSocket(`${API_URL.replace(/^http/, 'ws')}/ws/app`);
+      clearTimeout(watchdog);
+      try { socket?.close(); } catch { /* already closed */ }
+      lastCloudSocket = 0; lastValidSocket = 0;
+      setFrame(null);
+      status.online.camera = false;
+      if (!stillFresh(lastRest)) markTransportOffline(message);
+      update();
+      clearTimeout(timer);
+      timer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000));
+    };
+
+    // A working HTTPS telemetry route keeps the dashboard updated even when
+    // the device/network/proxy blocks WebSocket upgrade.
+    async function poll() {
+      if (stopped || !token) return;
+      if (!stillFresh(lastCloudSocket)) {
+        const controller = new AbortController();
+        pollController = controller;
+        try {
+          const kind = await refresh(controller.signal);
+          if (stopped) return;
+          if (!controller.signal.aborted && kind !== 'cancelled') { lastRest = Date.now(); update(); }
+        } catch (error) {
+          if (!stopped && !controller.signal.aborted && token && !stillFresh(lastValidSocket)) {
+            markTransportOffline(error.message || 'Cannot reach factory cloud API.');
+            update();
+          }
+        }
+      }
+      if (!stopped && token) pollTimer = setTimeout(poll, 5000);
+    }
+
+    function connect() {
+      if (stopped || !token) return;
+      const id = ++current;
+      try { socket = new WebSocket(API_URL.replace(/^http/, 'ws') + '/ws/app'); }
+      catch { lost('WebSocket unavailable. Retrying factory API.'); return; }
       const arm = () => {
         clearTimeout(watchdog);
-        watchdog = setTimeout(() => id === current && lost('No data from the server. Reconnecting...'), 8000);
+        watchdog = setTimeout(() => id === current && lost('No WebSocket data. Retrying factory API.'), 8000);
       };
       arm();
-      socket.onopen = () => socket.send(JSON.stringify({ token }));
-      socket.onmessage = (event) => {
-        if (id !== current) return;
-        retry = 0;
-        arm();
-        if (typeof event.data === 'string') {
-          applySnapshot(JSON.parse(event.data));
-          setVersion((v) => v + 1);
-        } else {
-          setFrame(URL.createObjectURL(event.data));
+      socket.onopen = () => { if (id === current && !stopped) socket.send(JSON.stringify({token})); };
+      socket.onmessage = event => {
+        if (id !== current || stopped) return;
+        try {
+          if (typeof event.data === 'string') {
+            const kind = applySnapshot(JSON.parse(event.data));
+            if (kind === 'cloud') {
+              lastCloudSocket = Date.now();
+              // A newer socket snapshot wins over an outstanding HTTP fetch.
+              pollController?.abort();
+            }
+            if (kind !== 'legacy-skipped') lastValidSocket = Date.now();
+            retry = 0;
+            arm();
+            update();
+          } else {
+            setFrame(URL.createObjectURL(event.data));
+          }
+        } catch (error) {
+          // A different API schema is not a successful telemetry refresh.
+          lost(error.message || 'Invalid telemetry response.');
         }
       };
-      socket.onclose = (event) => {
-        if (id !== current) return;
-        if (event.code === 4401) { current += 1; clearTimeout(watchdog); onExpired(); return; }
-        lost('Cannot reach the server. Reconnecting...');
+      socket.onclose = event => {
+        if (id !== current || stopped) return;
+        if (event.code === 4401) { current++; clearTimeout(watchdog); onExpired(); return; }
+        lost('WebSocket disconnected. Retrying factory API.');
       };
     }
 
+    status.error = 'Connecting to factory cloud…';
     connect();
+    poll();
     return () => {
       stopped = true;
-      current += 1;
-      clearTimeout(timer);
-      clearTimeout(watchdog);
-      try { socket?.close(); } catch { /* already closed */ }
+      current++;
+      clearTimeout(timer); clearTimeout(watchdog); clearTimeout(pollTimer);
+      pollController?.abort();
+      try { socket?.close(); } catch {}
     };
   }, [active]);
   return version;

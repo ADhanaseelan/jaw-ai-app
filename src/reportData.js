@@ -2,9 +2,17 @@
 // getReport() and the Reports screen can stay as they are.
 // In live mode setRange() moves these to the server's dates.
 const live = Boolean(import.meta.env.VITE_API_URL);
-const deviceDay = new Date().toLocaleDateString('en-CA');
+// Use stable local YYYY-MM-DD, including in Android WebView locales that don't
+// produce ISO dates with toLocaleDateString('en-CA').
+const dateToLocalISO = (date) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, '0'),
+  String(date.getDate()).padStart(2, '0')
+].join('-');
+const deviceDay = dateToLocalISO(new Date());
+const defaultStart = dateToLocalISO(new Date(Date.now() - 365 * 86400000));
 export let TODAY = live ? deviceDay : '2026-12-14';
-export let FIRST_DAY = live ? deviceDay : '2026-09-16';
+export let FIRST_DAY = live ? defaultStart : '2026-09-16';
 
 const DAY_TARGET = 1200;
 const HOUR_TARGET = 150;
@@ -53,6 +61,9 @@ const listMonths = () => [...new Set(daysBetween(FIRST_DAY, TODAY).map((d) => d.
 export let months = listMonths();
 
 export function setRange(today, firstDay) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today || '') ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(firstDay || '') ||
+      firstDay > today) return;
   if (today === TODAY && firstDay === FIRST_DAY) return;
   TODAY = today;
   FIRST_DAY = firstDay;
@@ -74,6 +85,7 @@ export function describe(mode, { day, month, from, to }) {
 
 // Adds the server's rows (live mode) to the description of the chosen dates.
 export function fromServer(choice, data) {
+  if (!data || !Array.isArray(data.rows) || !data.totals || !Array.isArray(data.reasons)) throw new Error('Report data is unavailable for this period.');
   const rows = data.rows.map((r) => ({ ...r, label: choice.mode === 'Day' ? r.key : short(r.key) }));
   return { ...choice, rows, totals: data.totals, reasons: data.reasons };
 }

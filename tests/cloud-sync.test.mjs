@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+
+test('authenticated REST and WebSocket snapshots use the original source fields, preserve stale state and isolate sessions', async () => {
+  process.env.VITE_API_URL = 'https://factory-test.invalid';
+  const server = await createServer({server:{middlewareMode:true},appType:'custom',optimizeDeps:{noDiscovery:true},logLevel:'silent'});
+  let forbidden = false;
+  const requests = [];
+  globalThis.localStorage = {getItem:()=>null,setItem(){},removeItem(){}};
+  const dataset = data => ({success:true,data});
+  const source = {available:true,gateway_online:true,camera_online:false,last_synced:new Date().toISOString(),age_seconds:6,data:{
+    live:dataset({connection:{online:true},crusher:{status:'RUNNING'},vfd:{commandHz:43,manualHz:43}}),
+    analytics:dataset({runtimeAvailable:true,runtimeSec:2123,downtimeAvailable:true,downtimeSec:4107,productionAvailable:true,outputT:40.4}),
+    oee:dataset({availability_pct:34,performance_pct:45,quality_pct:100,oee_pct:15}),
+    vfd:dataset({connected:false})
+  }};
+  const simulated = {live:{},machine:{},online:{plc:true},alerts:[],reasons:[],simulated:true};
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url,opts) => {
+    requests.push({url,auth:opts.headers?.Authorization});
+    if(url.endsWith('/api/auth/login')) return Response.json({token:'test-token',user:'admin',role:'admin'});
+    if(url.endsWith('/api/cloud/latest')) return forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
+    if(url.endsWith('/api/live')) return Response.json({plants:[]});
+    throw Error('Unexpected request');
+  };
+  try {
+    const api=await server.ssrLoadModule('/src/api.js');
+    const {live,status,alerts}=await server.ssrLoadModule('/src/data.js');
+    assert.equal(api.API_URL,'https://factory-test.invalid');
+    await api.login('admin','test-password',false);
+    assert.throws(()=>api.applySnapshot(simulated),/simulator/);
+    assert.equal(await api.refresh(),'cloud');
+    assert.equal(requests.at(-1).auth,'Bearer test-token');
+    assert.equal(live.runtime,'00:35:23');
+    assert.equal(live.downtime,'01:08:27');
+    assert.equal(live.manualHz,43);
+    assert.equal(live.tonnes,40.4);
+    assert.equal(status.siteOnline,true);
+    assert.equal(api.applySnapshot({source,role:'admin'}),'cloud');
+    assert.equal(api.applySnapshot(simulated),'legacy-skipped');
+    api.markTransportOffline('Network interrupted');
+    assert.equal(status.siteOnline,false);
+    assert.equal(status.machineDataStale,true);
+    assert.equal(live.crusherState,'RUNNING');
+    assert.equal(live.tonnes,40.4);
+    assert.equal(live.hz,null);
+    assert.throws(()=>api.applySnapshot({type:'snapshot',data:{plants:[]}}),/Incompatible backend/);
+    forbidden=true;
+    await assert.rejects(api.refresh(),/Incompatible backend/);
+    api.clearSession();
+    assert.equal(live.tonnes,null);
+    assert.equal(status.cloudMode,false);
+    assert.equal(alerts.length,0);
+  } finally { globalThis.fetch=originalFetch;delete process.env.VITE_API_URL;await server.close(); }
+});

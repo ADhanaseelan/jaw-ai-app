@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-preact';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, ChevronLeft, ChevronRight } from 'lucide-preact';
 import { Screen, Metric } from './screens';
 import LineChart from './LineChart';
 import { describe, fromServer, sampleReport, months, TODAY, FIRST_DAY } from './reportData';
-import { reasons, isSample } from './data';
+import { reasons, isSample, status } from './data';
 import { getReportData } from './api';
 import { downloadReport } from './report';
 
@@ -38,12 +38,18 @@ function useReport(mode, params) {
   if (!choice) return { report: null, message: 'invalid' };
   if (result.key !== key) return { report: null, message: 'Loading report...' };
   if (result.error) return { report: null, message: result.error };
-  return { report: fromServer(choice, result.data), message: '' };
+  try {
+    return { report: fromServer(choice, result.data), message: '' };
+  } catch (error) {
+    return { report: null, message: error?.message || 'Report unavailable.' };
+  }
 }
 
 const DateField = ({ label, value, onChange }) => (
   <label class="date">{label}
-    <input type="date" min={FIRST_DAY} max={TODAY} value={value} onInput={(e) => onChange(e.currentTarget.value)} />
+    <input type="date" min={FIRST_DAY} max={TODAY} value={value}
+      onInput={(e) => { if (e.currentTarget.value) onChange(e.currentTarget.value); }}
+      onChange={(e) => { if (e.currentTarget.value) onChange(e.currentTarget.value); }} />
   </label>
 );
 
@@ -51,11 +57,22 @@ export default function Reports() {
   const [mode, setMode] = useState('Day');
   const [view, setView] = useState('Graph');
   const [day, setDay] = useState(TODAY);
+  const moveDay = (diff) => {
+    const [year, month, date] = day.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1, date + diff)).toISOString().slice(0, 10);
+    if (next >= FIRST_DAY && next <= TODAY) setDay(next);
+  };
   const [month, setMonth] = useState(TODAY.slice(0, 7));
   const [from, setFrom] = useState(() => (`${TODAY.slice(0, 7)}-01` < FIRST_DAY ? FIRST_DAY : `${TODAY.slice(0, 7)}-01`));
   const [to, setTo] = useState(TODAY);
+  // Read selected dates only AFTER their state hooks initialize. Earlier ordering
+  // crashed Month and Custom tabs with a temporal-dead-zone ReferenceError.
+  const periodNote = mode === 'Day' ? (day === TODAY ? 'today' : day)
+    : mode === 'Month' ? (months.find(m => m.value === month)?.label || month)
+    : `${from} to ${to}`;
   const [sort, setSort] = useState({ by: 'key', up: true });
   const [error, setError] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
 
   const { report, message } = useReport(mode, { day, month, from, to });
   const sorted = report && [...report.rows].sort((a, b) => {
@@ -63,11 +80,20 @@ export default function Reports() {
     return sort.up ? order : -order;
   });
 
-  const download = () => {
+  const [downloading, setDownloading] = useState(false);
+  const download = async () => {
+    if (!report || downloading) return;
+    setDownloading(true);
     setError('');
-    downloadReport(report, sorted).catch((e) => {
-      if (!/cancel/i.test(e?.message)) setError('Could not create the report. Try again.');
-    });
+    setDownloadMessage('');
+    try {
+      const destination = await downloadReport(report, sorted);
+      setDownloadMessage(`PDF saved: ${destination}`);
+    } catch (e) {
+      setError(e?.message || 'Could not save or open the PDF.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const header = (by, label) => {
@@ -85,12 +111,16 @@ export default function Reports() {
       <Tabs items={['Day', 'Month', 'Custom']} value={mode} onChange={setMode} />
 
       <div class="card">
-        {mode === 'Day' && <DateField label="Date" value={day} onChange={setDay} />}
+        {mode === 'Day' && <div class="day-navigation">
+          <button type="button" class="tab day-arrow" aria-label="Previous day" onClick={() => moveDay(-1)} disabled={day <= FIRST_DAY}><ChevronLeft size={20} /></button>
+          <DateField label="Date" value={day} onChange={setDay} />
+          <button type="button" class="tab day-arrow" aria-label="Next day" onClick={() => moveDay(1)} disabled={day >= TODAY}><ChevronRight size={20} /></button>
+        </div>}
         {mode === 'Month' && (
           <label class="date">Month
-            <select value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
-              {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <input type="month" min={FIRST_DAY.slice(0, 7)} max={TODAY.slice(0, 7)}
+              value={month} onInput={(e) => { if (e.currentTarget.value) setMonth(e.currentTarget.value); }}
+              onChange={(e) => { if (e.currentTarget.value) setMonth(e.currentTarget.value); }} />
           </label>
         )}
         {mode === 'Custom' && (
@@ -108,9 +138,9 @@ export default function Reports() {
       ) : (
         <>
           <div class="grid3">
-            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note="total" />
-            <Metric label="Runtime" value={report.totals.run} unit="h" note="total" />
-            <Metric label="Downtime" value={report.totals.down} unit="h" note="total" />
+            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note={periodNote} />
+            <Metric label="Runtime" value={report.totals.run} unit="h" note={periodNote} />
+            <Metric label="Downtime" value={report.totals.down} unit="h" note={periodNote} />
           </div>
 
           <Tabs small items={['Graph', 'List']} value={view} onChange={setView} />
@@ -147,8 +177,10 @@ export default function Reports() {
             </div>
           )}
 
+          {status.cloudMode && <p class="muted">These reports use the existing server report endpoint. Historical factory telemetry is not yet confirmed; displayed figures must not be treated as verified production data.</p>}
           {error && <p class="bad" role="alert">{error}</p>}
-          <button type="button" class="dark" onClick={download}><Download size={18} aria-hidden="true" /> Download report (PDF)</button>
+          {downloadMessage && <p class="download-success" role="status">{downloadMessage}</p>}
+          <button type="button" class="dark" onClick={download} disabled={downloading}><Download size={18} aria-hidden="true" /> {downloading ? 'Preparing PDF…' : 'Download & Open PDF'}</button>
         </>
       )}
     </Screen>
