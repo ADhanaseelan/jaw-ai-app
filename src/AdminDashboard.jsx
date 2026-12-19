@@ -220,11 +220,11 @@ function StatusDialog({state,onClose,openMachine}) {
     </section>
   </div>;
 }
-function PlantPage({plant,onBack,openMachine,onOpenCameras}) {
+function PlantPage({plant,onBack,openMachine}) {
   return <>
     <Back onClick={onBack}>All plants</Back>
     <div class="dash-page-title"><h1>{plant.name}</h1></div>
-    <div class="dash-plant-detail-hero"><button type="button" class="dash-plant-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"Open "+plant.name+" camera module"} title="View plant cameras"><PlantArt plant={plant}/></button><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
+    <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
     <section class="dash-section"><SectionHeading title="Machine list" icon={HardDrive}/>
       <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
         <span class="dash-machine-symbol"><Activity size={20}/></span>
@@ -236,13 +236,13 @@ function PlantPage({plant,onBack,openMachine,onOpenCameras}) {
 function DetailRow({label,v}) {
   return <div class="dash-detail-row"><span>{label}</span><b>{v}</b></div>;
 }
-function MachinePage({plant,machine,onBack,openMachine,onOpenCameras}) {
+function MachinePage({plant,machine,onBack,onOpenCamera}) {
   const state = stateLabel(machine.state);
   return <>
     <Back onClick={onBack}>{plant.name} / Machines</Back>
     <div class="dash-machine-booking">
       <div class="dash-machine-booking-top">
-        <button type="button" class="dash-machine-logo-action" onClick={()=>onOpenCameras?.(plant.id)} aria-label={"View cameras for "+plant.name} title="Tap logo to view cameras"><img src={plant.image} alt={plant.client+' logo'}/><span class="dash-camera-logo-cue" aria-hidden="true"><Camera size={13}/></span></button>
+        <button type="button" class="dash-machine-logo-action" onClick={onOpenCamera} aria-label={"View "+machine.name+" camera"} title="Tap logo to view this machine camera"><img src={plant.image} alt={plant.client+' logo'}/><span class="dash-camera-logo-cue" aria-hidden="true"><Camera size={13}/></span></button>
         <div class="dash-machine-booking-heading"><span>MACHINE DETAILS</span><h1>{machine.name}</h1><p>{plant.client} · {plant.name} · {machine.type}</p></div>
         <StateBadge state={machine.state}/>
       </div>
@@ -271,20 +271,42 @@ function MachinePage({plant,machine,onBack,openMachine,onOpenCameras}) {
     <Alerts openMachine={openMachine} machineId={machine.id}/>
   </>;
 }
-export default function AdminDashboard({view='dashboard',onPlantSelected,onOpenPlantCameras}) {
+function MachineCameraPage({plant,machine,onBack}) {
+  return <>
+    <Back onClick={onBack}>{machine.name} / Details</Back>
+    <section class="dash-section dash-machine-camera-page" aria-label={machine.name+' camera'}>
+      <div class="dash-machine-camera-heading">
+        <img src={plant.image} alt={plant.client+' logo'}/>
+        <div><span class="dash-eyebrow">{plant.client} · {plant.name}</span>
+          <h1>{machine.name}</h1>
+          <p>Machine camera</p>
+        </div>
+      </div>
+      <div class="dash-machine-camera-preview">
+        <Camera size={34}/>
+        <strong>No camera signal</strong>
+        <span>Offline</span>
+      </div>
+      <p class="dash-machine-camera-note">Demo preview only. Live camera is not connected.</p>
+    </section>
+  </>;
+}
+export default function AdminDashboard({view='dashboard'}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
+  const [cameraVisible,setCameraVisible]=useState(false);
   const [homePanel,setHomePanel]=useState('home');
   const [statusFilter,setStatusFilter]=useState(null);
   const plant=plants.find(p=>p.id===plantId);
   const machine=plant?.machines.find(m=>m.id===machineId);
-  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);onPlantSelected?.(id);};
-  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);onPlantSelected?.(pid);};
+  const openPlant=id=>{setStatusFilter(null);setPlantId(id);setMachineId(null);setCameraVisible(false);};
+  const openMachine=(pid,mid)=>{setStatusFilter(null);setPlantId(pid);setMachineId(mid);setCameraVisible(false);};
   const navigateHome=key=>{setPlantId(null);setMachineId(null);setStatusFilter(null);setHomePanel(key);};
   const backToHome=()=>navigateHome('home');
   return <div class={'dash-root dash-v3 '+(view==='plants'?'dash-plant-directory':'')}>
-    {plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>setMachineId(null)} openMachine={openMachine} onOpenCameras={onOpenPlantCameras}/>
-      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine} onOpenCameras={onOpenPlantCameras}/>
+    {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={()=>setCameraVisible(false)}/>
+      : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>{setMachineId(null);setCameraVisible(false);}} onOpenCamera={()=>setCameraVisible(true)}/>
+      : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
       : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Plant details</h1></div><PlantCards openPlant={openPlant} compact/></>
