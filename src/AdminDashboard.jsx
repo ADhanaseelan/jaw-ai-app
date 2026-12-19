@@ -282,12 +282,16 @@ function MachineCameraPage({plant,machine,onBack}) {
           <p>Machine camera</p>
         </div>
       </div>
+      <div class="dash-machine-camera-identity">
+        <span><Camera size={15}/> {machine.cameraId || machine.id}</span>
+        <span>{plant.name} · {machine.name}</span>
+      </div>
       <div class="dash-machine-camera-preview">
         <Camera size={34}/>
-        <strong>No camera signal</strong>
+        <strong>{machine.name} — No camera signal</strong>
         <span>Offline</span>
       </div>
-      <p class="dash-machine-camera-note">Demo preview only. Live camera is not connected.</p>
+      <p class="dash-machine-camera-note">Only this machine's camera is shown. Demo preview only; live camera is not connected.</p>
     </section>
   </>;
 }
