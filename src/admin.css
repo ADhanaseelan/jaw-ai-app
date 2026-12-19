@@ -759,3 +759,52 @@
   background:#fff!important;padding:6px!important;
   border:1px solid var(--admin-border);
 }
+
+/* Offline camera module appears only after tapping the header profile icon. */
+.admin-root .admin-profile-camera-trigger{
+ display:grid;place-items:center;flex:none;width:38px;height:38px;padding:4px!important;
+ border:1px solid transparent!important;background:transparent!important;
+ border-radius:50%;color:var(--admin-text)!important;cursor:pointer;
+}
+.admin-root .admin-profile-camera-trigger:focus-visible,
+.admin-root .admin-profile-camera-trigger[aria-pressed="true"]{
+ border-color:#d5ad27!important;background:var(--admin-panel)!important;
+}
+.admin-profile-cameras{display:flex;flex-direction:column;gap:16px;max-width:100%;min-width:0;color:var(--admin-text);}
+.admin-profile-camera-head{display:flex;flex-direction:column;align-items:flex-start;gap:8px;}
+.admin-profile-camera-head h1{display:flex;align-items:center;gap:8px;font-size:23px;line-height:1.25;margin:0;}
+.admin-profile-camera-head h1 svg{color:#a78217;}
+.admin-profile-camera-head>p{color:var(--admin-muted);font-size:12px;margin:0;}
+.admin-profile-camera-back{
+ display:inline-flex;align-items:center;gap:6px;padding:10px 12px;
+ background:var(--admin-panel);color:var(--admin-text);border:1px solid var(--admin-border);
+ border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;
+}
+.admin-profile-camera-back svg{transform:rotate(180deg);}
+.admin-profile-camera-plants{display:grid;grid-template-columns:1fr;gap:13px;}
+.admin-profile-camera-plant{
+ display:flex;flex-direction:column;gap:12px;background:var(--admin-panel);
+ border:1px solid var(--admin-border);border-radius:15px;padding:13px;
+}
+.admin-profile-camera-plant-head{display:flex;align-items:center;gap:10px;min-width:0;}
+.admin-profile-camera-plant-head img{width:75px;height:55px;flex:none;object-fit:contain;background:#fff;border:1px solid var(--admin-border);border-radius:8px;padding:5px;}
+.admin-profile-camera-plant-head>div{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.admin-profile-camera-plant-head h2{font-size:16px;line-height:1.3;margin:0;}
+.admin-profile-camera-plant-head small{color:var(--admin-muted);font-size:11px;}
+.admin-profile-camera-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.admin-profile-camera-tile{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid var(--admin-border);border-radius:12px;}
+.admin-profile-camera-preview{min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:10px;background:#18242c;color:#f3f7fa;text-align:center;}
+.admin-profile-camera-preview strong{font-size:11px;}
+.admin-profile-camera-tile-footer{display:flex;align-items:flex-start;flex-direction:column;gap:6px;padding:10px;}
+.admin-profile-camera-tile-footer span{font-size:11px;font-weight:700;}
+.admin-profile-camera-tile-footer small{background:#fbe7e5;color:#a3433e;border-radius:99px;padding:4px 8px;font-size:10px;}
+:root[data-theme="dark"] .admin-profile-camera-tile-footer small{background:#522c2b;color:#ffd2d0;}
+.admin-profile-camera-notice{font-size:11px;line-height:1.5;color:var(--admin-muted);margin:0;}
+@media(min-width:850px){
+ .admin-profile-camera-plants{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:360px){
+ .admin-profile-camera-plant{padding:10px;}
+ .admin-profile-camera-grid{gap:7px;}
+ .admin-profile-camera-preview{min-height:108px;}
+}
