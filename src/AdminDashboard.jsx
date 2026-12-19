@@ -4,7 +4,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine, openSelectedCamera, backFromPlantSelection, filterAdminPlants } from './adminPlantNavigation.js';
 import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle, MapPin, SlidersHorizontal, Search, MapPinned } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
-import AdminPlantMap from './AdminPlantMap';
+import AdminPlantMap from './AdminPlantMap.jsx';
 import './admin-dashboard.css';
 
 const plants = data.plants;

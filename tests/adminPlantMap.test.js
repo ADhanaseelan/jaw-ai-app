@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { temporaryDashboardData } from '../src/adminTemporaryData.js';
 import { filterAdminPlants } from '../src/adminPlantNavigation.js';
 import {
@@ -8,6 +9,13 @@ import {
 } from '../src/adminPlantMap.js';
 
 const plants=temporaryDashboardData.plants;
+test('GPS component import is unambiguous on case-insensitive Windows filesystems',()=>{
+  const src=new URL('../src/',import.meta.url);
+  const dashboard=readFileSync(new URL('AdminDashboard.jsx',src),'utf8');
+  const component=dashboard.match(/import AdminPlantMap from ['"]\.\/(.*?)['"]/)[1];
+  assert.equal(component,'AdminPlantMap.jsx');
+  assert.deepEqual(readdirSync(src).filter(file=>file.toLowerCase()===component.toLowerCase()),['AdminPlantMap.jsx']);
+});
 const storage=()=>{
   const data=new Map();
   return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
