@@ -947,3 +947,29 @@
 @media(max-width:400px){
  .dash-v3 .dash-site-art .dash-plant-image{padding:6px!important;}
 }
+
+/* Machine details match the selected application theme, not a hardcoded charcoal card. */
+.dash-v3 .dash-machine-booking{
+  background:var(--admin-panel)!important;color:var(--admin-text)!important;
+  border:1px solid var(--admin-border)!important;
+  box-shadow:0 5px 17px rgba(18,24,30,.045);
+}
+.dash-v3 .dash-machine-booking-heading>span{color:#a78319!important;}
+.dash-v3 .dash-machine-booking-heading h1{color:var(--admin-text)!important;}
+.dash-v3 .dash-machine-booking-heading p{color:var(--admin-muted)!important;}
+.dash-v3 .dash-machine-booking-info .dash-detail-row{
+  border-color:var(--admin-border)!important;
+}
+.dash-v3 .dash-machine-booking-info .dash-detail-row>span{
+  color:var(--admin-muted)!important;
+}
+.dash-v3 .dash-machine-booking-info .dash-detail-row>b{
+  color:var(--admin-text)!important;
+}
+.dash-v3 .dash-machine-booking-foot{
+  border-color:var(--admin-border)!important;
+  color:var(--admin-muted)!important;
+}
+:root[data-theme="dark"] .dash-v3 .dash-machine-booking{
+  box-shadow:0 6px 20px rgba(0,0,0,.14);
+}
