@@ -213,12 +213,39 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   </>;
 }
 
+// Camera preview is intentionally profile-only in the standalone Admin Demo.
+// This screen does not connect to real cameras, AI or factory infrastructure.
+function ProfileCameraModule({onBack}) {
+  return <section class="admin-profile-cameras" aria-label="Camera module">
+    <div class="admin-profile-camera-head">
+      <button type="button" class="admin-profile-camera-back" onClick={onBack}><ChevronRight size={17}/> Back to Dashboard</button>
+      <h1><Camera size={22}/> Camera module</h1>
+      <p>Offline previews for demo machines</p>
+    </div>
+    <div class="admin-profile-camera-plants">
+      {adminDemoData.plants.map(plant=><section class="admin-profile-camera-plant" key={plant.id}>
+        <div class="admin-profile-camera-plant-head">
+          <img src={plant.image} alt={plant.client+' logo'} loading="lazy"/>
+          <div><h2>{plant.name}</h2><small>{plant.client}</small></div>
+        </div>
+        <div class="admin-profile-camera-grid">
+          {plant.machines.map(m=><article class="admin-profile-camera-tile" key={m.id}>
+            <div class="admin-profile-camera-preview"><Camera size={26}/><strong>No camera signal</strong></div>
+            <div class="admin-profile-camera-tile-footer"><span>{m.name}</span><small>Offline</small></div>
+          </article>)}
+        </div>
+      </section>)}
+    </div>
+    <p class="admin-profile-camera-notice">Demo preview only. No live video or AI detection connected.</p>
+  </section>;
+}
 export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
+  const [cameraOpen,setCameraOpen] = useState(false);
   const [quickOpen,setQuickOpen] = useState(false);
   const [createRequest,setCreateRequest] = useState(0);
-  const changePage = id => { setActive(id); setQuickOpen(false); };
-  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setQuickOpen(false); };
+  const changePage = id => { setActive(id); setCameraOpen(false); setQuickOpen(false); };
+  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setCameraOpen(false); setQuickOpen(false); };
   const [selectedPlant,setSelectedPlant] = useState(null);
   const [selectedMachine,setSelectedMachine] = useState(null);
   const [users,setUsers] = useState([]);
@@ -275,13 +302,15 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span>{demo ? <button type="button" class="admin-profile-camera-trigger" aria-label={cameraOpen?'Close camera module':'Open camera module'} aria-pressed={cameraOpen} onClick={()=>{setCameraOpen(v=>!v);setQuickOpen(false);}}><CircleUserRound size={28}/></button> : <CircleUserRound size={28}/>}<button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
       <main class="admin-main">
+        {cameraOpen ? <ProfileCameraModule onBack={()=>{setCameraOpen(false);setActive('dashboard');}}/> : <>
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
+        </>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
       </main>
     </div>
@@ -292,7 +321,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
         <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
       </div>}
-      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'?0:1}}>
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':cameraOpen||active==='alerts'?0:1}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
         {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
         <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
