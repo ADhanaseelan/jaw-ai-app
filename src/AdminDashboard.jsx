@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle } from 'lucide-preact';
+import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle, MapPin, SlidersHorizontal, Search, MapPinned } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
 import './admin-dashboard.css';
 
@@ -39,11 +39,11 @@ function Back({children,onClick}) {
 function Metric({label,v,note,icon:Icon}) {
   return <article class="dash-metric">{Icon && <span class="dash-metric-icon"><Icon size={17}/></span>}<span class="dash-metric-caption">{label}</span><strong>{v}</strong>{note && <small>{note}</small>}</article>;
 }
-function PlantCards({openPlant,compact=false}) {
+function PlantCards({openPlant,compact=false,items=plants}) {
   return <section class={'dash-section dash-section-plants'+(compact?' dash-home-plant-section':'')}>
-    <SectionHeading title="Client plants" icon={Factory} extra={<span class="dash-count">{plants.length} SITES</span>}/>
+    <SectionHeading title="Client plants" icon={Factory} extra={<span class="dash-count">{items.length} SITES</span>}/>
     <div class={'dash-plant-grid dash-client-grid'+(compact?' dash-home-plant-grid':'')}>
-      {plants.map((plant,index)=>{
+      {items.map((plant,index)=>{
         const assigned=demoAssignedUsers(plant.id);
         const active=plant.machines.filter(m=>m.state==='RUNNING').length;
         const plantAlerts=alerts.filter(a=>a.plantId===plant.id);
@@ -52,7 +52,7 @@ function PlantCards({openPlant,compact=false}) {
           <div class="dash-plant-content">
             <span class="dash-client-label"><Factory size={12}/>{plant.client || 'Demo client'}</span>
             <h3>{plant.name}</h3>
-            <p class="dash-client-location">{plant.location}</p>
+            <p class="dash-client-location">{plant.district ? plant.district+" district" : "District not assigned"}</p>
             <div class="dash-client-metrics">
               <span><HardDrive size={12}/>{active}/{plant.machines.length} running</span>
               <span><ShieldCheck size={12}/>{assigned} users</span>
@@ -65,8 +65,60 @@ function PlantCards({openPlant,compact=false}) {
           </button>;
       })}
     </div>
+    {items.length===0 && <p class="dash-filter-empty">No plants match your filters. Try another district or machine type.</p>}
     {!compact && <p class="dash-client-disclaimer">Demo clients and user counts are illustrative. Plant-specific access requires a secure backend.</p>}
   </section>;
+}
+function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilter,setMachineFilter,plantSearch,setPlantSearch,mapInfoOpen,setMapInfoOpen}) {
+  const districts=[...new Set(plants.map(p=>p.district).filter(Boolean))].sort();
+  const types=[...new Set(plants.flatMap(p=>p.machines.map(m=>m.type)))].sort();
+  const query=plantSearch.trim().toLowerCase();
+  const filtered=plants.filter(p=>
+    (districtFilter==='all'||p.district===districtFilter) &&
+    (machineFilter==='all'||p.machines.some(m=>m.type===machineFilter)) &&
+    (!query||[p.name,p.client,p.district,...p.machines.map(m=>m.name)].some(v=>(v||'').toLowerCase().includes(query)))
+  );
+  const reset=()=>{setDistrictFilter('all');setMachineFilter('all');setPlantSearch('');};
+  return <>
+    <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
+    <section class="dash-section dash-plant-filters">
+      <div class="dash-plant-filter-head">
+        <h2><SlidersHorizontal size={18}/> Filter plants</h2>
+        <button type="button" onClick={reset}>Reset</button>
+      </div>
+      <label class="dash-plant-search">
+        <Search size={17}/><input type="search" value={plantSearch} onInput={e=>setPlantSearch(e.currentTarget.value)}
+          placeholder="Search plant, client or machine" aria-label="Search plants"/>
+      </label>
+      <div class="dash-plant-filter-fields">
+        <label><span><MapPin size={14}/> District</span>
+          <select value={districtFilter} onChange={e=>setDistrictFilter(e.currentTarget.value)}>
+            <option value="all">All districts</option>
+            {districts.map(d=><option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+        <label><span><Gauge size={14}/> Machine type</span>
+          <select value={machineFilter} onChange={e=>setMachineFilter(e.currentTarget.value)}>
+            <option value="all">All machine types</option>
+            {types.map(t=><option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+      </div>
+      <div class="dash-plant-filter-bottom">
+        <span>{filtered.length} of {plants.length} plants</span>
+        <button type="button" onClick={()=>setMapInfoOpen(!mapInfoOpen)} aria-expanded={mapInfoOpen}>
+          <MapPinned size={17}/> GPS map <span>{mapInfoOpen?'Hide':'Info'}</span>
+        </button>
+      </div>
+      {mapInfoOpen && <div class="dash-plant-map-placeholder" role="status">
+        <MapPinned size={24}/>
+        <strong>Live GPS map not connected</strong>
+        <p>District filters use fictional demo assignments. Exact coordinates and live tracking require an authorized plant location integration.</p>
+      </div>}
+      <p class="dash-plant-filter-note">Sample district assignments only — not verified real plant locations.</p>
+    </section>
+    <PlantCards openPlant={openPlant} compact items={filtered}/>
+  </>;
 }
 function Overview({openMachine}) {
   return <section class="dash-section dash-machines-catalog">
@@ -299,6 +351,10 @@ export default function AdminDashboard({view='dashboard'}) {
   const [plantId,setPlantId]=useState(null);
   const [machineId,setMachineId]=useState(null);
   const [cameraVisible,setCameraVisible]=useState(false);
+  const [districtFilter,setDistrictFilter]=useState('all');
+  const [machineFilter,setMachineFilter]=useState('all');
+  const [plantSearch,setPlantSearch]=useState('');
+  const [mapInfoOpen,setMapInfoOpen]=useState(false);
   const [homePanel,setHomePanel]=useState('home');
   const [statusFilter,setStatusFilter]=useState(null);
   const plant=plants.find(p=>p.id===plantId);
@@ -311,7 +367,7 @@ export default function AdminDashboard({view='dashboard'}) {
     {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={()=>setCameraVisible(false)}/>
       : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={()=>{setMachineId(null);setCameraVisible(false);}} onOpenCamera={()=>setCameraVisible(true)} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={()=>setPlantId(null)} openMachine={openMachine}/>
-      : view==='plants' ? <><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div><PlantCards openPlant={openPlant} compact/></>
+      : view==='plants' ? <PlantsDirectory openPlant={openPlant} districtFilter={districtFilter} setDistrictFilter={setDistrictFilter} machineFilter={machineFilter} setMachineFilter={setMachineFilter} plantSearch={plantSearch} setPlantSearch={setPlantSearch} mapInfoOpen={mapInfoOpen} setMapInfoOpen={setMapInfoOpen}/>
       : view==='alerts' ? <><div class="dash-directory-heading"><span>ALERT CENTER</span><h1>Latest alerts</h1></div><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : homePanel==='plants' ? <><Back onClick={backToHome}>Dashboard</Back><div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Plant details</h1></div><PlantCards openPlant={openPlant} compact/></>
       : homePanel==='running' ? <RunningMachines openMachine={openMachine} onBack={backToHome}/>
