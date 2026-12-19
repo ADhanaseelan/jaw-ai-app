@@ -72,6 +72,7 @@ export function applyCloudData(source) {
   Object.assign(status, {
     cloudMode: true, simulated: false,
     syncAge: source?.age_seconds ?? null,
+    sourceSyncedAt: source?.last_synced ?? null,
     machineDataStale: !fresh,
     machineReportedOnline,
     sourceConflict,
