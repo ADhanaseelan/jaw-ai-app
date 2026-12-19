@@ -89,3 +89,74 @@ test('fit map includes every filtered location, including nearby antimeridian pi
     }
   }
 });
+
+// Address and shared-location lookup must never invent a facility position.
+import {parseLocationInput, resolveLocationLink, addressSearchUrl, normalizeAddressResults,
+  createAddressSearcher, DEFAULT_ADDRESS_PROVIDER, normalizeAddressProvider} from '../src/plantLocationSearch.js';
+
+test('shared map coordinate links import the exact destination pin instead of the map viewport',()=>{
+  assert.deepEqual(parseLocationInput('https://maps.google.com/maps?q=12.25,78.5').point,{latitude:12.25,longitude:78.5});
+  assert.deepEqual(parseLocationInput('Location: https://www.google.com/maps/place/Factory/@11.1,77.1,15z/data=!3d12.2!4d78.3').point,{latitude:12.2,longitude:78.3});
+  assert.deepEqual(parseLocationInput('https://www.google.com/maps/search/?api=1&query=-12.25%2C78.5').point,{latitude:-12.25,longitude:78.5});
+  assert.deepEqual(parseLocationInput('geo:0,0?q=12.25,78.5(Plant)').point,{latitude:12.25,longitude:78.5});
+  assert.deepEqual(parseLocationInput('https://www.openstreetmap.org/?mlat=12.25&mlon=78.5').point,{latitude:12.25,longitude:78.5});
+  assert.match(parseLocationInput('https://www.google.com/maps/@12.25,78.5,15z').label,/check pin/);
+});
+
+test('addresses and place-only URLs need an explicit result selection; unknown/directions URLs are rejected',()=>{
+  assert.deepEqual(parseLocationInput('Factory road, Salem'),{kind:'address',query:'Factory road, Salem'});
+  assert.deepEqual(parseLocationInput('https://www.google.com/maps/search/?api=1&query=Factory+Road'),{kind:'address',query:'Factory Road'});
+  assert.deepEqual(parseLocationInput('https://www.google.com/maps/place/Factory+Road/@11,78,15z'),{kind:'address',query:'Factory Road'});
+  assert.throws(()=>parseLocationInput('https://evil.example/maps?q=12,78'));
+  assert.throws(()=>parseLocationInput('https://www.google.com/maps/dir/Salem/Coimbatore'));
+  assert.throws(()=>parseLocationInput('https://maps.google.com/maps?q=95,78'));
+});
+
+test('short map links expand only through allowlisted map redirects and never an arbitrary website',async()=>{
+  const seen=[];
+  const resolved=await resolveLocationLink('https://maps.app.goo.gl/test',async url=>{
+    seen.push(url);
+    return 'https://maps.google.com/maps?q=12.25,78.5';
+  });
+  assert.deepEqual(seen,['https://maps.app.goo.gl/test']);
+  assert.deepEqual(resolved.point,{latitude:12.25,longitude:78.5});
+  await assert.rejects(resolveLocationLink('https://maps.app.goo.gl/test',async()=> 'https://example.org/not-a-map'));
+  await assert.rejects(resolveLocationLink('https://maps.app.goo.gl/test',async()=>null),/full place or pin/);
+});
+
+test('address search uses safe encoded parameters and a selectable HTTPS provider',()=>{
+  const url=new URL(addressSearchUrl('Factory Road, Salem'));
+  assert.equal(url.origin,new URL(DEFAULT_ADDRESS_PROVIDER).origin);
+  assert.equal(url.searchParams.get('q'),'Factory Road, Salem');
+  assert.equal(url.searchParams.get('format'),'jsonv2');
+  assert.equal(url.searchParams.get('limit'),'5');
+  assert.equal(normalizeAddressProvider('https://maps.example.org/search'),'https://maps.example.org/search');
+  assert.throws(()=>normalizeAddressProvider('http://maps.example.org/search'));
+  assert.throws(()=>normalizeAddressProvider('https://user:secret@maps.example.org/search'));
+  assert.throws(()=>addressSearchUrl(''));
+  assert.deepEqual(normalizeAddressResults([{lat:'12.2',lon:'78.3',display_name:'Factory Road'}, {lat:'200',lon:'78',display_name:'invalid'}]),[{latitude:12.2,longitude:78.3,label:'Factory Road'}]);
+});
+
+test('geocoding is user-triggered, caches repeated queries, and throttles network requests',async()=>{
+  let now=10000;const calls=[],waits=[];
+  const search=createAddressSearcher(async url=>{
+    calls.push(url);return [{lat:'12.2',lon:'78.3',display_name:'Factory Road'}];
+  },()=>now,async delay=>{waits.push(delay);now+=delay;});
+  assert.equal(calls.length,0);
+  const first=await search('Factory Road');
+  assert.equal(first[0].label,'Factory Road');
+  assert.deepEqual(await search('Factory Road'),first);
+  assert.equal(calls.length,1);
+  await search('Another factory');
+  assert.deepEqual(waits,[1100]);
+  assert.equal(calls.length,2);
+});
+
+test('confirmed business address label persists with the correct plant and source',()=>{
+  const db=storage();
+  const next=writePlantLocation(db,plants,'plant-003',{latitude:12.25,longitude:78.5,label:'Factory Road, Example Town'},'address',300);
+  assert.equal(next['plant-003'].label,'Factory Road, Example Town');
+  assert.equal(next['plant-003'].source,'address');
+  assert.deepEqual(readPlantLocations(db,plants),next);
+  assert.deepEqual(mappedPlants(plants,next).map(p=>p.plant.id),['plant-003']);
+});

@@ -24,7 +24,7 @@ async function verify() {
   }
   const javascript = files.filter(file => file.endsWith('.js'));
   const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
-  for (const label of ['Toggle plant filters', 'Filter plants', 'All districts', 'All machine types', 'GPS map', 'My GPS', 'Save / edit plant location', 'tile.openstreetmap.org']) {
+  for (const label of ['Toggle plant filters', 'Filter plants', 'All districts', 'All machine types', 'GPS map', 'My GPS', 'Save / edit plant location', 'tile.openstreetmap.org', 'Address or shared location link', 'Pick on map', 'nominatim.openstreetmap.org']) {
     if (!content.includes(label)) {
       throw new Error(`The web build is missing the Plants filter or GPS map UI (${label}). Pull the latest demo branch and rebuild.`);
     }

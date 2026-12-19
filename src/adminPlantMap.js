@@ -7,6 +7,8 @@ export const MAX_ZOOM = 18;
 const MERCATOR_LIMIT = 85.05112878;
 const clamp = (n, min, max) => Math.max(min, Math.min(max,n));
 const wrap = (n, size) => ((n % size) + size) % size;
+const locationSource = source => ['phone','address','link','map'].includes(source)?source:'manual';
+const locationLabel = label => typeof label==='string'&&label.trim()?{label:label.trim().slice(0,350)}:{};
 
 function number(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -30,7 +32,8 @@ export function readPlantLocations(storage, plants) {
       if (!point) return [];
       return [[plant.id, {
         ...point,
-        source:record.source === 'phone' ? 'phone' : 'manual',
+        source:locationSource(record.source),
+        ...locationLabel(record.label),
         updatedAt:typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt) ? record.updatedAt : 0,
       }]];
     }));
@@ -42,7 +45,7 @@ export function writePlantLocation(storage, plants, plantId, coordinates, source
   const point = parseCoordinates(coordinates?.latitude, coordinates?.longitude);
   if (coordinates !== null && !point) throw new Error('Enter a valid latitude (−90 to 90) and longitude (−180 to 180).');
   const next = readPlantLocations(storage, plants);
-  if (point) next[plantId] = {...point,source:source==='phone'?'phone':'manual',updatedAt:now};
+  if (point) next[plantId] = {...point,source:locationSource(source),...locationLabel(coordinates.label),updatedAt:now};
   else delete next[plantId];
   storage.setItem(PLANT_LOCATION_KEY, JSON.stringify(next));
   return next;
