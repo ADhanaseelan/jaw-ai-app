@@ -808,3 +808,12 @@
  .admin-profile-camera-grid{gap:7px;}
  .admin-profile-camera-preview{min-height:108px;}
 }
+
+/* Camera placeholders also follow the selected app appearance. */
+:root:not([data-theme="dark"]) .admin-profile-camera-preview{
+ background:#f1f4f5!important;
+ color:#38434b!important;
+}
+:root[data-theme="dark"] .admin-profile-camera-preview{
+ background:#18242c!important;color:#f3f7fa!important;
+}
