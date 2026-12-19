@@ -1,7 +1,7 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
-import { isSample, machine, live, alerts, matrix, showMotorRow, status } from './data';
+import { isSample, machine, live, alerts, matrix, status } from './data';
 import { useCameraFrame } from './api';
 
 const TABS = {
@@ -266,8 +266,10 @@ const feederClass = (value) => {
 };
 const feederName = (value) => /PARTIALLY FULL/i.test(String(value)) ? 'PARTIAL' : value || 'NO DATA';
 const updateAge = () => {
-  if (!Number.isFinite(status.syncAge)) return null;
-  const seconds = Math.max(0, status.syncAge);
+  const at = Date.parse(status.sourceSyncedAt || '');
+  const age = Number.isFinite(at) ? (Date.now() - at) / 1000 : status.syncAge;
+  if (!Number.isFinite(age)) return null;
+  const seconds = Math.max(0, age);
   if (seconds < 60) return `${Math.round(seconds)}s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
   return `${Math.floor(seconds / 3600)}h ago`;
@@ -278,7 +280,7 @@ export function Dashboard() {
   const stale = status.cloudMode && status.machineDataStale === true;
   const state = status.cloudMode
     ? (live.crusherState || 'UNKNOWN')
-    : live.running == null ? 'OFFLINE' : live.running ? 'RUNNING' : 'STOPPED';
+    : live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED';
   const stateTone = stale ? 'unknown' : ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
   // Connection badge reflects the original source flag AND freshness, never camera status.
   // This badge is app/site connectivity, not physical crusher/PLC status.
@@ -291,7 +293,7 @@ export function Dashboard() {
       <div class={`card state state-${stateTone} crusher-overview`}>
         <div class="crusher-overview-top">
           <div class="crusher-heading">
-            <span class="muted">Crusher Status{status.cloudMode ? ' · Last known' : ''}</span>
+            <span class="muted">Crusher Status{status.cloudMode && live.updated !== '--:--' ? ' · Last known' : ''}</span>
             <div class={`status crusher-status ${stateTone}`}>{state}</div>
           </div>
           <div class="site-connection-group">
@@ -299,6 +301,7 @@ export function Dashboard() {
             <span class="site-updated muted">Updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
           </div>
         </div>
+        {!siteConnected && !isSample && status.error && <small class="site-sync-notice muted" role="status">{status.error}</small>}
       </div>
       <div class="grid2">
         <a class="camlink" href="#camera" aria-label="View full camera"><Feed /><span class="camera-view">View camera ↗</span></a>
@@ -310,16 +313,14 @@ export function Dashboard() {
         </div>
       </div>
       <div class="card vfd">
-        <div class="stamp"><span class="muted">Command</span><b>{live.hzTarget?.toFixed(1) ?? "N/A"} Hz</b></div>
+        <div class="stamp"><span class="muted">Command</span><b>{Number.isFinite(live.hzTarget) ? live.hzTarget.toFixed(1) + " Hz" : "N/A"}</b></div>
         <Gauge />
-        <div class="stamp"><span class="muted">{status.cloudMode ? "Manual setting" : "Range"}</span><b>{status.cloudMode ? (live.manualHz != null ? `${live.manualHz} Hz` : "N/A") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b>{status.cloudMode && <span class="muted">{status.vfdHardwareConnected ? "Drive connected" : "Drive unverified"}</span>}</div>
+        <div class="stamp"><span class="muted">{!isSample || status.cloudMode ? "Manual setting" : "Range"}</span><b>{!isSample || status.cloudMode ? (live.manualHz != null ? `${live.manualHz} Hz` : "N/A") : (live.hzMin != null && live.hzMax != null ? `${live.hzMin}–${live.hzMax} Hz` : "N/A")}</b>{(!isSample || status.cloudMode) && <span class="muted">{status.vfdHardwareConnected ? "Drive connected" : "Drive unverified"}</span>}</div>
       </div>
-      {(showMotorRow || status.cloudMode) && (
-        <div class="grid2 telemetry-times centered-metrics">
+      <div class="grid2 telemetry-times centered-metrics">
           <Metric label="Runtime" value={live.runtime ?? "N/A"} unit="" note="" />
           <Metric label="Downtime" value={live.downtime ?? "N/A"} unit="" note="" />
-        </div>
-      )}
+      </div>
       <div class="grid2 today centered-today">
         <div class="card">
           <span class="muted">Production Today</span>
@@ -331,8 +332,7 @@ export function Dashboard() {
           <span class="muted control-sync-time">Last updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
         </div>
       </div>
-      {status.cloudMode && (
-        <>
+      <>
           <h2>Analytics &amp; OEE</h2>
           <div class="grid2 centered-metrics">
             <Metric label="Availability" value={live.availability ?? 'N/A'} unit={live.availability != null ? '%' : ''} note="" />
@@ -340,8 +340,7 @@ export function Dashboard() {
             <Metric label="Quality" value={live.quality ?? 'N/A'} unit={live.quality != null ? '%' : ''} note="" />
             <Metric label="Overall OEE" value={live.oee ?? 'N/A'} unit={live.oee != null ? '%' : ''} note="" />
           </div>
-        </>
-      )}
+      </>
       <div class="card latest">
         <div class="row"><h2>Recent alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
         <ul>
