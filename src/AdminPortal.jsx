@@ -1,5 +1,5 @@
 import { Component } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
@@ -213,50 +213,12 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
   </>;
 }
 
-// Camera preview is intentionally profile-only in the standalone Admin Demo.
-// This screen does not connect to real cameras, AI or factory infrastructure.
-function ProfileCameraModule({onBack,initialPlantId=null}) {
-  const [selectedPlantId,setSelectedPlantId] = useState(initialPlantId);
-  const selectedPlant = adminDemoData.plants.find(plant=>plant.id===selectedPlantId);
-  return <section class="admin-profile-cameras" aria-label="Camera module">
-    <div class="admin-profile-camera-head">
-      <button type="button" class="admin-profile-camera-back" onClick={selectedPlant?()=>setSelectedPlantId(null):onBack}><ChevronRight size={17}/>{selectedPlant?'All plants':'Back to Dashboard'}</button>
-      <h1><Camera size={22}/>{selectedPlant?selectedPlant.name+' cameras':'Camera module'}</h1>
-      {!selectedPlant && <p>Select a plant to view its cameras</p>}
-    </div>
-    {!selectedPlant ? <div class="admin-profile-camera-picker">
-      {adminDemoData.plants.map(plant=><button key={plant.id} type="button" class="admin-profile-camera-choice" onClick={()=>setSelectedPlantId(plant.id)} aria-label={'View cameras for '+plant.name}>
-        <img src={plant.image} alt={plant.client+' logo'} loading="lazy"/>
-        <span><strong>{plant.name}</strong><small>{plant.client} · {plant.machines.length} cameras</small></span>
-        <ChevronRight size={20}/>
-      </button>)}
-    </div> : <section class="admin-profile-camera-plant">
-      <div class="admin-profile-camera-plant-head">
-        <img src={selectedPlant.image} alt={selectedPlant.client+' logo'} loading="lazy"/>
-        <div><h2>{selectedPlant.name}</h2><small>{selectedPlant.client}</small></div>
-      </div>
-      <div class="admin-profile-camera-grid">
-        {selectedPlant.machines.map(m=><article class="admin-profile-camera-tile" key={m.id}>
-          <div class="admin-profile-camera-preview"><Camera size={26}/><strong>No camera signal</strong></div>
-          <div class="admin-profile-camera-tile-footer"><span>{m.name}</span><small>Offline</small></div>
-        </article>)}
-      </div>
-    </section>}
-    <p class="admin-profile-camera-notice">Demo preview only. No live video or AI detection connected.</p>
-  </section>;
-}
 export default function AdminPortal({ user, onLogout, demo = false }) {
   const [active,setActive] = useState('dashboard');
-  const [cameraOpen,setCameraOpen] = useState(false);
-  const [cameraPlantId,setCameraPlantId] = useState(null);
-  const openPlantCameras = id => {setCameraPlantId(id);setCameraOpen(true);setQuickOpen(false);};
-  const mainRef = useRef(null);
-  // Reset old machine-details scroll position when switching into the camera module.
-  useEffect(()=>{ if (cameraOpen && mainRef.current) mainRef.current.scrollTop=0; },[cameraOpen]);
   const [quickOpen,setQuickOpen] = useState(false);
   const [createRequest,setCreateRequest] = useState(0);
-  const changePage = id => { setActive(id); setCameraOpen(false); setQuickOpen(false); };
-  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setCameraOpen(false); setQuickOpen(false); };
+  const changePage = id => { setActive(id); setQuickOpen(false); };
+  const startAddUser = () => { setCreateRequest(v=>v+1); setActive('settings'); setQuickOpen(false); };
   const [selectedPlant,setSelectedPlant] = useState(null);
   const [selectedMachine,setSelectedMachine] = useState(null);
   const [users,setUsers] = useState([]);
@@ -314,14 +276,12 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     </aside>
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
-      <main class="admin-main" key={cameraOpen?'camera-module':active} ref={mainRef}>
-        {cameraOpen ? <ProfileCameraModule initialPlantId={cameraPlantId} onBack={()=>{setCameraOpen(false);setActive('dashboard');}}/> : <>
-        {active==='dashboard'&&<DashboardRecovery><AdminDashboard onPlantSelected={setCameraPlantId} onOpenPlantCameras={openPlantCameras}/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants" onPlantSelected={setCameraPlantId} onOpenPlantCameras={openPlantCameras}/></DashboardRecovery>}
+      <main class="admin-main">
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard view="plants"/></DashboardRecovery>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
-        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts" onPlantSelected={setCameraPlantId} onOpenPlantCameras={openPlantCameras}/></DashboardRecovery>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard view="alerts"/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
-        </>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
       </main>
     </div>
@@ -332,7 +292,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
         <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
       </div>}
-      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':cameraOpen||active==='alerts'?0:1}}>
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'?0:1}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
         {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
         <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
