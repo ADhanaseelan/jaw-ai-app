@@ -223,9 +223,9 @@ function StatusDialog({state,onClose,openMachine}) {
 function PlantPage({plant,onBack,openMachine}) {
   return <>
     <Back onClick={onBack}>All plants</Back>
-    <div class="dash-page-title"><span class="dash-eyebrow">{plant.client || 'DEMO CLIENT'} · PLANT DETAILS</span><h1>{plant.name}</h1><p>{plant.location} · {demoAssignedUsers(plant.id)} assigned demo users</p></div>
-    <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><p>{plant.machines.length} registered demo machines</p><span class="dash-mini-tag">Preview data</span></div></div>
-    <section class="dash-section"><SectionHeading title="Machine list" sub="Select a machine for full monitoring details" icon={HardDrive}/>
+    <div class="dash-page-title"><h1>{plant.name}</h1></div>
+    <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">Preview data</span></div></div>
+    <section class="dash-section"><SectionHeading title="Machine list" icon={HardDrive}/>
       <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
         <span class="dash-machine-symbol"><Activity size={20}/></span>
         <span class="dash-machine-copy"><strong>{m.name}</strong><small>{m.type}</small></span><StateBadge state={m.state}/><ChevronRight size={18}/>
