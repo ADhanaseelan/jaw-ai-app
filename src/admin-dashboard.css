@@ -1043,3 +1043,17 @@
 :root[data-theme="dark"] .dash-v3 .dash-machine-camera-preview{background:#18242c;color:#f3f7fa;}
 :root[data-theme="dark"] .dash-v3 .dash-machine-camera-preview>span{background:#522c2b;color:#ffd2d0;}
 @media(max-width:350px){.dash-v3 .dash-machine-camera-heading>img{width:76px;height:64px;}.dash-v3 .dash-machine-camera-heading h1{font-size:17px;}.dash-v3 .dash-machine-camera-preview{min-height:175px;}}
+
+/* Separate camera identifier for each plant-machine pair. */
+.dash-v3 .dash-machine-camera-identity{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:8px;border:1px solid var(--d-border);border-radius:10px;
+ padding:10px 12px;background:var(--admin-bg);color:var(--d-ink);
+ font-size:11px;font-weight:650;
+}
+.dash-v3 .dash-machine-camera-identity>span:first-child{
+ display:inline-flex;align-items:center;gap:6px;color:#9a791a;font-weight:800;
+}
+.dash-v3 .dash-machine-camera-identity>span:last-child{
+ color:var(--d-sub);overflow-wrap:anywhere;
+}
