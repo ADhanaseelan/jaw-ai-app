@@ -43,6 +43,5 @@
 .admin-root .admin-report-machine-metrics>span{display:flex;align-items:center;gap:5px;min-width:0;padding:5px 6px;background:var(--admin-panel);border-radius:6px;color:var(--admin-muted);font-size:10px;}
 .admin-root .admin-report-machine-metrics>span svg{flex:none;}
 .admin-root .admin-report-machine-metrics>span b{color:var(--admin-text);}
-.admin-root .admin-report-demo-note{font-size:10px;line-height:1.5;color:var(--admin-muted);margin:0;}
 @media(max-width:900px){.admin-root .admin-report-group-list,.admin-root .admin-report-flat-list{grid-template-columns:minmax(0,1fr);}}
 @media(max-width:380px){.admin-root .admin-report-filters,.admin-root .admin-report-results{padding:10px;}.admin-root .admin-report-tabs button{font-size:11px;}.admin-root .admin-report-machine{padding:8px;}.admin-root .admin-report-group{padding:8px;}.admin-root .admin-report-machine-icon{width:28px;height:28px;}.admin-root .admin-report-machine-metrics>span{padding:4px;gap:3px;}.admin-root .admin-report-state{font-size:9px;}.admin-root .admin-report-selects select{font-size:11px;padding:6px 4px;}}

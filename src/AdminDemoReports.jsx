@@ -108,6 +108,5 @@ export default function AdminDemoReports({data}){
         :snapshot.plantGrouped?<div class="admin-report-group-list">{snapshot.groups.map(group=><PlantReportGroup key={group.id} group={group}/>)}</div>
         :<div class="admin-report-flat-list">{snapshot.rows.map(row=><MachineReportRow key={row.plantId+'/'+row.machineId} row={row} showPlant/>)}</div>}
     </section>
-    <p class="admin-report-demo-note">Demo snapshot only. Exported production is the sum of available sample machine readings, not verified site output. No live or historical backend data.</p>
   </div>;
 }
