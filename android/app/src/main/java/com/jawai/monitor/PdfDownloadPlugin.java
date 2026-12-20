@@ -26,7 +26,7 @@ public class PdfDownloadPlugin extends Plugin {
     @PluginMethod public void save(PluginCall call) {
         String format = call.getString("format", "pdf");
         String action = call.getString("action", "open");
-        String filename = call.getString("filename", "jaw-ai-report");
+        String filename = call.getString("filename", "factorylive-report");
         String base64 = call.getString("base64");
         if (!("pdf".equals(format) || "excel".equals(format)) || !("open".equals(action) || "share".equals(action))) {
             call.reject("Invalid report format or action"); return;
@@ -94,7 +94,7 @@ public class PdfDownloadPlugin extends Plugin {
                 send.putExtra(Intent.EXTRA_STREAM, saved);
                 send.setClipData(ClipData.newRawUri(actualName, saved));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                Intent chooser = Intent.createChooser(send, "Share Jaw AI report");
+                Intent chooser = Intent.createChooser(send, "Share FactoryLive report");
                 chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 getActivity().startActivity(chooser);
                 result.put("shared", true);

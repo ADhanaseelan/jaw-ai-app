@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
 import { useDeviceAlerts } from './deviceAlerts.js';
-import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
+import { API_URL, login, restoreSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
 import './responsive.css';
 import './color-theme.css';
@@ -19,7 +19,7 @@ class PageErrorBoundary extends Component {
     return { error };
   }
   componentDidCatch(error) {
-    console.error('Jaw AI page render error', error);
+    console.error('FactoryLive page render error', error);
   }
   render({ children }, { error }) {
     if (!error) return children;
@@ -45,7 +45,19 @@ const store = {
 document.documentElement.dataset.theme = store.get('theme') || 'light';
 
 function App() {
-  const [user, setUser] = useState(() => (!API_URL || hasSession() ? store.get('user') : null));
+  const [user, setUser] = useState(() => API_URL ? null : store.get('user'));
+  const [restoring, setRestoring] = useState(Boolean(API_URL));
+  const [sessionError, setSessionError] = useState('');
+  useEffect(() => {
+    if (!API_URL) return undefined;
+    let mounted = true;
+    restoreSession().then(name => {
+      if (mounted) setUser(name);
+    }).catch(() => {
+      if (mounted) setSessionError('Saved sign-in could not be restored. Please sign in again.');
+    }).finally(() => { if (mounted) setRestoring(false); });
+    return () => { mounted = false; };
+  }, []);
   const [hash, setHash] = useState(location.hash);
 
   useEffect(() => {
@@ -54,7 +66,15 @@ function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  const logout = () => { clearSession(); store.set('user', null); location.replace('#'); setUser(null); };
+  const logout = async () => {
+    setRestoring(true);
+    setUser(null);
+    store.set('user', null);
+    location.replace('#');
+    try { await clearSession(); }
+    catch { setSessionError('Saved sign-in could not be cleared. Clear app storage before sharing this device.'); }
+    finally { setRestoring(false); }
+  };
   setExpiredHandler(logout);
   const telemetryVersion = useLiveData(Boolean(user));
   useDeviceAlerts(user, telemetryVersion, API_URL);
@@ -62,11 +82,13 @@ function App() {
   const signIn = async (id, password, keep) => {
     // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.
     const name = API_URL ? await login(id, password, keep) : id;
-    store.set('user', keep ? name : null);
+    if (!API_URL) store.set('user', keep ? name : null);
+    setSessionError('');
     location.replace('#dashboard');
     setUser(name);
   };
-  if (!user) return <Login onLogin={signIn} />;
+  if (restoring) return <div class="shell login session-loading" role="status"><img src="./factorylive-logo.webp" alt="FactoryLive" /><p>Opening FactoryLive…</p></div>;
+  if (!user) return <Login onLogin={signIn} initialError={sessionError} />;
 
   const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
   const Page = PAGES[key];

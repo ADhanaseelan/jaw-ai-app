@@ -38,7 +38,7 @@ export function reportFilename(snapshot, format, clock = new Date(), nonce = glo
   const end = snapshot.days.at(-1);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Error('Invalid report date.');
   const stamp = clock.toISOString().replace(/[:.]/g, '-');
-  return 'jaw-ai-' + snapshot.mode.toLowerCase() + '-' + day + (end !== day ? '_to_' + end : '') + '-' + stamp + '-' + String(nonce).replace(/[^a-z0-9-]/gi,'').slice(0,20) + '.' + extension;
+  return 'factorylive-' + snapshot.mode.toLowerCase() + '-' + day + (end !== day ? '_to_' + end : '') + '-' + stamp + '-' + String(nonce).replace(/[^a-z0-9-]/gi,'').slice(0,20) + '.' + extension;
 }
 
 export function reportSheets(s) {
@@ -46,7 +46,7 @@ export function reportSheets(s) {
   const has = s.rows.length > 0;
   return [
     {name:'Summary', widths:[24,58], rows:[
-      ['Jaw AI Report', s.title], ['Plant', s.machine.plant], ['Machine', s.machine.name],
+      ['FactoryLive Report', s.title], ['Plant', s.machine.plant], ['Machine', s.machine.name],
       ['Period', s.days[0] + ' to ' + s.days.at(-1)], ['Captured (UTC)', s.capturedAt],
       ['Source', s.source], ['Production (t)', has ? s.totals.tonnes : null],
       ['Runtime (h)', has ? s.totals.run : null], ['Downtime (h)', has ? s.totals.down : null],

@@ -3,29 +3,28 @@ import { useEffect, useState } from 'preact/hooks';
 import { alerts, live, machine, reasons, status, resetLiveState } from './data';
 import { setRange } from './reportData';
 import { applyCloudData } from './cloudMapper';
+import { makeSessionPersistence } from './sessionPersistence.js';
 
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 let token = null;
 let onExpired = () => {};
 
-const storage = {
-  // A saved bearer belongs only to the backend that issued it. Rebuilding
-  // against a different origin requires a fresh login rather than reusing it.
-  get: () => { try { return localStorage.getItem('jawai-token-origin') === API_URL ? localStorage.getItem('token') : null; } catch { return null; } },
-  set: (value) => { try {
-    if (value) {
-      localStorage.setItem('token', value);
-      localStorage.setItem('jawai-token-origin', API_URL);
-    } else {
-      localStorage.removeItem('token');
-      localStorage.removeItem('jawai-token-origin');
-    }
-  } catch { /* storage unavailable */ } },
-};
+const persistence = makeSessionPersistence(API_URL);
 
-export const hasSession = () => Boolean((token ||= storage.get()));
-export const clearSession = () => { token = null; storage.set(null); resetLiveState(); setFrame(null); };
+export async function restoreSession() {
+  const record = await persistence.restore();
+  if (!record) return null;
+  token = record.token;
+  status.role = record.role ?? null;
+  return record.user;
+}
+export function clearSession() {
+  token = null;
+  resetLiveState();
+  setFrame(null);
+  return persistence.clear();
+}
 export const setExpiredHandler = (handler) => { onExpired = handler; };
 
 async function request(path, options = {}) {
@@ -52,13 +51,20 @@ async function request(path, options = {}) {
 }
 
 export async function login(username, password, remember) {
-  clearSession();
+  await clearSession();
   const reply = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password, remember }) });
   const body = await reply.json();
   if (!body.token || !body.user) throw new Error('Invalid login response. Check the original user-app backend URL.');
+  if (remember) {
+    try {
+      await persistence.save({origin: API_URL, token: body.token, user: body.user, role: body.role ?? null});
+    } catch {
+      await persistence.clear().catch(() => {});
+      throw new Error('Cannot remember sign-in on this device. Try again or turn off Remember me.');
+    }
+  }
   token = body.token;
   status.role = body.role ?? null;
-  storage.set(remember ? token : null);
   return body.user;
 }
 

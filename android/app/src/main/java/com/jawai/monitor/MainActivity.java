@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PdfDownloadPlugin.class);
         registerPlugin(DeviceAlertsPlugin.class);
+        registerPlugin(SecureSessionPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

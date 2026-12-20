@@ -19,7 +19,7 @@ async function verify() {
   const files = await filesIn(build);
   const javascript = (await Promise.all(files.filter(p => p.endsWith('.js')).map(p => readFile(p, 'utf8')))).join('\n');
   for (const required of ['Runtime', 'Downtime', 'Production Today', 'Analytics & OEE',
-    '/api/auth/login', '/api/cloud/latest', '/ws/app', '/api/reports']) {
+    '/api/auth/login', '/api/cloud/latest', '/ws/app', '/api/reports', 'FactoryLive', 'factorylive-logo.webp', 'Remember me next time', 'SecureSession']) {
     if (!javascript.includes(required)) throw Error('User App build is missing: ' + required);
   }
   for (const forbidden of ['Toggle plant filters', 'Save / edit plant location', '/api/admin/plants']) {
@@ -30,6 +30,10 @@ async function verify() {
   const gradle = await readFile(resolve(root, 'android/app/build.gradle'), 'utf8');
   if (config.appId !== 'com.jawai.monitor' || nativeConfig.appId !== config.appId || !/applicationId\s+["']com\.jawai\.monitor["']/.test(gradle)) {
     throw Error('Wrong Android application ID: expected com.jawai.monitor');
+  }
+  if (config.appName !== 'FactoryLive' || nativeConfig.appName !== config.appName) throw Error('Wrong app name');
+  for (const brandAsset of ['factorylive-logo.webp', 'factorylive-icon.png']) {
+    if (!files.some(p => relative(build,p) === brandAsset)) throw Error('Missing brand asset: ' + brandAsset);
   }
   if (!files.some(p => relative(build, p) === 'index.html')) throw Error('Missing dist/index.html');
   for (const path of files) {

@@ -123,7 +123,7 @@ export function makePdf(s) {
   pages.forEach((p,i)=>{
     ops=p;
     line([[40,42],[555,42]],GRID,.6);
-    text(40,27,'Jaw AI | '+s.days[0]+' - '+s.days.at(-1),8,GREY);
+    text(40,27,'FactoryLive | '+s.days[0]+' - '+s.days.at(-1),8,GREY);
     text(478,27,'Page '+(i+1)+' / '+pages.length,8,GREY);
   });
 

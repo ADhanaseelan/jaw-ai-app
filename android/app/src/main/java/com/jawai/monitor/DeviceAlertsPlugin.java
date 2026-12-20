@@ -45,9 +45,9 @@ public class DeviceAlertsPlugin extends Plugin {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel c = new NotificationChannel(CHANNEL, "Jaw AI connected alerts",
+            NotificationChannel c = new NotificationChannel(CHANNEL, "FactoryLive connected alerts",
                 NotificationManager.IMPORTANCE_DEFAULT);
-            c.setDescription("New alarms and warnings while Jaw AI is connected");
+            c.setDescription("New alarms and warnings while FactoryLive is connected");
             // Alarm audio is independently controlled by the Alarm sound toggle.
             c.setSound(null, null);
             c.enableVibration(false);
@@ -113,7 +113,7 @@ public class DeviceAlertsPlugin extends Plugin {
     }
 
     @PluginMethod public void deliver(PluginCall call) {
-        String title = call.getString("title", "Jaw AI");
+        String title = call.getString("title", "FactoryLive");
         String body = call.getString("body", "New alert");
         boolean notification = Boolean.TRUE.equals(call.getBoolean("notification", false));
         boolean alarm = Boolean.TRUE.equals(call.getBoolean("alarm", false));

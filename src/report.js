@@ -26,7 +26,7 @@ export async function downloadReport(snapshot, format, action) {
   const link=document.createElement('a');link.href=url;link.download=filename;
   document.body.appendChild(link);link.click();link.remove();
   if(action==='share' && navigator.canShare?.({files:[file]})) {
-    try { await navigator.share({files:[file],title:'Jaw AI report'}); } catch { /* file already downloaded */ }
+    try { await navigator.share({files:[file],title:'FactoryLive report'}); } catch { /* file already downloaded */ }
   } else if(action==='open' && format==='pdf') window.open(url,'_blank','noopener,noreferrer');
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   return {filename,location:'Downloads',opened:false,shared:false};

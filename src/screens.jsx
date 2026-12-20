@@ -27,7 +27,7 @@ export const Nav = ({ active }) => (
   </nav>
 );
 
-const Brand = () => <span class="brand"><img src="./logo-light.png" alt="Nithil Innovations" /></span>;
+const Brand = () => <span class="brand factorylive-brand"><img src="./factorylive-logo.webp" alt="FactoryLive" /></span>;
 
 // The signed-in user and the logout action, provided by main.jsx.
 export const Session = createContext(null);
@@ -93,13 +93,8 @@ export function Screen({ title, sub, popup, children }) {
   );
 }
 
-// Dark text for the light theme, white text for the dark theme.
-const LoginLogo = () => (
-  <>
-    <img class="login-logo on-light" src="./logo.png" alt="Nithil Innovations" />
-    <img class="login-logo on-dark" src="./logo-light.png" alt="Nithil Innovations" />
-  </>
-);
+// The supplied wordmark sits on white in both themes.
+const LoginLogo = () => <img class="login-logo factorylive-wordmark" src="./factorylive-logo.webp" alt="FactoryLive" />;
 
 const LoginArt = () => (
   <svg class="art" aria-hidden="true" viewBox="0 0 260 170">
@@ -115,15 +110,16 @@ const LoginArt = () => (
   </svg>
 );
 
-export function Login({ onLogin }) {
+export function Login({ onLogin, initialError = '' }) {
   const [id, setId] = useState('');
   const [pwd, setPwd] = useState('');
   const [show, setShow] = useState(false);
   const [keep, setKeep] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!id.trim() || !pwd) return setError('Enter your username and password.');
     setBusy(true);
     setError('');
@@ -151,7 +147,7 @@ export function Login({ onLogin }) {
           <input id="pwd" aria-label="Password" type={show ? 'text' : 'password'} autocomplete="current-password" placeholder="Password" value={pwd} onInput={(e) => setPwd(e.currentTarget.value)} />
           <button type="button" class="eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <Eye size={18} /> : <EyeOff size={18} />}</button>
         </div>
-        <label class="remind">Remind me next time<input type="checkbox" role="switch" class="switch" checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
+        <label class="remind">Remember me next time<input type="checkbox" role="switch" class="switch" disabled={busy} checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
         {error && <p class="bad" role="alert">{error}</p>}
         <button class="signin" disabled={busy}>{busy ? 'Signing in...' : 'Sign In'}</button>
         {isSample && <p class="muted center">Demo version</p>}

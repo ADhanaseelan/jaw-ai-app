@@ -6,8 +6,10 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   process.env.VITE_API_URL = 'https://factory-test.invalid';
   const server = await createServer({server:{middlewareMode:true},appType:'custom',optimizeDeps:{noDiscovery:true},logLevel:'silent'});
   let forbidden = false;
+  let unauthorized = false;
+  const stored = new Map();
   const requests = [];
-  globalThis.localStorage = {getItem:()=>null,setItem(){},removeItem(){}};
+  globalThis.localStorage = {getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
   const dataset = data => ({success:true,data});
   const source = {available:true,gateway_online:true,camera_online:false,last_synced:new Date().toISOString(),age_seconds:6,data:{
     live:dataset({connection:{online:true},crusher:{status:'RUNNING'},vfd:{commandHz:43,manualHz:43}}),
@@ -18,9 +20,9 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   const simulated = {live:{},machine:{},online:{plc:true},alerts:[],reasons:[],simulated:true};
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url,opts) => {
-    requests.push({url,auth:opts.headers?.Authorization});
+    requests.push({url,auth:opts.headers?.Authorization, body:opts.body});
     if(url.endsWith('/api/auth/login')) return Response.json({token:'test-token',user:'admin',role:'admin'});
-    if(url.endsWith('/api/cloud/latest')) return forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
+    if(url.endsWith('/api/cloud/latest')) return unauthorized?Response.json({detail:'Please sign in again'},{status:401}):forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
     if(url.endsWith('/api/live')) return Response.json({plants:[]});
     throw Error('Unexpected request');
   };
@@ -48,9 +50,24 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     assert.throws(()=>api.applySnapshot({type:'snapshot',data:{plants:[]}}),/Incompatible backend/);
     forbidden=true;
     await assert.rejects(api.refresh(),/Incompatible backend/);
-    api.clearSession();
+    await api.clearSession();
     assert.equal(live.tonnes,null);
     assert.equal(status.cloudMode,false);
     assert.equal(alerts.length,0);
+    forbidden=false;
+    await api.login('admin','test-password',true);
+    assert.equal(JSON.parse(requests.at(-1).body).remember,true);
+    assert.equal(await api.restoreSession(),'admin');
+    assert.equal([...stored.values()].some(v=>v.includes('test-password')),false);
+    await api.login('admin','test-password',false);
+    assert.equal(JSON.parse(requests.at(-1).body).remember,false);
+    assert.equal(await api.restoreSession(),null);
+    await api.login('admin','test-password',true);
+    let cleared;
+    api.setExpiredHandler(()=>{cleared=api.clearSession()});
+    unauthorized=true;
+    await assert.rejects(api.refresh(),/Please sign in again/);
+    await cleared;
+    assert.equal(await api.restoreSession(),null);
   } finally { globalThis.fetch=originalFetch;delete process.env.VITE_API_URL;await server.close(); }
 });

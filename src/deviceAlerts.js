@@ -53,7 +53,7 @@ async function deliver(rows, push, sound) {
   if (!rows.length || (!push && !sound)) return;
   const alarms = rows.filter(row => row[2] === 'Alarm');
   const first = alarms[0] || rows[0];
-  const title = alarms.length ? 'Jaw AI · Alarm' : 'Jaw AI · Warning';
+  const title = alarms.length ? 'FactoryLive · Alarm' : 'FactoryLive · Warning';
   const body = rows.length > 1 ? first[1] + ' · ' + rows.length + ' new alerts' : String(first[1]);
   const alarm = sound && alarms.length > 0;
   if (native()) {

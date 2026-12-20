@@ -451,3 +451,20 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
   border-bottom-color: #f6d876;
 }
 :root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
+
+/* FactoryLive supplied wordmark: keep its original colors readable in both themes. */
+:root .shell > header .brand.factorylive-brand {
+  background: #fefefe;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+:root .shell > header .factorylive-brand img {
+  width: min(192px, 52vw); height: auto; max-height: 40px;
+}
+.login .login-logo.factorylive-wordmark {
+  width: min(285px, 76vw); max-width: none; height: auto;
+  background: #fefefe; padding: 10px; border-radius: 12px; box-sizing: border-box;
+}
+.session-loading { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
+.session-loading img { width: min(285px, 76vw); padding: 12px; border-radius: 12px; background: #fefefe; }
+.session-loading p { color: var(--ink); font-size: 14px; }
