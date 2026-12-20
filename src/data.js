@@ -2,7 +2,7 @@
 // With VITE_API_URL set, they start empty and api.js fills them with live data.
 export const isSample = !import.meta.env.VITE_API_URL;
 export const machine = { plant: 'Plant 1', name: 'Jaw Crusher 01' };
-export const status = { online: { plc: isSample, ai: isSample, camera: isSample }, simulated: false, role: null, cloudMode: false, siteOnline: false, machineDataStale: false, sourceSyncedAt: null, error: '' };
+export const status = { online: { plc: isSample, ai: isSample, camera: isSample }, simulated: false, role: null, cloudMode: false, siteOnline: false, machineDataStale: false, receivedSnapshot: false, alertsReady: false, sourceSyncedAt: null, error: '' };
 
 // Set to true to show Motor Current, Runtime and Downtime on the dashboard again.
 export const showMotorRow = false;
@@ -59,7 +59,7 @@ export function resetLiveState() {
   Object.assign(live, emptyLive, {performanceNote:null});
   Object.assign(machine, {plant:'Plant 1',name:'Jaw Crusher 01'});
   Object.assign(status, {online:{plc:false,ai:false,camera:false},simulated:false,role:null,
-    cloudMode:false,siteOnline:false,machineDataStale:false,sourceSyncedAt:null,syncAge:null,
+    cloudMode:false,siteOnline:false,machineDataStale:false,receivedSnapshot:false,alertsReady:false,sourceSyncedAt:null,syncAge:null,
     vfdHardwareConnected:false,connectionNotice:'',error:''});
   alerts.splice(0); reasons.splice(0);
 }

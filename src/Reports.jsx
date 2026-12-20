@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'preact/hooks';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, ChevronLeft, ChevronRight } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, ChevronLeft, ChevronRight, FileText, FileSpreadsheet, Share2, ExternalLink, X } from 'lucide-preact';
 import { Screen, Metric } from './screens';
 import LineChart from './LineChart';
 import { describe, fromServer, sampleReport, months, TODAY, FIRST_DAY } from './reportData';
-import { reasons, isSample, status } from './data';
+import { reasons, isSample, status, machine, alerts } from './data';
 import { getReportData } from './api';
 import { downloadReport } from './report';
+import { snapshotReport } from './reportExportData.js';
 
 const Tabs = ({ items, value, onChange, small }) => (
   <div class={small ? 'segment' : 'grid3'}>
@@ -80,21 +81,58 @@ export default function Reports() {
     return sort.up ? order : -order;
   });
 
+  const [exportData, setExportData] = useState(null);
+  const [format, setFormat] = useState('pdf');
   const [downloading, setDownloading] = useState(false);
-  const download = async () => {
-    if (!report || downloading) return;
-    setDownloading(true);
+  const busyRef = useRef(false);
+  const exportFocus = useRef(null);
+  const beginExport = () => {
+    if (!report || busyRef.current) return;
+    const source = isSample || status.simulated ? 'Demo or simulated data' : status.cloudMode
+      ? 'Legacy backend history - not verified against original plant' : 'Server report records';
+    setExportData(snapshotReport(report, sorted, machine, alerts, source, isSample));
+    setFormat('pdf');
     setError('');
     setDownloadMessage('');
+  };
+  const closeExport = () => { if (!busyRef.current) { setExportData(null); setError(''); } };
+  useEffect(() => {
+    if (!exportData) return undefined;
+    exportFocus.current?.focus();
+    const escape = e => { if (e.key === 'Escape') closeExport(); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [exportData]);
+  const download = async action => {
+    if (!exportData || busyRef.current) return;
+    busyRef.current = true;
+    setDownloading(true);
+    setError('');
     try {
-      const destination = await downloadReport(report, sorted);
-      setDownloadMessage(`PDF saved: ${destination}`);
+      const result = await downloadReport(exportData, format, action);
+      setDownloadMessage('Saved: ' + result.location + '/' + result.filename +
+        (result.opened ? ' · opened' : result.shared ? ' · share sheet opened' : ''));
+      setExportData(null);
     } catch (e) {
-      setError(e?.message || 'Could not save or open the PDF.');
+      setError(e?.message || 'Could not save the report.');
     } finally {
+      busyRef.current = false;
       setDownloading(false);
     }
   };
+  const popup = exportData && <div class="report-export-overlay" onClick={e => { if(e.target===e.currentTarget) closeExport(); }}>
+    <section class="card report-export-dialog" role="dialog" aria-modal="true" aria-labelledby="report-export-title">
+      <div class="row"><h2 id="report-export-title">Download report</h2><button type="button" class="export-close" aria-label="Close download options" disabled={downloading} onClick={closeExport}><X size={20}/></button></div>
+      <span class="muted">{exportData.title} · {exportData.rows.length} records</span>
+      <div class="grid2" role="group" aria-label="Report format">
+        <button ref={exportFocus} type="button" class={format==='pdf'?'tab on':'tab'} aria-pressed={format==='pdf'} disabled={downloading} onClick={()=>setFormat('pdf')}><FileText size={20}/> PDF</button>
+        <button type="button" class={format==='excel'?'tab on':'tab'} aria-pressed={format==='excel'} disabled={downloading} onClick={()=>setFormat('excel')}><FileSpreadsheet size={20}/> Excel</button>
+      </div>
+      {error && <p class="bad" role="alert">{error}</p>}
+      <button class="dark" type="button" disabled={downloading} onClick={()=>download('open')}><ExternalLink size={18}/> {downloading?'Saving…':'Download & open'}</button>
+      <button class="tab export-share" type="button" disabled={downloading} onClick={()=>download('share')}><Share2 size={18}/> Download & share</button>
+    </section>
+  </div>;
 
   const header = (by, label) => {
     const active = sort.by === by;
@@ -107,7 +145,7 @@ export default function Reports() {
   };
 
   return (
-    <Screen title="Reports">
+    <Screen title="Reports" popup={popup}>
       <Tabs items={['Day', 'Month', 'Custom']} value={mode} onChange={setMode} />
 
       <div class="card">
@@ -138,9 +176,9 @@ export default function Reports() {
       ) : (
         <>
           <div class="grid3">
-            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note={status.cloudMode ? "Unverified history" : periodNote} />
-            <Metric label="Runtime" value={report.totals.run} unit="h" note={periodNote} />
-            <Metric label="Downtime" value={report.totals.down} unit="h" note={periodNote} />
+            <Metric label="Production" value={!report.rows.length ? "—" : report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit={report.rows.length ? "t" : ""} note={status.cloudMode ? "Unverified history" : periodNote} />
+            <Metric label="Runtime" value={report.rows.length ? report.totals.run : "—"} unit={report.rows.length ? "h" : ""} note={periodNote} />
+            <Metric label="Downtime" value={report.rows.length ? report.totals.down : "—"} unit={report.rows.length ? "h" : ""} note={periodNote} />
           </div>
 
           <Tabs small items={['Graph', 'List']} value={view} onChange={setView} />
@@ -148,17 +186,21 @@ export default function Reports() {
           {view === 'Graph' ? (
             <>
               <div class="card">
-                <h2>Production and target</h2>
-                {report.rows.length ? <LineChart rows={report.rows} /> : <p class="muted">No data for these dates.</p>}
-                <div class="legend">
+                <div class="row"><h2>Production trend</h2><span class="muted">Tonnes</span></div>
+                <LineChart rows={report.rows} key={report.days.join('|') + 'production'} />
+                {report.rows.length > 0 && <div class="legend">
                   <span><i class="key-band" />Most downtime</span>
                   <span><i class="key-actual" />Production</span>
                   <span><i class="key-target" />Target</span>
-                </div>
+                </div>}
+              </div>
+              <div class="card">
+                <div class="row"><h2>Downtime trend</h2><span class="muted">Hours</span></div>
+                <LineChart rows={report.rows} kind="downtime" key={report.days.join('|') + 'downtime'} />
               </div>
               <div class="card">
                 <h2>Downtime reasons</h2>
-                {!report.reasons.length && <span class="muted">No downtime recorded.</span>}
+                {!report.reasons.length && <span class="muted">No downtime records.</span>}
                 {report.reasons.map(([name, p]) => (
                   <div class="reason" key={name}><div class="row"><span>{name}</span><b>{p}%</b></div><div class="bar thin"><div style={{ width: `${p}%` }} /></div></div>
                 ))}
@@ -167,19 +209,19 @@ export default function Reports() {
           ) : (
             <div class="card flush">
               <table>
-                <thead><tr>{header('key', report.column)}{header('tonnes', 'Tonnes')}{header('down', 'Downtime (h)')}</tr></thead>
+                <thead><tr>{header('key', report.column)}{header('tonnes', 'Tonnes')}{header('target', 'Target (t)')}{header('down', 'Downtime (h)')}</tr></thead>
                 <tbody>
+                  {!sorted.length && <tr><td colSpan="4" class="muted center">No data for these dates.</td></tr>}
                   {sorted.map((r) => (
-                    <tr key={r.key}><td>{r.label}</td><td><b>{r.tonnes.toLocaleString('en-US')}</b></td><td>{r.down}</td></tr>
+                    <tr key={r.key}><td>{r.label}</td><td><b>{r.tonnes?.toLocaleString('en-US') ?? '—'}</b></td><td>{r.target?.toLocaleString('en-US') ?? '—'}</td><td>{r.down ?? '—'}</td></tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
 
-          {error && <p class="bad" role="alert">{error}</p>}
           {downloadMessage && <p class="download-success" role="status">{downloadMessage}</p>}
-          <button type="button" class="dark" onClick={download} disabled={downloading}><Download size={18} aria-hidden="true" /> {downloading ? 'Preparing PDF…' : 'Download & Open PDF'}</button>
+          <button type="button" class="dark" onClick={beginExport} disabled={downloading}><Download size={18} aria-hidden="true" /> Download report</button>
         </>
       )}
     </Screen>

@@ -428,3 +428,22 @@ html, body, #app { height: 100%; min-height: 0; overflow: hidden; }
 .site-sync-notice { min-width: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; }
 .shell > main > .grid2 { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 319px) { .shell > main > .today { grid-template-columns: minmax(0, 1fr); } }
+
+/* User App: live camera telemetry and report export chooser. */
+.camera-telemetry-heading { flex-wrap: wrap; align-items: center; }
+.camera-telemetry-heading .muted { font-size: 12px; }
+.camera-telemetry .metric { min-height: 86px; }
+.camera-telemetry .metric b { font-size: clamp(16px, 4.5vw, 22px); }
+.ai-behaviour summary { cursor: pointer; }
+.alert-setting label { width: 100%; }
+.alert-setting .switch { flex: 0 0 44px; }
+.alert-setting .bad { font-size: 12px; }
+.linechart .downtime-line { stroke: #bf5149; }
+.linechart circle.downtime-line { fill: #bf5149; }
+.linechart .chart-selected { stroke: var(--muted); stroke-dasharray: 3 3; pointer-events: none; }
+.chart-detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 12px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+.report-export-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(17,26,30,.55); display: grid; place-items: end center; padding: 16px; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+.report-export-dialog { width: min(100%, 440px); max-height: calc(100dvh - 38px); overflow: auto; padding: 18px; border-radius: 18px; gap: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+.report-export-dialog .tab { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.report-export-dialog .export-close { min-width: 40px; min-height: 40px; display: grid; place-items: center; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+@media (min-width: 650px) { .report-export-overlay { place-items: center; } }

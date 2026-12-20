@@ -66,11 +66,11 @@ export function applyCloudData(source) {
   alerts.splice(0, alerts.length, ...(Array.isArray(items) ? items.map(item => [
     item.time || '--', item.title || item.type || 'Alert',
     ['fault','alarm','critical'].includes(String(item.severity).toLowerCase()) ? 'Alarm'
-      : item.severity === 'warning' ? 'Warning' : 'Info', item.id
+      : String(item.severity).toLowerCase() === 'warning' ? 'Warning' : 'Info', item.id
   ]) : []));
   reasons.splice(0, reasons.length);
   Object.assign(status, {
-    cloudMode: true, simulated: false,
+    cloudMode: true, simulated: false, alertsReady: Array.isArray(items),
     syncAge: source?.age_seconds ?? null,
     sourceSyncedAt: source?.last_synced ?? null,
     machineDataStale: !fresh,

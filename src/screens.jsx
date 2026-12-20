@@ -2,7 +2,8 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, status } from './data';
-import { useCameraFrame } from './api';
+import { API_URL, useCameraFrame } from './api';
+import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
 
 const TABS = {
   dashboard: ['Dashboard', LayoutGrid],
@@ -421,24 +422,86 @@ export function Camera() {
       <span class="muted center">
         {isSample ? 'Demo picture. The live camera is not connected yet.' : status.simulated ? 'Simulator picture, not the real camera.' : status.online.camera ? 'Camera connected' : 'Camera not connected'}
       </span>
-
+      <CameraTelemetry />
+      <details class="card ai-behaviour" open>
+        <summary>AI behaviour (reference)</summary>
+        <table class="small"><thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
+          <tbody>{matrix.map(([sees, action, hz, tone]) => (
+            <tr key={sees}><td><b>{sees}</b></td><td>{action}</td><td class={tone}><b>{hz}</b></td></tr>
+          ))}</tbody></table>
+      </details>
     </Screen>
   );
 }
 
-function Toggle({ store, id, title, note, disabled = false }) {
-  const [on, setOn] = useState(() => store.get(id) !== 'off');
-  return (
-    <label class={`card row ${disabled ? 'toggle-disabled' : ''}`}>
-      <span><b>{title}</b><br /><span class="muted">{note}</span></span>
-      <input type="checkbox" role="switch" class="switch" disabled={disabled} checked={disabled ? false : on} onChange={(e) => { setOn(e.currentTarget.checked); store.set(id, e.currentTarget.checked ? 'on' : 'off'); }} />
-    </label>
-  );
+function CameraTelemetry() {
+  const stale = status.machineDataStale || (status.cloudMode && !status.siteOnline);
+  const age = updateAge();
+  const hasAI = status.online.ai === true || (stale && live.feeder != null);
+  const hz = v => Number.isFinite(v) ? v.toFixed(1) : '—';
+  const source = isSample ? 'Demo' : stale ? 'Last reported' : status.online.ai ? 'AI connected' : 'AI offline';
+  return <>
+    <div class="row camera-telemetry-heading"><h2>Feeder telemetry</h2><span class="muted">{source}{age && !isSample ? ' · ' + age : ''}</span></div>
+    <div class="grid2 camera-telemetry">
+      <Metric label="AI feeder status" value={hasAI ? feederName(live.feeder) : 'NO DATA'} unit="" note="" />
+      <Metric label="AI confidence" value={hasAI && Number.isFinite(live.confidence) ? live.confidence : '—'} unit={hasAI && Number.isFinite(live.confidence) ? '%' : ''} note="" />
+      <Metric label="Command frequency" value={hz(live.hzTarget)} unit={Number.isFinite(live.hzTarget) ? 'Hz' : ''} note="" />
+      <Metric label="Reported output" value={hz(live.hz)} unit={Number.isFinite(live.hz) ? 'Hz' : ''} note={status.vfdHardwareConnected ? 'Drive connected' : 'Drive unverified'} />
+    </div>
+  </>;
 }
 
-const Info = ({ title, note, value }) => (
-  <div class="card row"><span><b>{title}</b><br /><span class="muted">{note}</span></span><b class="nowrap">{value}</b></div>
-);
+function AlertToggle({ scope, name, title, note }) {
+  const [on, setOn] = useState(() => readAlertPreference(scope, name));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (name === 'push' && on) notificationAllowed().then(allowed => {
+      if (active && !allowed) {
+        setOn(false);
+        writeAlertPreference(scope, name, false);
+        setError('Notifications are disabled in Android settings.');
+      }
+    }).catch(() => {
+      if (active) {
+        setOn(false);
+        writeAlertPreference(scope, name, false);
+        setError('Could not check notification permission.');
+      }
+    });
+    return () => { active = false; };
+  }, [scope, name]);
+  const change = async checked => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (checked && name === 'push' && !await notificationAllowed(true)) {
+        setOn(false);
+        writeAlertPreference(scope, name, false);
+        setError('Allow notifications in Android settings to enable this option.');
+        return;
+      }
+      if (name === 'sound') {
+        if (checked) await previewAlarm();
+        else await stopAlarm();
+      }
+      writeAlertPreference(scope, name, checked);
+      setOn(checked);
+    } catch {
+      setError(name === 'sound' ? 'Could not play the alarm sound.' : 'Could not enable notifications.');
+    } finally { setBusy(false); }
+  };
+  return <div class="card alert-setting">
+    <label class="row">
+      <span><b>{title}</b><br /><span class="muted">{note}</span></span>
+      <input type="checkbox" role="switch" class="switch" checked={on} disabled={busy}
+        onChange={e => change(e.currentTarget.checked)} />
+    </label>
+    {error && <small class="bad" role="alert">{error}</small>}
+  </div>;
+}
 
 function Appearance({ store }) {
   const [theme, setTheme] = useState(() => store.get('theme') || 'light');
@@ -465,17 +528,8 @@ export function Settings({ store }) {
       <h2>Appearance</h2>
       <Appearance store={store} />
       <h2>Notifications</h2>
-      <Toggle store={store} id="push" title="Push notification" note="Not available yet" disabled />
-      <Toggle store={store} id="sound" title="Alarm sound" note="Not available yet" disabled />
-      <h2>AI and camera</h2>
-      <details class="card ai-behaviour"><summary>AI behaviour (reference)</summary>
-        <table class="small"><thead><tr><th>Camera sees</th><th>Action</th><th>Feeder</th></tr></thead>
-          <tbody>{matrix.map(([sees, action, hz, tone]) => (
-            <tr key={sees}><td><b>{sees}</b></td><td>{action}</td><td class={tone}><b>{hz}</b></td></tr>
-          ))}</tbody></table>
-      </details>
-      <Info title="Control mode" note="Machine control status" value={live.mode === 'AUTO' ? 'Auto' : live.mode === 'MANUAL' ? 'Manual' : 'No data'} />
-      <Info title="Camera" note="Jaw mouth camera" value={isSample ? 'Demo' : status.online.camera ? 'Connected' : 'Offline'} />
+      <AlertToggle key={user + ':push'} scope={alertScope(API_URL, user)} name="push" title="Push notification" note="New alarms and warnings while connected" />
+      <AlertToggle key={user + ':sound'} scope={alertScope(API_URL, user)} name="sound" title="Alarm sound" note="Play a sound for new alarms" />
     </Screen>
   );
 }

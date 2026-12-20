@@ -78,6 +78,7 @@ export function isCloudSnapshot(source) {
 function applyCloud(source, role, fromSocket) {
   if (!isCloudSnapshot(source)) throw new Error('Unexpected factory cloud response. Check the user-app backend URL.');
   applyCloudData(source);
+  status.receivedSnapshot = true;
   status.role = role ?? status.role;
   if (!source.available && !source.data.live?.success) {
     status.error = 'Waiting for factory data. Check the plant PC cloud gateway.';
@@ -106,7 +107,7 @@ export function applySnapshot(data) {
   Object.assign(machine, data.machine);
   alerts.splice(0, alerts.length, ...data.alerts.map((a) => [a.time, a.name, a.type, a.id]));
   reasons.splice(0, reasons.length, ...data.reasons);
-  Object.assign(status, { online: data.online, simulated: false, role: data.role, error: '' });
+  Object.assign(status, { online: data.online, simulated: false, role: data.role, machineDataStale: false, receivedSnapshot: true, alertsReady: true, error: '' });
   if (data.today && data.firstDay) setRange(data.today, data.firstDay);
   if (!data.online.camera) setFrame(null);
   return 'legacy';
@@ -148,7 +149,8 @@ export function markTransportOffline(message) {
 const frameListeners = new Set();
 let frameUrl = null;
 function setFrame(url) {
-  if (frameUrl) setTimeout(() => URL.revokeObjectURL(frameUrl), 1000);
+  const previous = frameUrl;
+  if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000);
   frameUrl = url;
   frameListeners.forEach((listener) => listener(url));
 }

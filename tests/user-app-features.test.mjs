@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAlertTracker } from '../src/alertEvents.js';
+import { snapshotReport, reportFilename, reportSheets } from '../src/reportExportData.js';
+import { makePdf } from '../src/reportPdf.js';
+import { makeXlsx } from '../src/reportXlsx.js';
+
+test('initial alert history is silent; fresh unique alarm/warning rows detected once', () => {
+  const track=createAlertTracker();
+  const old=['2026-12-19T18:28:52Z','No raw material','Warning',1];
+  const alarm=['2026-12-20T10:00:00Z','Crusher alarm','Alarm',2];
+  const info=['2026-12-20T10:01:00Z','Info','Info',3];
+  assert.deepEqual(track([old],false),[]);
+  assert.deepEqual(track([old],true),[]);
+  assert.deepEqual(track([alarm,old,info],false),[]);
+  assert.deepEqual(track([alarm,old,info],true),[alarm]);
+  assert.deepEqual(track([old,alarm],true),[]);
+  assert.deepEqual(track([['2026-12-20T11:00:00Z','Second alarm','Alarm',2],alarm],true).length,1);
+  assert.deepEqual(createAlertTracker()([alarm],true),[]);
+});
+
+const base = () => ({
+  mode:'Day',title:'20 Dec 2026',days:['2026-12-20'],column:'Time',
+  totals:{tonnes:50,run:1.5,down:.25}, reasons:[['No feed',100]],
+  rows:[{key:'10:00',label:'10:00',tonnes:20,target:30,down:.1},{key:'11:00',label:'11:00',tonnes:30,target:30,down:.15}]
+});
+function snapshot(report=base(),alerts=[]) {return snapshotReport(report,report.rows,{plant:'Plant 1',name:'Jaw Crusher 01'},alerts,'Legacy history - unverified');}
+
+test('snapshot captures chosen range, data and alert timestamps without later overwrite', () => {
+  const rep=base(), events=[['2026-12-19T18:28:52Z','Previous day','Warning'],['2026-12-19T19:00:00Z','After midnight IST','Alarm'],['2026-12-20T10:00:00Z','Selected day','Warning'],['13:15','Undated','Alarm']];
+  const s=snapshot(rep,events);
+  rep.rows[0].tonnes=999;rep.totals.tonnes=999;rep.reasons[0][1]=0;events[1][1]='Changed';
+  assert.equal(s.rows[0].tonnes,20);
+  assert.equal(s.totals.tonnes,50);
+  assert.equal(s.reasons[0][1],100);
+  assert.deepEqual(s.alerts.map(a=>a[1]),['After midnight IST','Selected day']);
+  assert.equal(reportSheets(s)[1].rows[1][1],20);
+});
+
+test('each format exports a unique date-range filename and an empty report does not claim zero', () => {
+  const s=snapshot(), t=new Date('2026-12-20T11:00:00.000Z');
+  assert.notEqual(reportFilename(s,'pdf',t,'a'),reportFilename(s,'pdf',t,'b'));
+  assert.match(reportFilename(s,'excel',t,'a'),/2026-12-20.*\.xlsx$/);
+  assert.throws(()=>reportFilename(s,'bad',t,'a'));
+  const empty=snapshot({...base(),rows:[],totals:{tonnes:0,run:0,down:0}});
+  assert.equal(reportSheets(empty)[0].rows.find(r=>r[0]==='Production (t)')[1],null);
+  assert.match(makePdf(empty),/No records for this period/);
+});
+
+test('PDF includes both trends and paginates long rows with valid xref offsets', () => {
+  const rep=base();rep.rows=Array.from({length:350},(_,i)=>({key:'2026-12-'+String(i+1),label:String(i+1),tonnes:i,target:120,down:.5}));
+  const s=snapshot(rep,[['2026-12-20T10:00:00Z','A very long warning '.repeat(30),'Warning']]);
+  const pdf=makePdf(s);
+  assert.match(pdf,/Production trend/);assert.match(pdf,/Downtime trend/);assert.ok(pdf.includes('Production records \\(continued\\)'));
+  const xref=Number(pdf.match(/startxref\n(\d+)/)[1]);assert.equal(pdf.slice(xref,xref+4),'xref');
+  const offsets=pdf.slice(xref).split('\n').filter(l=>/^\d{10} 00000 n/.test(l));
+  offsets.forEach((line,i)=>assert.ok(pdf.startsWith((i+1)+' 0 obj',Number(line.slice(0,10)))));
+  assert.match(pdf,/Legacy history - unverified/);
+});
+
+test('XLSX contains separate numeric report sheets and uses inline strings instead of formulas', () => {
+  const s=snapshot(base(),[['2026-12-20T10:00:00Z','=HYPERLINK("bad")','Alarm']]);
+  const bytes=makeXlsx(s), view=new DataView(bytes.buffer);
+  const decoder=new TextDecoder();const entries={};let i=0;
+  while(view.getUint32(i,true)===0x04034b50){
+    const len=view.getUint32(i+18,true),nameLen=view.getUint16(i+26,true),extra=view.getUint16(i+28,true);
+    const name=decoder.decode(bytes.slice(i+30,i+30+nameLen));
+    const start=i+30+nameLen+extra;
+    entries[name]=decoder.decode(bytes.slice(start,start+len));i=start+len;
+  }
+  assert.match(entries['xl/workbook.xml'],/Available alerts/);
+  assert.match(entries['xl/worksheets/sheet2.xml'],/<c r="B2"><v>20<\/v><\/c>/);
+  assert.match(entries['xl/worksheets/sheet4.xml'],/t="inlineStr"/);
+  assert.match(entries['xl/worksheets/sheet4.xml'],/=HYPERLINK/);
+  assert.doesNotMatch(entries['xl/worksheets/sheet4.xml'],/<f>/);
+});

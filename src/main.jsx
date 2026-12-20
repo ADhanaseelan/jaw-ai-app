@@ -2,6 +2,7 @@ import { render, Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
+import { useDeviceAlerts } from './deviceAlerts.js';
 import { API_URL, login, hasSession, clearSession, setExpiredHandler, useLiveData } from './api';
 import './style.css';
 import './responsive.css';
@@ -55,7 +56,8 @@ function App() {
 
   const logout = () => { clearSession(); store.set('user', null); location.replace('#'); setUser(null); };
   setExpiredHandler(logout);
-  useLiveData(Boolean(user));
+  const telemetryVersion = useLiveData(Boolean(user));
+  useDeviceAlerts(user, telemetryVersion, API_URL);
 
   const signIn = async (id, password, keep) => {
     // Without a server this is a DEMO sign-in: the password is not checked, stored or sent.

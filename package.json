@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/cloud-sync.test.mjs tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js tests/adminReportFilters.test.js",
+    "test": "node --test tests/cloud-sync.test.mjs tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js tests/adminReportFilters.test.js tests/user-app-features.test.mjs",
     "dev": "vite",
     "build": "vite build",
     "sync": "npm run build && cap sync android && npm run verify:android",
