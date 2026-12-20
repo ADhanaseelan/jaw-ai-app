@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/cloud-sync.test.mjs",
+    "test": "node --test tests/cloud-sync.test.mjs tests/adminPlantNavigation.test.js tests/adminPlantMap.test.js tests/adminReportFilters.test.js",
     "dev": "vite",
     "build": "vite build",
-    "sync": "vite build && cap sync android"
+    "sync": "npm run build && cap sync android && npm run verify:android",
+    "verify:android": "node scripts/verify-user-android-assets.mjs"
   },
   "keywords": [],
   "author": "",
