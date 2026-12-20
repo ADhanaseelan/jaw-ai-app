@@ -82,7 +82,7 @@ export function Screen({ title, sub, popup, children }) {
         {toast && <div class={`connection-toast ${toast.tone}`} role="status" aria-live="polite">{toast.text}</div>}
         {title && (
           <div class="title">
-            <div><h1>{title}</h1><p>{sub}</p></div>
+            <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
           </div>
         )}
         {children}
@@ -301,7 +301,6 @@ export function Dashboard() {
             <span class="site-updated muted">Updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
           </div>
         </div>
-        {!siteConnected && !isSample && status.error && <small class="site-sync-notice muted" role="status">{status.error}</small>}
       </div>
       <div class="grid2">
         <a class="camlink" href="#camera" aria-label="View full camera"><Feed /><span class="camera-view">View camera ↗</span></a>
@@ -368,7 +367,7 @@ export function Alerts() {
   const visibleAlerts = filtered.slice(start, start + pageSize);
   const count = (t) => alerts.filter((a) => a[2] === t).length;
   return (
-    <Screen title="Alerts" sub="Recent source alert history">
+    <Screen title="Alerts">
       {alerts.length > 0 && <div class="latest-banner"><b>Latest · {alerts[0][0]}</b><span>{alerts[0][1]}</span></div>}
       <div class="alert-filters" role="group" aria-label="Filter alerts">
         {['All', 'Alarm', 'Warning'].map((name) => (

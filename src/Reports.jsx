@@ -107,7 +107,7 @@ export default function Reports() {
   };
 
   return (
-    <Screen title="Reports" sub="Day, month or your own dates">
+    <Screen title="Reports">
       <Tabs items={['Day', 'Month', 'Custom']} value={mode} onChange={setMode} />
 
       <div class="card">
@@ -138,7 +138,7 @@ export default function Reports() {
       ) : (
         <>
           <div class="grid3">
-            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note={periodNote} />
+            <Metric label="Production" value={report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit="t" note={status.cloudMode ? "Unverified history" : periodNote} />
             <Metric label="Runtime" value={report.totals.run} unit="h" note={periodNote} />
             <Metric label="Downtime" value={report.totals.down} unit="h" note={periodNote} />
           </div>
@@ -177,7 +177,6 @@ export default function Reports() {
             </div>
           )}
 
-          {status.cloudMode && <p class="muted">These reports use the existing server report endpoint. Historical factory telemetry is not yet confirmed; displayed figures must not be treated as verified production data.</p>}
           {error && <p class="bad" role="alert">{error}</p>}
           {downloadMessage && <p class="download-success" role="status">{downloadMessage}</p>}
           <button type="button" class="dark" onClick={download} disabled={downloading}><Download size={18} aria-hidden="true" /> {downloading ? 'Preparing PDF…' : 'Download & Open PDF'}</button>
