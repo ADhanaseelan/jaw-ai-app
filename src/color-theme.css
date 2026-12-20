@@ -452,15 +452,7 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 }
 :root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
 
-/* FactoryLive supplied wordmark: keep its original colors readable in both themes. */
-:root .shell > header .brand.factorylive-brand {
-  background: #fefefe;
-  padding: 8px 10px;
-  border-radius: 12px;
-}
-:root .shell > header .factorylive-brand img {
-  width: min(192px, 52vw); height: auto; max-height: 40px;
-}
+/* FactoryLive login wordmark only; signed-in headers retain Nithil Innovations. */
 .login .login-logo.factorylive-wordmark {
   width: min(285px, 76vw); max-width: none; height: auto;
   background: #fefefe; padding: 10px; border-radius: 12px; box-sizing: border-box;

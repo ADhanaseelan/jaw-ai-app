@@ -27,7 +27,7 @@ export const Nav = ({ active }) => (
   </nav>
 );
 
-const Brand = () => <span class="brand factorylive-brand"><img src="./factorylive-logo.webp" alt="FactoryLive" /></span>;
+const Brand = () => <span class="brand"><img src="./logo-light.png" alt="Nithil Innovations" /></span>;
 
 // The signed-in user and the logout action, provided by main.jsx.
 export const Session = createContext(null);

@@ -19,7 +19,7 @@ async function verify() {
   const files = await filesIn(build);
   const javascript = (await Promise.all(files.filter(p => p.endsWith('.js')).map(p => readFile(p, 'utf8')))).join('\n');
   for (const required of ['Runtime', 'Downtime', 'Production Today', 'Analytics & OEE',
-    '/api/auth/login', '/api/cloud/latest', '/ws/app', '/api/reports', 'FactoryLive', 'factorylive-logo.webp', 'Remember me next time', 'SecureSession']) {
+    '/api/auth/login', '/api/cloud/latest', '/ws/app', '/api/reports', 'FactoryLive', 'factorylive-logo.webp', 'Nithil Innovations', 'logo-light.png', 'Remember me next time', 'SecureSession']) {
     if (!javascript.includes(required)) throw Error('User App build is missing: ' + required);
   }
   for (const forbidden of ['Toggle plant filters', 'Save / edit plant location', '/api/admin/plants']) {
