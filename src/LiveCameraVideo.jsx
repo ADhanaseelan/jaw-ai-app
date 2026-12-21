@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { openCameraVideoSocket, useCameraPreview } from './api';
 import { cameraDisplay } from './cameraPreview.js';
-import { liveEdge, MAX_PENDING, STREAM_MIME } from './videoBufferPolicy.js';
+import { liveEdge, enqueueVideoChunk, playbackHealth, STREAM_MIME } from './videoBufferPolicy.js';
 
 // The camera playback has its own connection and lifecycle. It never blocks
 // the telemetry socket, writes camera data, or relies on legacy frame polling.
@@ -14,7 +14,7 @@ export default function LiveCameraVideo() {
     const video = videoRef.current;
     const MSE = window.MediaSource;
     if (!video || !MSE || !MSE.isTypeSupported) { setMode('unsupported'); return; }
-    let disposed = false, connection = null, reconnectTimer, backoff = 1500;
+    let disposed = false, connection = null, reconnectTimer, backoff = 1000;
     let permitted = true;
 
     function teardown(c) {
@@ -31,6 +31,7 @@ export default function LiveCameraVideo() {
       }
       video.removeEventListener('error', c.fail);
       video.pause();
+      video.playbackRate = 1;
       video.removeAttribute('src');
       video.load();
       URL.revokeObjectURL(c.url);
@@ -54,7 +55,8 @@ export default function LiveCameraVideo() {
       try { source = new MSE(); url = URL.createObjectURL(source); }
       catch { setMode('unsupported'); return; }
       const c = {source, url, ws: null, sb: null, queue: [],
-        started: performance.now(), lastBytes: 0, lastProgress: 0, lastTime: NaN, everPlayed: false};
+        startedAt: performance.now(), lastBytes: 0, lastProgress: 0, lastTime: NaN,
+        lastCheck: 0, everPlayed: false, hasStarted: false, primed: false, playPending: false, receivedInit: false};
       connection = c;
       setMode('connecting');
       c.fail = () => reset(c);
@@ -63,17 +65,31 @@ export default function LiveCameraVideo() {
         const sb = c.sb;
         if (disposed || connection !== c || !sb || sb.updating || source.readyState !== 'open') return;
         try {
-          const policy = liveEdge(sb.buffered, video.currentTime);
+          const policy = liveEdge(sb.buffered, video.currentTime, {started: c.hasStarted, primed: c.primed});
           if (policy?.seek != null) {
-            video.currentTime = policy.seek;
-          } else if (policy?.remove) {
+            if (!video.seeking && Math.abs(video.currentTime - policy.seek) > 0.02) {
+              video.currentTime = policy.seek;
+              c.lastTime = NaN; // a seek is not decoded playback progress
+            }
+          }
+          c.primed = Boolean(policy?.ready);
+          if (!c.primed) {
+            if (!video.paused) video.pause();
+            video.playbackRate = 1;
+          } else {
+            c.hasStarted = true;
+            video.playbackRate = policy.rate;
+            if (video.paused && !c.playPending) {
+              c.playPending = true;
+              video.play().catch(() => { /* next update or watchdog will retry */ })
+                .finally(() => { c.playPending = false; });
+            }
+          }
+          if (policy?.seek == null && policy?.remove && !c.queue.length) {
             sb.remove(...policy.remove);
             return;
           }
-          if (sb.buffered.length && video.paused) {
-            video.play().catch(() => { /* next update or watchdog will retry */ });
-          }
-          if (c.queue.length) sb.appendBuffer(c.queue.shift());
+          if (c.queue.length) sb.appendBuffer(c.queue.shift().data);
         } catch { reset(c); }
       }
       c.update = pump;
@@ -98,10 +114,10 @@ export default function LiveCameraVideo() {
                 source.duration = Infinity;
               } else {
                 if (!c.sb || !(event.data instanceof ArrayBuffer) ||
-                    !event.data.byteLength || event.data.byteLength > 512 * 1024 ||
-                    c.queue.length >= MAX_PENDING) { reset(c); return; }
+                    !event.data.byteLength || event.data.byteLength > 512 * 1024) { reset(c); return; }
                 c.lastBytes = performance.now();
-                c.queue.push(event.data);
+                c.queue = enqueueVideoChunk(c.queue, event.data, !c.receivedInit);
+                c.receivedInit = true;
                 pump();
               }
             } catch { reset(c); }
@@ -119,23 +135,27 @@ export default function LiveCameraVideo() {
       video.src = c.url;
       c.watchdog = setInterval(() => {
         if (disposed || connection !== c) return;
+        // Re-evaluate stalled playback even while no append/updateend fires.
+        pump();
+        if (disposed || connection !== c) return;
         const now = performance.now();
         const timestamp = video.currentTime;
         // A live badge requires decoded playback progress, not merely a socket.
-        if (video.readyState >= 2 && !video.paused && !video.seeking &&
-            Number.isFinite(timestamp) && timestamp !== c.lastTime) {
-          if (Number.isFinite(c.lastTime) && timestamp > c.lastTime) {
+        if (video.readyState >= 2 && !video.paused && !video.seeking && Number.isFinite(timestamp)) {
+          const delta = timestamp - c.lastTime;
+          const elapsed = (now - c.lastCheck) / 1000;
+          if (Number.isFinite(delta) && delta > 0.001 && delta <= elapsed * 1.3 + 0.25) {
             c.lastProgress = now;
             c.everPlayed = true;
-            backoff = 1500;
-            setMode('live');
+            backoff = 750;
           }
-          c.lastTime = timestamp;
         }
-        if (c.everPlayed && now - c.lastProgress > 1500) setMode('offline');
-        if (now - (c.lastBytes || c.started) > 5000 ||
-            now - (c.lastProgress || c.started) > (c.everPlayed ? 5000 : 8000)) reset(c);
-      }, 400);
+        c.lastTime = timestamp;
+        c.lastCheck = now;
+        const health = playbackHealth({now, ...c});
+        if (health === 'reconnect') reset(c);
+        else setMode(health);
+      }, 300);
     }
 
     function visibility() {
@@ -157,7 +177,8 @@ export default function LiveCameraVideo() {
   }, []);
 
   const display = cameraDisplay(mode, frame);
-  const live = display === 'video';
+  const showVideo = display === 'video';
+  const live = mode === 'live';
   const message = {
     connecting: 'Connecting to live video…',
     offline: 'Live stream unavailable · Reconnecting…',
@@ -167,9 +188,11 @@ export default function LiveCameraVideo() {
   return <div class="cam camera-video">
     {display === 'preview' && <img src={frame} alt="Latest camera preview" />}
     {display === 'message' && <p role="status">{message}</p>}
-    <video ref={videoRef} class={live ? 'camera-stream playing' : 'camera-stream'} muted autoplay playsInline
-      aria-label="Continuous factory camera video" aria-hidden={!live} />
+    <video ref={videoRef} class={showVideo ? 'camera-stream playing' : 'camera-stream'} muted playsInline
+      aria-label="Continuous factory camera video" aria-hidden={!showVideo} />
     {live && <span class="camera-live-badge">● LIVE VIDEO</span>}
+    {mode === 'buffering' && <span role="status">BUFFERING…</span>}
     {display === 'preview' && <span>JPEG PREVIEW</span>}
   </div>;
 }
+

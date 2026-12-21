@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveEdge, STREAM_MIME, MAX_PENDING } from '../src/videoBufferPolicy.js';
+import { liveEdge, STREAM_MIME, MAX_PENDING, enqueueVideoChunk, playbackHealth } from '../src/videoBufferPolicy.js';
 const range = (...pairs) => ({length:pairs.length,start:i=>pairs[i][0],end:i=>pairs[i][1]});
 
 test('accept only H.264 baseline fragmented MP4 MIME and bounded queue', () => {
@@ -17,8 +17,44 @@ test('start at newest keyframe range and catch up when a slow client falls behin
   assert.equal(liveEdge(range([0,2],[12,13]),1).seek,12.35);
 });
 test('discard old decoded buffers without removing current playback', () => {
-  assert.deepEqual(liveEdge(range([1,10]),9.5).remove,[1,5.5]);
+  assert.deepEqual(liveEdge(range([1,10]),9.5).remove,[1,6.5]);
   assert.equal(liveEdge(range([8,10]),9.5).remove,null);
+});
+test('wait for a small startup cushion and resume after transient underrun', () => {
+  const startup = {started:false,primed:false};
+  const resume = {started:true,primed:false};
+  assert.equal(liveEdge(range([10,10.5]),0,startup).ready,false);
+  const first = liveEdge(range([10,11]),0,startup);
+  assert.equal(first.ready,true);
+  assert.ok(Math.abs(first.seek - 10.35) < 0.001);
+  assert.equal(liveEdge(range([10,11]),10.98).ready,false);
+  assert.equal(liveEdge(range([10,11.4]),10.98,resume).ready,false);
+  assert.equal(liveEdge(range([10,11.8]),10.98,resume).ready,true);
+});
+test('catch up smoothly and skip only when the live edge is too far behind', () => {
+  assert.equal(liveEdge(range([10,11.2]),10.15).rate,1.12);
+  assert.equal(liveEdge(range([10,11]),10.8).rate,0.95);
+  const delayed = liveEdge(range([10,13]),11.5);
+  assert.ok(Math.abs(delayed.seek - 12.35) < 0.001);
+  assert.equal(delayed.rate,1);
+});
+test('append backlog drops old independent media but preserves pending init', () => {
+  let queue = [];
+  queue = enqueueVideoChunk(queue,'init',true);
+  for (const fragment of ['a','b','c','d']) queue = enqueueVideoChunk(queue,fragment);
+  assert.deepEqual(queue.map(c=>c.data),['init','d']);
+  queue = queue.slice(1);
+  for (const fragment of ['e','f','g','h']) queue = enqueueVideoChunk(queue,fragment);
+  assert.deepEqual(queue.map(c=>c.data),['h']);
+});
+test('only genuine playback progress is live, brief stalls buffer before JPEG fallback', () => {
+  const status = {startedAt:100,lastBytes:4700,lastProgress:4500,everPlayed:true,primed:true};
+  assert.equal(playbackHealth({...status,now:5000}),'live');
+  assert.equal(playbackHealth({...status,now:5000,primed:false}),'buffering');
+  assert.equal(playbackHealth({...status,now:6000}),'buffering');
+  assert.equal(playbackHealth({...status,now:7900}),'offline');
+  assert.equal(playbackHealth({...status,now:10000}),'reconnect');
+  assert.equal(playbackHealth({startedAt:100,now:3000,everPlayed:false,primed:false}),'connecting');
 });
 
 import { cameraDisplay, createCameraPreviewStore, isCameraJpeg, PREVIEW_TTL_MS } from '../src/cameraPreview.js';
@@ -60,9 +96,11 @@ test('preview is shared, replaced and revoked, expires without fresh pictures, a
 });
 test('continuous video wins; a real preview is a labelled fallback only, never on explicit access denial', () => {
   assert.equal(cameraDisplay('live', 'blob:preview'), 'video');
+  assert.equal(cameraDisplay('buffering', 'blob:preview'), 'video');
   for (const mode of ['connecting','offline','unsupported']) {
     assert.equal(cameraDisplay(mode, 'blob:preview'), 'preview');
     assert.equal(cameraDisplay(mode, null), 'message');
   }
   assert.equal(cameraDisplay('unauthorized', 'blob:preview'), 'message');
 });
+

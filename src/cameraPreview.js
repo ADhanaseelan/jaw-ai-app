@@ -51,7 +51,8 @@ export function createCameraPreviewStore({
 }
 
 export function cameraDisplay(mode, frame) {
-  if (mode === 'live') return 'video';
+  if (mode === 'live' || mode === 'buffering') return 'video';
   if (mode !== 'unauthorized' && frame) return 'preview';
   return 'message';
 }
+
