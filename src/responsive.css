@@ -447,3 +447,11 @@ html, body, #app { height: 100%; min-height: 0; overflow: hidden; }
 .report-export-dialog .tab { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .report-export-dialog .export-close { min-width: 40px; min-height: 40px; display: grid; place-items: center; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
 @media (min-width: 650px) { .report-export-overlay { place-items: center; } }
+
+/* Continuous camera playback fills the existing preview; no duplicate player
+   when changing to full-screen. Hidden video stays attached while connecting. */
+.camera-inline > .cam { min-height: 0; aspect-ratio: 422 / 284; }
+@media (orientation: landscape) { .camera-inline { align-self: center; width: min(100%, 90dvh); } }
+.camera-stream { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #050607; opacity: 0; pointer-events: none; }
+.camera-stream.playing { opacity: 1; }
+.cam .camera-live-badge { background: #145c3b; }

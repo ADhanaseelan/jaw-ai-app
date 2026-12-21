@@ -330,6 +330,10 @@ from mobile_cloud import latest_cloud_data
 from cloud_camera import latest_camera_frame
 app.include_router(sync_router)
 
+# Camera-only encoded video; independent from telemetry and legacy JPEG preview.
+from camera_video import camera_video_router
+app.include_router(camera_video_router(verify, config.INGEST_KEY))
+
 @app.get("/api/cloud/latest")
 def cloud_latest(user=Depends(current_user)):
     if user.get("plant_id") != "plant-001":

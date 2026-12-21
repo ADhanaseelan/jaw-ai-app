@@ -1,0 +1,136 @@
+"""Plant-PC-only H.264 live video publisher. Run alongside cloud_sync/cloud_sender.
+
+Reads an available USB webcam OR a continuous stream from the original camera
+application. Do not open a USB device already reserved by the AI application.
+FFmpeg runs only on the PC. EC2 relays encoded video, not transcodes.
+"""
+import asyncio
+import json
+import shutil
+import sys
+from urllib.parse import urlsplit
+
+import websockets
+import config
+from video_mp4 import MAX_INIT, MAX_FRAGMENT, initialization_mime, read_pair, validate_fragment
+
+
+def build_command(env=config.env, platform=sys.platform):
+    executable = env("CAMERA_FFMPEG", "ffmpeg")
+    device = env("CAMERA_STREAM_DEVICE", "").strip()
+    url = env("CAMERA_STREAM_URL", "").strip()
+    if bool(device) == bool(url):
+        raise ValueError("Set exactly one of CAMERA_STREAM_DEVICE or CAMERA_STREAM_URL")
+    fps = int(env("CAMERA_STREAM_FPS", "20"))
+    bitrate = int(env("CAMERA_STREAM_KBPS", "800"))
+    if not 10 <= fps <= 25 or not 250 <= bitrate <= 2000:
+        raise ValueError("Camera FPS must be 10-25; bitrate 250-2000 kbps")
+    cmd = [executable, "-hide_banner", "-loglevel", "error", "-nostdin"]
+    if device:
+        if platform == "win32":
+            cmd += ["-f", "dshow", "-rtbufsize", "16M", "-i", "video=" + device]
+        elif platform.startswith("linux"):
+            if not device.startswith("/dev/video"):
+                raise ValueError("Linux camera device must be /dev/videoN")
+            cmd += ["-f", "v4l2", "-i", device]
+        else:
+            raise ValueError("Use a continuous camera URL on this OS")
+    else:
+        parts = urlsplit(url)
+        if parts.scheme not in ("https", "http", "rtsp", "rtsps") or not parts.hostname:
+            raise ValueError("Expected an authorized continuous HTTP(S) or RTSP camera URL")
+        if parts.scheme == "http" and parts.hostname not in ("localhost", "127.0.0.1", "::1") and env("ALLOW_HTTP_LAN", "false").lower() != "true":
+            raise ValueError("Non-local HTTP camera requires ALLOW_HTTP_LAN=true")
+        if parts.path.rstrip("/").endswith(("/snapshot", "/frame")):
+            raise ValueError("Use a continuous video endpoint, not a single JPEG snapshot")
+        if parts.scheme in ("rtsp", "rtsps"):
+            cmd += ["-rtsp_transport", "tcp"]
+        else:
+            cmd += ["-rw_timeout", "6000000"]
+            source = urlsplit(env("SOURCE_URL", "http://127.0.0.1:8000"))
+            auth = env("CAMERA_STREAM_AUTH_TOKEN", "")
+            if auth and (source.scheme, source.netloc) == (parts.scheme, parts.netloc):
+                if "\r" in auth or "\n" in auth:
+                    raise ValueError("Invalid source auth token")
+                cmd += ["-headers", "Authorization: Bearer " + auth + "\r\n"]
+        cmd += ["-i", url]
+    gop = max(1, fps // 2)
+    cmd += [
+        "-map", "0:v:0", "-an", "-sn", "-dn",
+        "-vf", f"fps={fps},scale=960:540:force_original_aspect_ratio=decrease:force_divisible_by=2",
+        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+        "-profile:v", "baseline", "-level:v", "3.1", "-pix_fmt", "yuv420p",
+        "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0", "-bf", "0",
+        "-b:v", f"{bitrate}k", "-maxrate", f"{bitrate}k", "-bufsize", f"{max(125, bitrate // 2)}k",
+        "-movflags", "+empty_moov+default_base_moof+frag_keyframe+skip_trailer",
+        "-flush_packets", "1", "-f", "mp4", "pipe:1"
+    ]
+    return cmd
+
+
+async def stop_process(proc):
+    if proc.returncode is None:
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+    await proc.communicate()  # drain the bounded pipe before waiting for exit
+
+
+async def relay_once(url, command):
+    async with websockets.connect(url, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
+                                  compression=None, max_size=1024, open_timeout=10,
+                                  ping_interval=20, close_timeout=2, write_limit=32768) as ws:
+        ready = json.loads(await asyncio.wait_for(ws.recv(), 5))
+        if ready.get("type") != "publisher_ready":
+            raise RuntimeError("Camera relay not ready")
+        # Never print command, credentials or FFmpeg stderr containing camera URLs.
+        proc = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
+                                                   stderr=asyncio.subprocess.DEVNULL)
+        try:
+            init = await asyncio.wait_for(read_pair(proc.stdout, (b"ftyp", b"moov"), MAX_INIT), 12)
+            initialization_mime(init)
+            await asyncio.wait_for(ws.send(init), 2)
+            print("Continuous video connected", flush=True)
+            while True:
+                fragment = await asyncio.wait_for(read_pair(proc.stdout, (b"moof", b"mdat"), MAX_FRAGMENT), 5)
+                validate_fragment(fragment)
+                # Do not accumulate delayed video on a blocked network.
+                await asyncio.wait_for(ws.send(fragment), 1.5)
+        finally:
+            await stop_process(proc)
+
+
+async def main():
+    server = urlsplit(config.env("SERVER_URL", "").rstrip("/"))
+    if server.scheme != "https" or not server.netloc or server.username or server.password or server.path not in ("", "/") or server.query or server.fragment:
+        raise SystemExit("SERVER_URL must be the existing HTTPS backend origin")
+    if len(config.INGEST_KEY) < 16:
+        raise SystemExit("Configure the existing INGEST_KEY privately")
+    try:
+        command = build_command()
+    except (ValueError, TypeError) as error:
+        raise SystemExit(str(error))
+    if not shutil.which(command[0]):
+        raise SystemExit("Install FFmpeg with libx264, or set CAMERA_FFMPEG to its executable")
+    url = "wss://" + server.netloc + "/ws/camera/publish"
+    delay = 2
+    while True:
+        started = asyncio.get_running_loop().time()
+        try:
+            print("Connecting camera video relay...", flush=True)
+            await relay_once(url, command)
+        except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,
+                asyncio.TimeoutError, websockets.exceptions.WebSocketException) as error:
+            if asyncio.get_running_loop().time() - started > 15:
+                delay = 2
+            print("Camera video unavailable (" + type(error).__name__ + "); retry in", delay, "s", flush=True)
+            await asyncio.sleep(delay)
+            delay = min(15, delay * 2)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("Camera video stopped")

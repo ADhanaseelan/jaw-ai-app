@@ -272,3 +272,19 @@ export function useCameraFrame() {
   }, []);
   return url;
 }
+
+// Camera-specific authenticated video socket. The token is sent in the first
+// message, never put in a URL, and the existing telemetry transport is unchanged.
+export function openCameraVideoSocket() {
+  const session = token;
+  if (!API_URL || !session) return null;
+  const ws = new WebSocket(API_URL.replace(/^http/, 'ws') + '/ws/camera/live');
+  ws.addEventListener('open', () => {
+    if (session !== token) { ws.close(); return; }
+    ws.send(JSON.stringify({token: session}));
+  }, {once:true});
+  ws.addEventListener('close', event => {
+    if (event.code === 4401 && session === token) onExpired();
+  }, {once:true});
+  return ws;
+}

@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, status } from './data';
 import { API_URL, useCameraFrame } from './api';
+import LiveCameraVideo from './LiveCameraVideo.jsx';
 import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
 
 const TABS = {
@@ -166,12 +167,7 @@ function Feed() {
       </div>
     );
   }
-  return (
-    <div class="cam">
-      {frame ? <img src={frame} alt="Camera picture of the jaw mouth" /> : <p>Camera offline</p>}
-      {frame && <span>● {status.simulated ? 'SIM' : 'LIVE'}</span>}
-    </div>
-  );
+  return <LiveCameraVideo frame={frame} simulated={status.simulated} />;
 }
 
 export const Metric = ({ label, value, unit, note }) => (
@@ -410,14 +406,12 @@ export function Camera() {
   return (
     <Screen title="Camera" sub="Live view only">
       <button type="button" class="tab camera-full-button" onClick={() => setFull(true)}>⛶ Full screen</button>
-      <Feed />
-      {full && <div class="camera-fullscreen" role="dialog" aria-modal="true" aria-label="Camera full screen">
-        <button type="button" class="camera-close" onClick={() => setFull(false)}>✕ Close</button>
-        <Feed />
-      </div>}
-      <span class="muted center">
-        {isSample ? 'Demo picture. The live camera is not connected yet.' : status.simulated ? 'Simulator picture, not the real camera.' : status.online.camera ? 'Camera connected' : 'Camera not connected'}
-      </span>
+      <div class={full ? 'camera-fullscreen' : 'camera-inline'} role={full ? 'dialog' : undefined}
+        aria-modal={full ? 'true' : undefined} aria-label={full ? 'Camera full screen' : undefined}>
+        {full && <button type="button" class="camera-close" onClick={() => setFull(false)}>✕ Close</button>}
+        <Feed key="camera-player" />
+      </div>
+      {isSample && <span class="muted center">Demo picture. The live camera is not connected yet.</span>}
       <CameraTelemetry />
       <details class="card ai-behaviour" open>
         <summary>AI behaviour (reference)</summary>
