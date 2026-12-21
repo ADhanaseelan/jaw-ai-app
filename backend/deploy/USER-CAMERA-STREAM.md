@@ -5,8 +5,8 @@ This is an additive camera-only update for the original User App branch
 
 ## Flow
 
-Available USB camera (or the existing factory app's genuine continuous video)
-→ Plant PC FFmpeg (H.264, 20 fps target, half-second keyframe-led MP4 fragments)
+LAN/IP camera → original factory app running on Plant PC localhost
+→ verified shared camera stream → Plant PC FFmpeg (H.264, 20 fps target, half-second keyframe-led MP4 fragments)
 → authenticated HTTPS/WSS camera publisher → existing EC2 FastAPI
 → independent authenticated camera viewer socket → Android WebView video.
 
@@ -23,7 +23,7 @@ This uses H.264/fMP4 over WSS, **not WebRTC**, to reuse the original HTTPS
 port without introducing UDP/ICE/TURN services or a new reverse proxy. The
 WebView must support H.264 Media Source Extensions. Target 20 FPS, not a
 guaranteed source frame rate or network latency. Actual delay depends on the
-webcam, encoding time, upload, relay, and phone decoding. No audio is relayed.
+LAN camera, local source, encoding time, upload, relay, and phone decoding. No audio is relayed.
 
 ## 1. Update existing EC2 service first
 
@@ -62,72 +62,87 @@ is needed. Do not open a public camera port. The existing HTTPS hostname and
 port 443 are unchanged. A short service restart interrupts connections; use an
 approved maintenance window. Do not update a multi-plant admin deployment.
 
-## 2. Plant Windows PC: check camera availability
+## 2. Plant Windows PC: automatic localhost camera check
 
-Use the gateway checkout, not the original factory application/model folder.
-Install an FFmpeg build with libx264 if not already present. Use a trusted
-installation. In CMD:
+The confirmed source is a **LAN/Ethernet camera**. The original factory app
+already reads the camera and serves localhost data. Keep it running; do not
+open a second USB capture, access unrelated cameras, or modify the AI app.
+Keep both the existing `cloud_sync.py` and `cloud_sender.py` processes running.
 
-```cmd
-where ffmpeg
-ffmpeg -hide_banner -list_devices true -f dshow -i dummy
-```
+Use the existing gateway checkout and its existing Python environment, not the
+original machine application folder. Pull the same User App branch, preserve
+the private `backend/.env` (including `SOURCE_URL`, `SERVER_URL`, and
+`INGEST_KEY`), and do not copy the example environment over the working one.
 
-The second command enumerates names and may exit with an error after listing;
-that is expected. Set the **exact** camera device name. Do not test direct
-capture against a camera exclusively owned by a running production AI model.
-If the original app already owns the USB webcam, use its documented
-continuous video URL instead, which shares that existing capture. Do not stop
-or modify the AI model or PLC to make a second capture work. A JPEG snapshot
-endpoint is not a continuous stream; if the original app only exposes
-snapshots and the webcam cannot be shared, a genuine shared video endpoint
-must be provided by the owner of that original app.
+In the existing gateway `backend/.env`, make sure these selectors are empty
+for auto-check (ignore/remove old USB setup for this LAN camera):
 
-Pull the same User App branch in the Plant PC gateway checkout, preserving the
-existing private `backend/.env`. Keep existing `cloud_sync.py` and
-`cloud_sender.py` running. Open a new CMD for the camera publisher.
-
-Configure exactly one input in the **existing** `backend/.env` (do not
-replace the file or disclose any key/password):
-
-Available Windows USB webcam:
 ```dotenv
-CAMERA_STREAM_DEVICE=EXACT_DIRECTSHOW_DEVICE_NAME
+CAMERA_STREAM_PATH=
 CAMERA_STREAM_URL=
-CAMERA_STREAM_FPS=20
-CAMERA_STREAM_KBPS=800
-```
-
-Shared continuous camera output, when the original factory app owns the
-webcam (replace path only with an actual verified streaming endpoint):
-```dotenv
 CAMERA_STREAM_DEVICE=
-CAMERA_STREAM_URL=http://127.0.0.1:8000/ACTUAL_CONTINUOUS_VIDEO_PATH
 CAMERA_STREAM_FPS=20
 CAMERA_STREAM_KBPS=800
 ```
 
-Do not use `/api/snapshot`, which returns single JPEG images, or guess a
-stream endpoint. If needed, inspect the original application's documentation
-or `/openapi.json` for available video routes. Supply
-`CAMERA_STREAM_AUTH_TOKEN` only for a trusted same-origin video service that
-does not redirect to another origin. RTSP URLs are also accepted; store
-camera credentials only locally. The private existing `SERVER_URL` and
-`INGEST_KEY` must already match EC2. Do not commit `.env`.
+`SOURCE_URL` should remain the actual configured localhost origin used by the
+existing sync gateway (default `http://127.0.0.1:8000`). Do not guess its port.
+The optional local `SOURCE_AUTH_TOKEN` is reused only for this origin, with
+redirects disabled. `CAMERA_STREAM_AUTH_TOKEN` can override it. Never share
+or commit these credentials.
 
-Start the publisher with the same Python environment as the existing gateway:
+Run on the **Plant PC**, from the gateway checkout:
 
 ```cmd
 cd backend
+python camera_stream_probe.py
+```
+
+The read-only auto-check inspects the configured API's OpenAPI specification
+and a bounded list of conventional camera video paths. It checks the original
+camera status (if available), rejects static files, snapshots, HTML,
+redirects and camera-control routes, and examines actual continuous media
+bytes. It can identify multipart MJPEG and progressive MP4/MPEG-TS/WebM
+streams. No camera IP or credentials are guessed. It never contacts the
+cloud or changes machine state.
+
+Expected output: `Verified continuous source: /actual/path (mpjpeg)`.
+If exactly one route is verified, no extra path config is necessary;
+the publisher repeats this check on startup. If multiple routes are
+verified, select only the correct camera route and set
+`CAMERA_STREAM_PATH=/actual/verified/path`. If no genuine continuous route
+exists (for example the API only exposes `/api/snapshot`), the probe refuses
+to pretend single pictures are continuous video. Obtain the existing
+application's authorized shared video route, or explicitly configure its
+actual LAN camera RTSP URL in `CAMERA_STREAM_URL` (if separate capture is
+approved and does not interfere with the original AI model).
+For an explicit localhost stream path, use `CAMERA_STREAM_PATH` rather than
+passing auth tokens into FFmpeg arguments. Direct USB mode is optional but
+not needed for this LAN installation.
+
+Install a trusted FFmpeg build with libx264 on the Plant PC if absent. Check:
+
+```cmd
+where ffmpeg
+ffmpeg -version
+```
+
+Start the independent continuous publisher (leave current sync processes
+running):
+
+```cmd
 python camera_stream_sender.py
 ```
 
-Expected console output: `Continuous video connected`. If the USB camera is
-unavailable or FFmpeg can't encode it, the sender retries without stopping
-other services. Stop only the new camera process with Ctrl+C if it conflicts
-with the original model. The sender uploads continuously while running (even
-without an app viewer); tune the bitrate/FPS for available plant upload
-bandwidth. No images/video are recorded by the new path.
+Expected console output after the first valid encoded media fragment:
+`Continuous video connected`. FFmpeg receives verified localhost media via
+a bounded pipe. The local API connection and its authorization never go
+to the cloud, and status checks do not block video reads. If the original
+camera status reports stale/offline the video session stops and reconnects.
+If the source disappears, the new process retries without interrupting
+existing sync. Stop only this camera process with Ctrl+C if necessary.
+The sender uploads continuously while running, even without a viewer;
+tune FPS/bitrate for available bandwidth. No video recording is added.
 
 ## 3. Rebuild User App
 
@@ -155,6 +170,7 @@ report behavior. No real plant/EC2/phone test is implied by the automated tests.
 
 ```bash
 PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_camera_video.py' -v
+PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_camera_stream_probe.py' -v
 PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_legacy_merge.py' -v
 npm test
 ```

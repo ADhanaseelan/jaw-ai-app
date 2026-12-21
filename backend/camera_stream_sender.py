@@ -1,8 +1,8 @@
 """Plant-PC-only H.264 live video publisher. Run alongside cloud_sync/cloud_sender.
 
-Reads an available USB webcam OR a continuous stream from the original camera
-application. Do not open a USB device already reserved by the AI application.
-FFmpeg runs only on the PC. EC2 relays encoded video, not transcodes.
+Default: auto-check and reuse the original localhost app's continuous LAN camera
+feed. Optional explicit LAN RTSP/HTTP URL or available USB device. Do not take
+over the original AI model's camera capture. FFmpeg runs only on the Plant PC.
 """
 import asyncio
 import json
@@ -13,20 +13,36 @@ from urllib.parse import urlsplit
 import websockets
 import config
 from video_mp4 import MAX_INIT, MAX_FRAGMENT, initialization_mime, read_pair, validate_fragment
+from camera_stream_probe import discover, ProbeError, pump_local_video
 
 
-def build_command(env=config.env, platform=sys.platform):
+def build_command(env=config.env, platform=sys.platform, local_source=None):
     executable = env("CAMERA_FFMPEG", "ffmpeg")
     device = env("CAMERA_STREAM_DEVICE", "").strip()
     url = env("CAMERA_STREAM_URL", "").strip()
-    if bool(device) == bool(url):
-        raise ValueError("Set exactly one of CAMERA_STREAM_DEVICE or CAMERA_STREAM_URL")
+    path = env("CAMERA_STREAM_PATH", "").strip()
+    if sum(map(bool, (device, url, path))) > 1:
+        raise ValueError("Choose only one of CAMERA_STREAM_DEVICE, CAMERA_STREAM_URL or CAMERA_STREAM_PATH")
+    if local_source is None and not (device or url):
+        raise ValueError("Verify the original localhost camera stream before building the encoder command")
+    if local_source is not None and (device or url):
+        raise ValueError("Do not combine a verified localhost stream with a separate camera source")
     fps = int(env("CAMERA_STREAM_FPS", "20"))
     bitrate = int(env("CAMERA_STREAM_KBPS", "800"))
     if not 10 <= fps <= 25 or not 250 <= bitrate <= 2000:
         raise ValueError("Camera FPS must be 10-25; bitrate 250-2000 kbps")
     cmd = [executable, "-hide_banner", "-loglevel", "error", "-nostdin"]
-    if device:
+    if local_source is not None:
+        # Python supplies the verified local media directly. The existing
+        # source password/token never appears in FFmpeg's process arguments.
+        if local_source.format not in ("mpjpeg", "mp4", "mpegts", "matroska"):
+            raise ValueError("Unsupported verified local video format")
+        if local_source.format == "mpjpeg":
+            # Live JPEG multipart streams often have no embedded timestamps.
+            # Use arrival time rather than assuming that the LAN feed is 25fps.
+            cmd += ["-use_wallclock_as_timestamps", "1"]
+        cmd += ["-f", local_source.format, "-probesize", "262144", "-analyzeduration", "500000", "-i", "pipe:0"]
+    elif device:
         if platform == "win32":
             cmd += ["-f", "dshow", "-rtbufsize", "16M", "-i", "video=" + device]
         elif platform.startswith("linux"):
@@ -48,11 +64,8 @@ def build_command(env=config.env, platform=sys.platform):
         else:
             cmd += ["-rw_timeout", "6000000"]
             source = urlsplit(env("SOURCE_URL", "http://127.0.0.1:8000"))
-            auth = env("CAMERA_STREAM_AUTH_TOKEN", "")
-            if auth and (source.scheme, source.netloc) == (parts.scheme, parts.netloc):
-                if "\r" in auth or "\n" in auth:
-                    raise ValueError("Invalid source auth token")
-                cmd += ["-headers", "Authorization: Bearer " + auth + "\r\n"]
+            if (env("CAMERA_STREAM_AUTH_TOKEN", "") or env("SOURCE_AUTH_TOKEN", "")) and (source.scheme, source.netloc) == (parts.scheme, parts.netloc):
+                raise ValueError("Use CAMERA_STREAM_PATH for authenticated localhost video; direct FFmpeg must not forward local credentials")
         cmd += ["-i", url]
     gop = max(1, fps // 2)
     cmd += [
@@ -77,7 +90,7 @@ async def stop_process(proc):
     await proc.communicate()  # drain the bounded pipe before waiting for exit
 
 
-async def relay_once(url, command):
+async def relay_once(url, command, local_source=None):
     async with websockets.connect(url, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
                                   compression=None, max_size=1024, open_timeout=10,
                                   ping_interval=20, close_timeout=2, write_limit=32768) as ws:
@@ -85,19 +98,27 @@ async def relay_once(url, command):
         if ready.get("type") != "publisher_ready":
             raise RuntimeError("Camera relay not ready")
         # Never print command, credentials or FFmpeg stderr containing camera URLs.
-        proc = await asyncio.create_subprocess_exec(*command, stdout=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.DEVNULL)
+        proc = await asyncio.create_subprocess_exec(*command,
+            stdin=asyncio.subprocess.PIPE if local_source is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        feeder = asyncio.create_task(pump_local_video(local_source, proc.stdin)) if local_source else None
         try:
             init = await asyncio.wait_for(read_pair(proc.stdout, (b"ftyp", b"moov"), MAX_INIT), 12)
             initialization_mime(init)
             await asyncio.wait_for(ws.send(init), 2)
-            print("Continuous video connected", flush=True)
+            connected = False
             while True:
                 fragment = await asyncio.wait_for(read_pair(proc.stdout, (b"moof", b"mdat"), MAX_FRAGMENT), 5)
                 validate_fragment(fragment)
                 # Do not accumulate delayed video on a blocked network.
                 await asyncio.wait_for(ws.send(fragment), 1.5)
+                if not connected:
+                    connected = True
+                    print("Continuous video connected", flush=True)
         finally:
+            if feeder:
+                feeder.cancel()
+                await asyncio.gather(feeder, return_exceptions=True)
             await stop_process(proc)
 
 
@@ -108,8 +129,14 @@ async def main():
     if len(config.INGEST_KEY) < 16:
         raise SystemExit("Configure the existing INGEST_KEY privately")
     try:
-        command = build_command()
-    except (ValueError, TypeError) as error:
+        device = config.env("CAMERA_STREAM_DEVICE", "").strip()
+        source_url = config.env("CAMERA_STREAM_URL", "").strip()
+        source_path = config.env("CAMERA_STREAM_PATH", "").strip()
+        if sum(map(bool, (device, source_url, source_path))) > 1:
+            raise ValueError("Choose one camera source only")
+        local_source = None if (device or source_url) else await discover()
+        command = build_command(local_source=local_source)
+    except (ValueError, TypeError, ProbeError) as error:
         raise SystemExit(str(error))
     if not shutil.which(command[0]):
         raise SystemExit("Install FFmpeg with libx264, or set CAMERA_FFMPEG to its executable")
@@ -119,7 +146,7 @@ async def main():
         started = asyncio.get_running_loop().time()
         try:
             print("Connecting camera video relay...", flush=True)
-            await relay_once(url, command)
+            await relay_once(url, command, local_source)
         except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,
                 asyncio.TimeoutError, websockets.exceptions.WebSocketException) as error:
             if asyncio.get_running_loop().time() - started > 15:
