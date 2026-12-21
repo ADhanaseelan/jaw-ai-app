@@ -13,11 +13,12 @@ LAN/IP camera → original factory app running on Plant PC localhost
 The two routes are `/ws/camera/publish` (existing ingest key, publisher only) and
 `/ws/camera/live` (existing signed-in bearer, authorized Plant 1 only).
 FFmpeg runs on the PC; EC2 relays encoded video with no transcoding, recording,
-or database writes. A single current fragment is retained in memory. Slow
-viewers reconnect to the newest independent fragment. The player jumps near
+or database writes. The same encoded fragments are distributed to every authorized viewer (up to
+20 concurrent connections). At most three recent half-second GOPs are retained
+in memory, and slow viewers reconnect to the newest independent fragment. The player jumps near
 the live edge, discards old buffered media, and only displays LIVE VIDEO when
-decoded playback advances. Existing JPEG pictures are labelled JPEG PREVIEW
-if continuous video is unavailable.
+decoded playback advances. The updated User App never renders JPEG previews, including when video is
+unavailable. Its telemetry socket opts out of JPEG delivery. Older clients remain compatible.
 
 This uses H.264/fMP4 over WSS, **not WebRTC**, to reuse the original HTTPS
 port without introducing UDP/ICE/TURN services or a new reverse proxy. The
@@ -139,10 +140,14 @@ Expected console output after the first valid encoded media fragment:
 a bounded pipe. The local API connection and its authorization never go
 to the cloud, and status checks do not block video reads. If the original
 camera status reports stale/offline the video session stops and reconnects.
-If the source disappears, the new process retries without interrupting
-existing sync. Stop only this camera process with Ctrl+C if necessary.
+If the source is offline at startup or disappears, the process rechecks the
+local API and retries without interrupting existing sync. Stop only this camera process with Ctrl+C if necessary.
 The sender uploads continuously while running, even without a viewer;
-tune FPS/bitrate for available bandwidth. No video recording is added.
+tune FPS/bitrate for available bandwidth. No video recording is added. After confirming continuous video works on all
+updated devices, set `CAMERA_RELAY=false` in the existing Plant PC .env and
+restart only cloud_sender.py to stop the redundant legacy JPEG upload.
+Keep it enabled if older clients still require JPEG previews; telemetry is
+not disabled by this setting.
 
 ## 3. Rebuild User App
 
@@ -160,9 +165,11 @@ npx cap open android
 
 Build/install on the phone. Sign in with the existing account. Dashboard and
 Camera should show LIVE VIDEO, with full screen using the same player.
-Stop the new publisher and verify cached video disappears; legacy JPEG
-fallback is labelled JPEG PREVIEW, otherwise Camera offline. Restart publisher
-and check live playback resumes. Check actual moving-image latency on site
+Stop the new publisher and verify cached video disappears and the app shows
+Live stream unavailable / reconnecting, never a JPEG preview. Restart publisher
+and check live playback resumes. Open Camera on two authorized phones
+and compare the same moving scene. Exact simultaneous playback cannot be
+guaranteed because network and decoder delays vary per device. Check actual moving-image latency on site
 with a clock visible in the camera, and verify normal AI/PLC telemetry and
 report behavior. No real plant/EC2/phone test is implied by the automated tests.
 

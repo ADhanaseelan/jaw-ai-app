@@ -4,14 +4,14 @@ import { liveEdge, MAX_PENDING, STREAM_MIME } from './videoBufferPolicy.js';
 
 // The camera playback has its own connection and lifecycle. It never blocks
 // the telemetry socket, writes camera data, or relies on legacy frame polling.
-export default function LiveCameraVideo({ frame, simulated }) {
+export default function LiveCameraVideo() {
   const videoRef = useRef(null);
   const [mode, setMode] = useState('connecting');
 
   useEffect(() => {
     const video = videoRef.current;
     const MSE = window.MediaSource;
-    if (!video || !MSE || !MSE.isTypeSupported) { setMode('fallback'); return; }
+    if (!video || !MSE || !MSE.isTypeSupported) { setMode('unsupported'); return; }
     let disposed = false, connection = null, reconnectTimer, backoff = 1500;
     let permitted = true;
 
@@ -34,11 +34,11 @@ export default function LiveCameraVideo({ frame, simulated }) {
       URL.revokeObjectURL(c.url);
     }
 
-    function reset(c, retry = true) {
+    function reset(c, retry = true, nextMode = 'offline') {
       if (disposed || connection !== c) return;
       connection = null;
       teardown(c);
-      setMode('fallback');
+      setMode(nextMode);
       clearTimeout(reconnectTimer);
       if (retry && permitted && !document.hidden) {
         reconnectTimer = setTimeout(connect, backoff);
@@ -50,7 +50,7 @@ export default function LiveCameraVideo({ frame, simulated }) {
       if (disposed || connection || !permitted || document.hidden) return;
       let source, url;
       try { source = new MSE(); url = URL.createObjectURL(source); }
-      catch { setMode('fallback'); return; }
+      catch { setMode('unsupported'); return; }
       const c = {source, url, ws: null, sb: null, queue: [],
         started: performance.now(), lastBytes: 0, lastProgress: 0, lastTime: NaN, everPlayed: false};
       connection = c;
@@ -79,7 +79,7 @@ export default function LiveCameraVideo({ frame, simulated }) {
         if (disposed || connection !== c) return;
         try {
           const ws = openCameraVideoSocket();
-          if (!ws) { reset(c, false); return; }
+          if (!ws) { reset(c, false, 'unauthorized'); return; }
           c.ws = ws;
           ws.binaryType = 'arraybuffer';
           ws.onmessage = event => {
@@ -88,7 +88,7 @@ export default function LiveCameraVideo({ frame, simulated }) {
               if (typeof event.data === 'string') {
                 const message = JSON.parse(event.data);
                 if (c.sb || message.type !== 'init' || !STREAM_MIME.test(message.mime) ||
-                    !MSE.isTypeSupported(message.mime)) { permitted = false; reset(c, false); return; }
+                    !MSE.isTypeSupported(message.mime)) { permitted = false; reset(c, false, 'unsupported'); return; }
                 c.sb = source.addSourceBuffer(message.mime);
                 c.sb.mode = 'segments';
                 c.sb.addEventListener('updateend', c.update);
@@ -107,7 +107,7 @@ export default function LiveCameraVideo({ frame, simulated }) {
           ws.onerror = c.fail;
           ws.onclose = event => {
             if (event.code === 4401 || event.code === 4403) permitted = false;
-            reset(c, permitted);
+            reset(c, permitted, permitted ? 'offline' : 'unauthorized');
           };
         } catch { reset(c); }
       };
@@ -130,7 +130,7 @@ export default function LiveCameraVideo({ frame, simulated }) {
           }
           c.lastTime = timestamp;
         }
-        if (c.everPlayed && now - c.lastProgress > 2000) setMode('fallback');
+        if (c.everPlayed && now - c.lastProgress > 1500) setMode('offline');
         if (now - (c.lastBytes || c.started) > 5000 ||
             now - (c.lastProgress || c.started) > (c.everPlayed ? 5000 : 8000)) reset(c);
       }, 400);
@@ -155,12 +155,16 @@ export default function LiveCameraVideo({ frame, simulated }) {
   }, []);
 
   const live = mode === 'live';
+  const message = {
+    connecting: 'Connecting to live video…',
+    offline: 'Live stream unavailable · Reconnecting…',
+    unsupported: 'Live video unsupported on this device',
+    unauthorized: 'Camera access unavailable',
+  }[mode];
   return <div class="cam camera-video">
-    {!live && (frame ? <img src={frame} alt="Latest camera preview" /> :
-      <p>{mode === 'connecting' ? 'Connecting to live video…' : 'Camera offline'}</p>)}
+    {!live && <p role="status">{message}</p>}
     <video ref={videoRef} class={live ? 'camera-stream playing' : 'camera-stream'} muted autoplay playsInline
       aria-label="Continuous factory camera video" aria-hidden={!live} />
-    {live ? <span class="camera-live-badge">● LIVE VIDEO</span> :
-      frame ? <span>{simulated ? '● SIM' : 'JPEG PREVIEW'}</span> : null}
+    {live && <span class="camera-live-badge">● LIVE VIDEO</span>}
   </div>;
 }

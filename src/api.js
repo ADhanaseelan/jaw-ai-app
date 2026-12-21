@@ -22,7 +22,6 @@ export async function restoreSession() {
 export function clearSession() {
   token = null;
   resetLiveState();
-  setFrame(null);
   return persistence.clear();
 }
 export const setExpiredHandler = (handler) => { onExpired = handler; };
@@ -81,7 +80,7 @@ export function isCloudSnapshot(source) {
     source.data && typeof source.data === 'object' && !Array.isArray(source.data));
 }
 
-function applyCloud(source, role, fromSocket) {
+function applyCloud(source, role) {
   if (!isCloudSnapshot(source)) throw new Error('Unexpected factory cloud response. Check the user-app backend URL.');
   applyCloudData(source);
   status.receivedSnapshot = true;
@@ -89,14 +88,13 @@ function applyCloud(source, role, fromSocket) {
   if (!source.available && !source.data.live?.success) {
     status.error = 'Waiting for factory data. Check the plant PC cloud gateway.';
   }
-  // REST does not carry JPEG frames. Only the authenticated WebSocket can display them.
-  status.online.camera = source.gateway_online === true && source.camera_online === true && (fromSocket || frameUrl != null);
-  if (!status.online.camera) setFrame(null);
+  // Camera playback is independent; source camera status is telemetry only.
+  status.online.camera = source.gateway_online === true && source.camera_online === true;
 }
 
 export function applySnapshot(data) {
   if (data?.source) {
-    applyCloud(data.source, data.role, true);
+    applyCloud(data.source, data.role);
     return 'cloud';
   }
   if (!data || !data.live || !data.machine || !Array.isArray(data.alerts) ||
@@ -115,7 +113,6 @@ export function applySnapshot(data) {
   reasons.splice(0, reasons.length, ...data.reasons);
   Object.assign(status, { online: data.online, simulated: false, role: data.role, machineDataStale: false, receivedSnapshot: true, alertsReady: true, error: '' });
   if (data.today && data.firstDay) setRange(data.today, data.firstDay);
-  if (!data.online.camera) setFrame(null);
   return 'legacy';
 }
 
@@ -126,7 +123,7 @@ export async function refresh(signal) {
   try {
     const source = await (await request('/api/cloud/latest', {signal})).json();
     if (signal?.aborted || !token) return 'cancelled';
-    applyCloud(source, status.role, false);
+    applyCloud(source, status.role);
     return 'cloud';
   } catch (error) {
     if (signal?.aborted || !token || error.status === 401) throw error;
@@ -148,21 +145,9 @@ export function markTransportOffline(message) {
   status.machineDataStale = true;
   status.vfdHardwareConnected = false;
   status.error = message;
-  setFrame(null);
 }
 
-// The newest camera picture, shared by every screen that shows it.
-const frameListeners = new Set();
-let frameUrl = null;
-function setFrame(url) {
-  const previous = frameUrl;
-  if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000);
-  frameUrl = url;
-  frameListeners.forEach((listener) => listener(url));
-}
-
-// Live link to the server (WebSocket). It sends data every 2 seconds and a picture about twice a second.
-// If nothing arrives for 8 seconds, or the link drops, the values are cleared and it reconnects.
+// Live telemetry only. The camera has its own authenticated video socket.
 export function useLiveData(active) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -179,7 +164,6 @@ export function useLiveData(active) {
       clearTimeout(watchdog);
       try { socket?.close(); } catch { /* already closed */ }
       lastCloudSocket = 0; lastValidSocket = 0;
-      setFrame(null);
       status.online.camera = false;
       if (!stillFresh(lastRest)) markTransportOffline(message);
       update();
@@ -218,7 +202,7 @@ export function useLiveData(active) {
         watchdog = setTimeout(() => id === current && lost('No WebSocket data. Retrying factory API.'), 8000);
       };
       arm();
-      socket.onopen = () => { if (id === current && !stopped) socket.send(JSON.stringify({token})); };
+      socket.onopen = () => { if (id === current && !stopped) socket.send(JSON.stringify({token, camera: "video"})); };
       socket.onmessage = event => {
         if (id !== current || stopped) return;
         try {
@@ -233,9 +217,7 @@ export function useLiveData(active) {
             retry = 0;
             arm();
             update();
-          } else {
-            setFrame(URL.createObjectURL(event.data));
-          }
+          } // Ignore binary previews from older backend versions.
         } catch (error) {
           // A different API schema is not a successful telemetry refresh.
           lost(error.message || 'Invalid telemetry response.');
@@ -262,19 +244,8 @@ export function useLiveData(active) {
   return version;
 }
 
-// The newest camera picture as an image address, or null when the camera is offline.
-export function useCameraFrame() {
-  const [url, setUrl] = useState(frameUrl);
-  useEffect(() => {
-    frameListeners.add(setUrl);
-    setUrl(frameUrl);
-    return () => frameListeners.delete(setUrl);
-  }, []);
-  return url;
-}
-
 // Camera-specific authenticated video socket. The token is sent in the first
-// message, never put in a URL, and the existing telemetry transport is unchanged.
+// message, never put in a URL. Telemetry opts out of legacy JPEG transfer.
 export function openCameraVideoSocket() {
   const session = token;
   if (!API_URL || !session) return null;

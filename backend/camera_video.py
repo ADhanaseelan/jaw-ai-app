@@ -1,9 +1,10 @@
 """Independent, bounded, authenticated live-video relay for the User App.
 
 Single existing plant, single worker, no video persistence or telemetry/PLC
-operations. The legacy JPEG preview and /ws/app remain unchanged.
+operations. Legacy JPEG remains available only to older telemetry clients.
 """
 import asyncio
+from collections import deque
 import hmac
 import json
 import time
@@ -16,6 +17,9 @@ PLANT_ID = "plant-001"
 MAX_VIEWERS = 20
 STALE_SECONDS = 3.0
 SEND_TIMEOUT = 2.0
+# Three half-second GOPs maximum; never keep an unbounded viewer queue.
+MAX_FRAGMENTS = 3
+MAX_CATCHUP = 1
 
 
 class LatestVideo:
@@ -27,6 +31,7 @@ class LatestVideo:
         self.mime = None
         self.sequence = 0
         self.fragment = None
+        self.history = deque(maxlen=MAX_FRAGMENTS)
         self.received = 0
         self.viewers = 0
 
@@ -37,6 +42,7 @@ class LatestVideo:
         self.publisher = owner
         self.generation += 1
         self.init = self.mime = self.fragment = None
+        self.history.clear()
         self.sequence = 0
         self.received = 0
         return owner
@@ -52,12 +58,14 @@ class LatestVideo:
             raise ValueError("Video initialization required")
         validate_fragment(fragment)
         self.sequence += 1
-        self.fragment = fragment  # one latest fragment only
+        self.fragment = fragment
+        self.history.append((self.sequence, fragment))
         self.received = self.clock()
 
     def release(self, owner):
         if owner is self.publisher:
             self.publisher = self.init = self.mime = self.fragment = None
+            self.history.clear()
             self.received = 0
 
     def latest(self):
@@ -65,6 +73,26 @@ class LatestVideo:
                 self.clock() - self.received > STALE_SECONDS):
             return None
         return self.generation, self.sequence, self.mime, self.init, self.fragment
+
+
+    def after(self, generation, sequence):
+        """Return the next GOP if within the shared live window, else reset.
+
+        Every viewer reads the same published bytes; one missed half-second
+        GOP can be caught up without restarting the decoder. Larger gaps
+        reconnect at the newest independent GOP rather than replaying history.
+        """
+        latest = self.latest()
+        if latest is None or latest[0] != generation:
+            raise ValueError("Camera stream restarted or offline")
+        if latest[1] <= sequence:
+            return None
+        if latest[1] - sequence > MAX_CATCHUP + 1:
+            raise ValueError("Viewer fell behind live stream")
+        for seq, fragment in self.history:
+            if seq == sequence + 1:
+                return seq, fragment
+        raise ValueError("Viewer fragment unavailable")
 
 
 async def send(ws, method, value):
@@ -158,13 +186,17 @@ def camera_video_router(verify, ingest_key, hub=None):
                         await send(ws, "send_bytes", init)
                         await send(ws, "send_bytes", fragment)
                         generation, sequence = gen, seq
-                    elif gen != generation or seq > sequence + 1:
-                        # Reset decoder on publisher restart or slow client.
-                        await close(ws, 1013)
-                        return
-                    elif seq > sequence:
-                        await send(ws, "send_bytes", fragment)
-                        sequence = seq
+                    else:
+                        try:
+                            next_segment = hub.after(generation, sequence)
+                        except ValueError:
+                            await close(ws, 1013)
+                            return
+                        if next_segment is not None:
+                            sequence, segment = next_segment
+                            await send(ws, "send_bytes", segment)
+                            # Catch up a single missed segment immediately.
+                            continue
                 try:
                     message = await asyncio.wait_for(ws.receive(), 0.08)
                     if message["type"] == "websocket.disconnect":

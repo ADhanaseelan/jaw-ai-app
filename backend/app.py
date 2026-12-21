@@ -286,7 +286,9 @@ async def ws_app(ws: WebSocket):
     global app_clients
     await ws.accept()
     try:
-        bearer_token = str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", ""))
+        auth = json.loads(await asyncio.wait_for(ws.receive_text(), 5))
+        bearer_token = str(auth.get("token", ""))
+        video_only = auth.get("camera") == "video"
         user = verify(bearer_token)
     except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
         user = None
@@ -310,7 +312,7 @@ async def ws_app(ws: WebSocket):
                 last_data = now
             # Cloud-source camera is separate from the legacy engine camera.
             # Only an authorized plant user can receive the ephemeral preview.
-            if user.get("plant_id") == "plant-001" and now - last_frame >= 0.5:
+            if not video_only and user.get("plant_id") == "plant-001" and now - last_frame >= 0.5:
                 camera = latest_camera_frame("plant-001")
                 if camera and camera[0] != sent_frame:
                     await ws.send_bytes(camera[1])

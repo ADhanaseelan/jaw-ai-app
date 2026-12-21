@@ -57,6 +57,26 @@ class CameraVideo(unittest.TestCase):
         with self.assertRaises(ValueError):
             hub.publish(owner, FRAG1)
 
+    def test_bounded_shared_window_and_catchup(self):
+        hub = LatestVideo()
+        owner = hub.claim()
+        hub.initialize(owner, INIT)
+        generation = hub.generation
+        hub.publish(owner, FRAG1)
+        hub.publish(owner, FRAG2)
+        hub.publish(owner, FRAG1)
+        self.assertEqual(hub.after(generation, 1), (2, FRAG2))
+        self.assertEqual(hub.after(generation, 2), (3, FRAG1))
+        self.assertIsNone(hub.after(generation, 3))
+        hub.publish(owner, FRAG2)
+        self.assertEqual(len(hub.history), 3)
+        with self.assertRaises(ValueError):
+            hub.after(generation, 1)
+        hub.release(owner)
+        self.assertEqual(len(hub.history), 0)
+        with self.assertRaises(ValueError):
+            hub.after(generation, 3)
+
     def test_reject_incomplete_or_nonvideo_data(self):
         self.assertEqual(initialization_mime(INIT), 'video/mp4; codecs="avc1.42C01F"')
         for payload in (b"jpeg", INIT[:-1], FRAG1):
@@ -172,15 +192,23 @@ class CameraWireIntegration(unittest.IsolatedAsyncioTestCase):
             base = f"ws://127.0.0.1:{port}"
             with patch.object(config,"INGEST_KEY",KEY):
                 pub_task = asyncio.create_task(relay_once(base+"/ws/camera/publish",cmd))
-                async with websockets.connect(base+"/ws/camera/live") as phone:
-                    await phone.send('{"token":"view-token"}')
-                    meta = await asyncio.wait_for(phone.recv(),8)
-                    self.assertIn("avc1.42C01F",meta)
-                    init = await asyncio.wait_for(phone.recv(),3)
-                    one = await asyncio.wait_for(phone.recv(),3)
-                    two = await asyncio.wait_for(phone.recv(),3)
+                async with websockets.connect(base+"/ws/camera/live") as phone, \
+                           websockets.connect(base+"/ws/camera/live") as second:
+                    await asyncio.gather(phone.send('{"token":"view-token"}'), second.send('{"token":"view-token"}'))
+                    async def read_video(viewer):
+                        meta = await asyncio.wait_for(viewer.recv(), 8)
+                        self.assertIn("avc1.42C01F", meta)
+                        init = await asyncio.wait_for(viewer.recv(), 3)
+                        fragments = [await asyncio.wait_for(viewer.recv(), 3) for _ in range(4)]
+                        return init, fragments
+                    (init, one_phone), (other_init, second_phone) = await asyncio.gather(
+                        read_video(phone), read_video(second))
+                    self.assertEqual(init, other_init)
+                    self.assertEqual(one_phone, second_phone)
                     self.assertEqual(initialization_mime(init),'video/mp4; codecs="avc1.42C01F"')
-                    validate_fragment(one);validate_fragment(two)
+                    for fragment in one_phone:
+                        validate_fragment(fragment)
+                    one, two = one_phone[:2]
                     self.assertNotEqual(one,two)
                     # Decode video starting at a later independent GOP.
                     decoded = await asyncio.to_thread(subprocess.run,

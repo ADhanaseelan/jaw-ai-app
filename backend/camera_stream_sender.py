@@ -128,32 +128,37 @@ async def main():
         raise SystemExit("SERVER_URL must be the existing HTTPS backend origin")
     if len(config.INGEST_KEY) < 16:
         raise SystemExit("Configure the existing INGEST_KEY privately")
-    try:
-        device = config.env("CAMERA_STREAM_DEVICE", "").strip()
-        source_url = config.env("CAMERA_STREAM_URL", "").strip()
-        source_path = config.env("CAMERA_STREAM_PATH", "").strip()
-        if sum(map(bool, (device, source_url, source_path))) > 1:
-            raise ValueError("Choose one camera source only")
-        local_source = None if (device or source_url) else await discover()
-        command = build_command(local_source=local_source)
-    except (ValueError, TypeError, ProbeError) as error:
-        raise SystemExit(str(error))
-    if not shutil.which(command[0]):
+    device = config.env("CAMERA_STREAM_DEVICE", "").strip()
+    source_url = config.env("CAMERA_STREAM_URL", "").strip()
+    source_path = config.env("CAMERA_STREAM_PATH", "").strip()
+    if sum(map(bool, (device, source_url, source_path))) > 1:
+        raise SystemExit("Choose one camera source only")
+    if not shutil.which(config.env("CAMERA_FFMPEG", "ffmpeg")):
         raise SystemExit("Install FFmpeg with libx264, or set CAMERA_FFMPEG to its executable")
+    explicit = bool(device or source_url)
+    try:
+        command = build_command() if explicit else None
+    except (ValueError, TypeError) as error:
+        raise SystemExit(str(error))
     url = "wss://" + server.netloc + "/ws/camera/publish"
     delay = 2
     while True:
         started = asyncio.get_running_loop().time()
         try:
+            local_source = None if explicit else await discover()
+            encoder = command if explicit else build_command(local_source=local_source)
             print("Connecting camera video relay...", flush=True)
-            await relay_once(url, command, local_source)
+            await relay_once(url, encoder, local_source)
+        except ProbeError as error:
+            print("Waiting for verified continuous local camera:", str(error), flush=True)
         except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,
                 asyncio.TimeoutError, websockets.exceptions.WebSocketException) as error:
-            if asyncio.get_running_loop().time() - started > 15:
-                delay = 2
-            print("Camera video unavailable (" + type(error).__name__ + "); retry in", delay, "s", flush=True)
-            await asyncio.sleep(delay)
-            delay = min(15, delay * 2)
+            print("Camera video unavailable (" + type(error).__name__ + ")", flush=True)
+        if asyncio.get_running_loop().time() - started > 15:
+            delay = 2
+        print("Retry in", delay, "s", flush=True)
+        await asyncio.sleep(delay)
+        delay = min(15, delay * 2)
 
 
 if __name__ == "__main__":

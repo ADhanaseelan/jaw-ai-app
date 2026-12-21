@@ -64,6 +64,12 @@ with TestClient(module.app) as client:
             gateway.send_bytes(next_frame)
             assert gateway.receive_json()['status'] == 'camera_ack'
             assert phone.receive_bytes() == next_frame
+        # New User App requests telemetry-only; neither JPEG is delivered.
+        # Existing clients above remain compatible.
+        with client.websocket_connect('/ws/app') as phone:
+            phone.send_json({'token':token,'camera':'video'})
+            assert phone.receive_json()['source']['data'] == data
+            assert phone.receive_json()['source']['data'] == data
     operator = client.post('/api/auth/login', json={'username':'operator','password':'test-only-oper-pass'}).json()
     operator_auth = {'Authorization':'Bearer '+operator['token']}
     assert client.get('/api/admin/users',headers=operator_auth).status_code == 403

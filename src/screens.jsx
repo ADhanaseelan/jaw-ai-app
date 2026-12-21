@@ -2,7 +2,7 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, status } from './data';
-import { API_URL, useCameraFrame } from './api';
+import { API_URL } from './api';
 import LiveCameraVideo from './LiveCameraVideo.jsx';
 import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
 
@@ -158,16 +158,8 @@ export function Login({ onLogin, initialError = '' }) {
 }
 
 function Feed() {
-  const frame = useCameraFrame();
-  if (isSample) {
-    return (
-      <div class="cam">
-        <img src="./feed.jpg" alt="Sample camera picture: big rock detected, 91 percent" />
-        <span>● DEMO</span>
-      </div>
-    );
-  }
-  return <LiveCameraVideo frame={frame} simulated={status.simulated} />;
+  if (isSample) return <div class="cam"><p>Live camera requires a connected factory</p></div>;
+  return <LiveCameraVideo />;
 }
 
 export const Metric = ({ label, value, unit, note }) => (
@@ -411,7 +403,6 @@ export function Camera() {
         {full && <button type="button" class="camera-close" onClick={() => setFull(false)}>✕ Close</button>}
         <Feed key="camera-player" />
       </div>
-      {isSample && <span class="muted center">Demo picture. The live camera is not connected yet.</span>}
       <CameraTelemetry />
       <details class="card ai-behaviour" open>
         <summary>AI behaviour (reference)</summary>
