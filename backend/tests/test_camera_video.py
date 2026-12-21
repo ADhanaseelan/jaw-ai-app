@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from camera_video import LatestVideo, camera_video_router
-from camera_stream_sender import build_command, relay_once
+from camera_stream_sender import build_command, relay_once, LatestFragmentBuffer, RelayStageError
 import config
 from video_mp4 import boxes, initialization_mime, validate_fragment, read_pair, MAX_INIT
 
@@ -169,6 +169,35 @@ class CameraVideo(unittest.TestCase):
 
 
 class CameraWireIntegration(unittest.IsolatedAsyncioTestCase):
+    async def test_sender_discards_old_unsent_fragments(self):
+        buffer = LatestFragmentBuffer()
+        producer = asyncio.create_task(asyncio.Event().wait())
+        try:
+            buffer.offer(FRAG1)
+            buffer.offer(FRAG2)
+            self.assertEqual(buffer.queue.qsize(), 1)
+            self.assertEqual(buffer.dropped, 1)
+            self.assertEqual(await buffer.next_fresh(producer), FRAG2)
+        finally:
+            producer.cancel()
+            await asyncio.gather(producer, return_exceptions=True)
+
+    async def test_encoder_failure_does_not_replay_old_fragment(self):
+        buffer = LatestFragmentBuffer()
+        buffer.offer(FRAG1)
+        async def fail():
+            raise asyncio.TimeoutError()
+        producer = asyncio.create_task(fail())
+        await asyncio.sleep(0)
+        with self.assertRaises(asyncio.TimeoutError):
+            await buffer.next_fresh(producer)
+
+    async def test_startup_error_hides_camera_credentials(self):
+        with patch("camera_stream_sender.asyncio.create_subprocess_exec", side_effect=OSError("rtsp://secret:secret@camera/")):
+            with self.assertRaises(RelayStageError) as error:
+                await relay_once("ws://localhost/video", ["ffmpeg"])
+        self.assertEqual(str(error.exception), "encoder startup: OSError")
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg not installed")
     async def test_real_ffmpeg_publisher_over_websocket(self):
         """Synthetic video -> actual publisher -> actual ASGI relay -> viewer."""
@@ -226,3 +255,4 @@ class CameraWireIntegration(unittest.IsolatedAsyncioTestCase):
 
 if __name__=="__main__":
     unittest.main()
+

@@ -91,35 +91,112 @@ async def stop_process(proc):
     await proc.communicate()  # drain the bounded pipe before waiting for exit
 
 
+class RelayStageError(RuntimeError):
+    """Report the failing stage without exposing a camera URL or credentials."""
+
+
+class LatestFragmentBuffer:
+    """Drain FFmpeg continuously; never replay a backlog after network stalls."""
+
+    def __init__(self):
+        self.queue = asyncio.Queue(maxsize=1)
+        self.dropped = 0
+
+    def offer(self, fragment):
+        if self.queue.full():
+            self.queue.get_nowait()
+            self.dropped += 1
+        self.queue.put_nowait((asyncio.get_running_loop().time(), fragment))
+
+    async def read_encoder(self, reader):
+        while True:
+            fragment = await asyncio.wait_for(read_pair(reader, (b"moof", b"mdat"), MAX_FRAGMENT), 5)
+            validate_fragment(fragment)
+            self.offer(fragment)
+
+    async def next_fresh(self, producer):
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 5.5
+        while True:
+            if producer.done():
+                producer.result()  # surface encoder errors, not a stale picture
+                raise RuntimeError("Encoder stopped")
+            pending = asyncio.create_task(self.queue.get())
+            try:
+                done, _ = await asyncio.wait((pending, producer), timeout=max(0, deadline - loop.time()),
+                                             return_when=asyncio.FIRST_COMPLETED)
+                if producer in done:
+                    producer.result()
+                    raise RuntimeError("Encoder stopped")
+                if pending not in done:
+                    raise asyncio.TimeoutError()
+                received, fragment = pending.result()
+                if loop.time() - received <= 1.5:
+                    return fragment
+                self.dropped += 1
+            finally:
+                if not pending.done():
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+
+
 async def relay_once(url, command, local_source=None):
-    async with websockets.connect(url, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
-                                  compression=None, max_size=1024, open_timeout=10,
-                                  ping_interval=20, close_timeout=2, write_limit=32768) as ws:
-        ready = json.loads(await asyncio.wait_for(ws.recv(), 5))
-        if ready.get("type") != "publisher_ready":
-            raise RuntimeError("Camera relay not ready")
+    proc = feeder = producer = None
+    stage = "encoder startup"
+    try:
         # Never print command, credentials or FFmpeg stderr containing camera URLs.
         proc = await asyncio.create_subprocess_exec(*command,
             stdin=asyncio.subprocess.PIPE if local_source is not None else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         feeder = asyncio.create_task(pump_local_video(local_source, proc.stdin)) if local_source else None
-        try:
-            init = await asyncio.wait_for(read_pair(proc.stdout, (b"ftyp", b"moov"), MAX_INIT), 12)
-            initialization_mime(init)
-            await asyncio.wait_for(ws.send(init), 2)
+        # Start the encoder before claiming the cloud publisher. Slow RTSP
+        # initialization no longer consumes the server's 15-second init window.
+        init = await asyncio.wait_for(read_pair(proc.stdout, (b"ftyp", b"moov"), MAX_INIT), 25)
+        initialization_mime(init)
+        buffer = LatestFragmentBuffer()
+        producer = asyncio.create_task(buffer.read_encoder(proc.stdout))
+        stage = "cloud WebSocket handshake"
+        print("Camera encoder initialized; connecting cloud video", flush=True)
+        async with websockets.connect(url, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
+                                      compression=None, max_size=1024, open_timeout=30,
+                                      ping_interval=20, ping_timeout=30, close_timeout=2, write_limit=32768) as ws:
+            stage = "cloud publisher acknowledgement"
+            ready = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            if ready.get("type") != "publisher_ready":
+                raise RuntimeError("Camera relay not ready")
+            stage = "cloud video initialization upload"
+            await asyncio.wait_for(ws.send(init), 3)
             connected = False
+            sent = 0
+            next_report = asyncio.get_running_loop().time() + 15
             while True:
-                fragment = await asyncio.wait_for(read_pair(proc.stdout, (b"moof", b"mdat"), MAX_FRAGMENT), 5)
-                validate_fragment(fragment)
-                # Do not accumulate delayed video on a blocked network.
-                await asyncio.wait_for(ws.send(fragment), 1.5)
+                stage = "encoder video fragment"
+                fragment = await buffer.next_fresh(producer)
+                stage = "cloud video fragment upload"
+                await asyncio.wait_for(ws.send(fragment), 2.5)
+                sent += 1
                 if not connected:
                     connected = True
                     print("Continuous video connected", flush=True)
-        finally:
-            if feeder:
-                feeder.cancel()
-                await asyncio.gather(feeder, return_exceptions=True)
+                now = asyncio.get_running_loop().time()
+                if now >= next_report:
+                    print(f"Continuous video active: {sent} fragments sent, {buffer.dropped} old fragments skipped", flush=True)
+                    next_report = now + 15
+    except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,
+            asyncio.TimeoutError, websockets.exceptions.WebSocketException) as error:
+        status = ""
+        if isinstance(error, websockets.exceptions.InvalidStatus):
+            status = f" HTTP {error.response.status_code}"
+        elif isinstance(error, websockets.exceptions.ConnectionClosed) and error.rcvd is not None:
+            status = f" close code {error.rcvd.code}"
+        raise RelayStageError(f"{stage}: {type(error).__name__}{status}") from None
+    finally:
+        tasks = [task for task in (feeder, producer) if task is not None]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        if proc is not None:
             await stop_process(proc)
 
 
@@ -177,6 +254,8 @@ async def main():
             print("Waiting for model RTSP configuration:", str(error), flush=True)
         except ProbeError as error:
             print("Waiting for verified continuous local camera:", str(error), flush=True)
+        except RelayStageError as error:
+            print("Camera video unavailable (" + str(error) + ")", flush=True)
         except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,
                 asyncio.TimeoutError, websockets.exceptions.WebSocketException) as error:
             print("Camera video unavailable (" + type(error).__name__ + ")", flush=True)
@@ -192,3 +271,4 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         print("Camera video stopped")
+
