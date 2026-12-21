@@ -39,6 +39,15 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     assert.equal(live.manualHz,43);
     assert.equal(live.tonnes,40.4);
     assert.equal(status.siteOnline,true);
+    // A connected gateway can send a recent camera preview while its machine
+    // telemetry is still catching up. Neither implies live crusher data.
+    assert.equal(api.applySnapshot({source:{...source,gateway_connected:true,gateway_online:false,camera_online:true,age_seconds:600},role:'admin'}),'cloud');
+    assert.equal(status.siteOnline,true);
+    assert.equal(status.machineDataStale,true);
+    assert.equal(status.online.camera,true);
+    assert.equal(live.crusherState,'RUNNING');
+    assert.equal(api.applySnapshot({source:{...source,gateway_connected:false,gateway_online:false},role:'admin'}),'cloud');
+    assert.equal(status.siteOnline,false);
     assert.equal(api.applySnapshot({source,role:'admin'}),'cloud');
     assert.equal(api.applySnapshot(simulated),'legacy-skipped');
     api.markTransportOffline('Network interrupted');

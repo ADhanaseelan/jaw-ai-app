@@ -5,8 +5,12 @@ export function applyCloudData(source) {
   const datasets = source?.data || {};
   const read = name => datasets[name]?.success ? datasets[name].data : null;
   const l = read('live') || {}, a = read('analytics') || {};
-  const o = read('oee') || {}, v = read('vfd') || {}, c = read('camera') || {};
+  const o = read('oee') || {}, v = read('vfd') || {};
   const fresh = source?.gateway_online === true;
+  // New servers report actual authenticated gateway activity independently.
+  // Old servers only report snapshot freshness; retain that compatibility.
+  const siteConnected = typeof source?.gateway_connected === 'boolean'
+    ? source.gateway_connected : fresh;
   // Distinguish last-reported machine state from freshness of the AWS gateway.
   // Camera availability must NEVER determine whether the crusher is running.
   const machineReportedOnline = l.connection?.online === true;
@@ -73,14 +77,15 @@ export function applyCloudData(source) {
     cloudMode: true, simulated: false, alertsReady: Array.isArray(items),
     syncAge: source?.age_seconds ?? null,
     sourceSyncedAt: source?.last_synced ?? null,
+    syncAgeObservedAt: performance.now(),
     machineDataStale: !fresh,
     machineReportedOnline,
     sourceConflict,
     sourceReportedCrusherState: reportedState,
-    siteOnline: fresh,
+    siteOnline: siteConnected,
     sourceConnectionReported: l.connection?.online,
     vfdHardwareConnected: v.connected === true,
-    online: { plc: machineOnline, ai: fresh && detecting, camera: fresh && c.cam_status === 'live' },
+    online: { plc: machineOnline, ai: fresh && detecting, camera: source?.camera_online === true },
     // Connection-flag conflict is a data-quality notice, not proof that the crusher stopped.
     connectionNotice: sourceConflict ? 'Source fields disagree: crusher reports RUNNING, but connection is offline and VFD drive reports Stopped. Crusher shown OFFLINE (unverified).' : '',
     error: !fresh ? 'Cloud data delayed — showing last reported machine status, not live telemetry'

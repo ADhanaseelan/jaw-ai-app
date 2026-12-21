@@ -1,4 +1,5 @@
 """Single-plant authenticated snapshot ingest with idempotent ACK."""
+import asyncio
 import hmac
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 import config
 from cloud_camera import update_camera_frame
+import gateway_presence
 
 router = APIRouter()
 DB_PATH = Path(__file__).with_name("cloud_data.db")
@@ -40,6 +42,7 @@ async def sync_receiver(ws:WebSocket):
         await ws.close(code=4403)
         return
     await ws.accept()
+    connection = object()
     try:
         while True:
             message = await ws.receive()
@@ -48,6 +51,7 @@ async def sync_receiver(ws:WebSocket):
             if message.get("bytes") is not None:
                 try:
                     update_camera_frame("plant-001", message["bytes"])
+                    gateway_presence.touch("plant-001", connection)
                     await ws.send_json({"status": "camera_ack"})
                 except ValueError:
                     await ws.send_json({"status": "camera_error"})
@@ -61,17 +65,24 @@ async def sync_receiver(ws:WebSocket):
                 return
             try:
                 obj=json.loads(raw)
+                if obj == {"type":"heartbeat"}:
+                    gateway_presence.touch("plant-001", connection)
+                    await ws.send_json({"status":"heartbeat_ack"})
+                    continue
                 record_id=str(uuid.UUID(obj["id"]))
                 packet=obj["payload"]
                 if packet["type"]!="snapshot": raise ValueError("Invalid packet")
                 if datetime.fromisoformat(packet["timestamp"]).tzinfo is None: raise ValueError("Missing timezone")
                 if not isinstance(packet["data"],dict) or set(packet["data"])!=FIELDS: raise ValueError("Invalid fields")
-                store(record_id,packet)
+                await asyncio.to_thread(store, record_id, packet)
             except (ValueError,KeyError,TypeError,AttributeError,sqlite3.Error):
                 await ws.send_json({"status":"error","message":"Invalid packet or storage error"})
                 continue
+            gateway_presence.touch("plant-001", connection)
             await ws.send_json({"status":"ack","id":record_id})
     except WebSocketDisconnect:
         pass
+    finally:
+        gateway_presence.disconnect("plant-001", connection)
 
 init_db()

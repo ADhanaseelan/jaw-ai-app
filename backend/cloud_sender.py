@@ -11,7 +11,7 @@ from urllib.parse import urlparse, urlsplit
 import httpx
 import websockets
 import config
-from sync_storage import init_db, pending_data, mark_synced, pending_count
+from sync_storage import init_db, priority_pending_data, mark_synced, pending_count
 
 SERVER = config.env("SERVER_URL", "").rstrip("/")
 if not SERVER.startswith("https://"):
@@ -50,6 +50,54 @@ async def send_camera(ws, client):
         return
 
 
+async def send_telemetry(ws):
+    next_heartbeat = 0.0
+    heartbeat_supported = True
+    while True:
+        if heartbeat_supported and time.monotonic() >= next_heartbeat:
+            await ws.send(json.dumps({"type":"heartbeat"}))
+            reply = json.loads(await asyncio.wait_for(ws.recv(), timeout=8))
+            if reply.get("status") == "heartbeat_ack":
+                next_heartbeat = time.monotonic() + 5
+            elif reply.get("status") == "error":
+                # An older EC2 backend does not understand heartbeat yet.
+                heartbeat_supported = False
+            else:
+                raise RuntimeError("Gateway heartbeat response missing")
+        rows = await asyncio.to_thread(priority_pending_data, 5)
+        for record_id, _, payload in rows:
+            await ws.send(json.dumps({"id": record_id, "payload": json.loads(payload)}))
+            reply = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+            if reply.get("status") != "ack" or reply.get("id") != record_id:
+                raise RuntimeError("Telemetry ACK missing")
+            await asyncio.to_thread(mark_synced, record_id)
+            print("Synced", record_id, "pending", await asyncio.to_thread(pending_count), flush=True)
+        if not rows:
+            await asyncio.sleep(0.5)
+
+
+async def camera_loop(ws, client):
+    while True:
+        await send_camera(ws, client)
+        await asyncio.sleep(CAMERA_INTERVAL)
+
+
+async def reconnect(label, handler):
+    delay = 3
+    while True:
+        try:
+            async with websockets.connect(URL, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
+                                          open_timeout=10, ping_interval=20, max_size=2_000_000) as ws:
+                delay = 3
+                print(label, "connected", flush=True)
+                await handler(ws)
+        except (OSError, RuntimeError, ValueError, asyncio.TimeoutError,
+                websockets.exceptions.WebSocketException) as exc:
+            print(label, "disconnected", type(exc).__name__, "retry in", delay, flush=True)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 30)
+
+
 async def main():
     init_db()
     if len(config.INGEST_KEY) < 16:
@@ -62,36 +110,13 @@ async def main():
             config.env("ALLOW_HTTP_LAN", "false").lower() != "true"):
         raise SystemExit("Camera LAN HTTP requires ALLOW_HTTP_LAN=true")
     headers = {"Authorization": "Bearer " + config.env("SOURCE_AUTH_TOKEN")} if config.env("SOURCE_AUTH_TOKEN") else {}
-    delay = 3
-    async with httpx.AsyncClient(timeout=5, headers=headers) as client:
-        while True:
-            try:
-                async with websockets.connect(
-                    URL, additional_headers={"X-Ingest-Key": config.INGEST_KEY},
-                    open_timeout=10, ping_interval=20, max_size=2_000_000
-                ) as ws:
-                    delay = 3
-                    print("Cloud sender connected")
-                    last_camera = 0.0
-                    while True:
-                        rows = pending_data(20)
-                        for record_id, _, payload in rows:
-                            await ws.send(json.dumps({"id": record_id, "payload": json.loads(payload)}))
-                            reply = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
-                            if reply.get("status") != "ack" or reply.get("id") != record_id:
-                                raise RuntimeError("Telemetry ACK missing")
-                            mark_synced(record_id)
-                            print("Synced", record_id, "pending", pending_count())
-                        if CAMERA_ENABLED and time.monotonic() - last_camera >= CAMERA_INTERVAL:
-                            last_camera = time.monotonic()
-                            await send_camera(ws, client)
-                        if not rows:
-                            await asyncio.sleep(0.5)
-            except (OSError, RuntimeError, ValueError, asyncio.TimeoutError,
-                    websockets.exceptions.WebSocketException) as exc:
-                print("Disconnected", type(exc).__name__, "retry in", delay)
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, 30)
+    # A slow camera HTTP request or disconnected video feed cannot block the
+    # telemetry connection; likewise a historical backlog cannot starve preview.
+    async with httpx.AsyncClient(timeout=5, headers=headers, follow_redirects=False) as client:
+        tasks = [reconnect("Cloud telemetry sender", send_telemetry)]
+        if CAMERA_ENABLED:
+            tasks.append(reconnect("Camera preview sender", lambda ws: camera_loop(ws, client)))
+        await asyncio.gather(*tasks)
 
 
 if __name__ == "__main__":

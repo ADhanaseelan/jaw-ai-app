@@ -252,8 +252,13 @@ const feederClass = (value) => {
 const feederName = (value) => /PARTIALLY FULL/i.test(String(value)) ? 'PARTIAL' : value || 'NO DATA';
 const updateAge = () => {
   const at = Date.parse(status.sourceSyncedAt || '');
-  const age = Number.isFinite(at) ? (Date.now() - at) / 1000 : status.syncAge;
+  // Prefer age measured by EC2; phone clock mismatch must not turn fresh
+  // site data into an apparently old snapshot.
+  const age = Number.isFinite(status.syncAge) && Number.isFinite(status.syncAgeObservedAt)
+    ? status.syncAge + Math.max(0, performance.now() - status.syncAgeObservedAt) / 1000
+    : Number.isFinite(at) ? (Date.now() - at) / 1000 : status.syncAge;
   if (!Number.isFinite(age)) return null;
+  if (age < -2) return "Clock mismatch";
   const seconds = Math.max(0, age);
   if (seconds < 60) return `${Math.round(seconds)}s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
@@ -266,24 +271,27 @@ export function Dashboard() {
   const state = status.cloudMode
     ? (live.crusherState || 'UNKNOWN')
     : live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED';
-  const stateTone = stale ? 'unknown' : ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
-  // Connection badge reflects the original source flag AND freshness, never camera status.
+  const stateTone = ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
+  // Site transport and last-reported machine status are independent.
   // This badge is app/site connectivity, not physical crusher/PLC status.
   const siteConnected = status.cloudMode ? status.siteOnline === true : status.online?.plc === true;
   const connectionLabel = siteConnected ? 'ONLINE' : 'OFFLINE';
+  const lastKnown = status.cloudMode && (stale || !siteConnected);
+  const cardTone = lastKnown ? 'unknown' : stateTone;
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   const lastSync = live.updated !== '--:--' ? live.updated : '--:--';
   return (
     <Screen>
-      <div class={`card state state-${stateTone} crusher-overview`}>
+      <div class={`card state state-${cardTone} crusher-overview`}>
         <div class="crusher-overview-top">
           <div class="crusher-heading">
-            <span class="muted">Crusher Status{status.cloudMode && live.updated !== '--:--' ? ' · Last known' : ''}</span>
+            <span class="muted">Crusher Status{lastKnown && live.updated !== '--:--' ? ' · Last known' : ''}</span>
             <div class={`status crusher-status ${stateTone}`}>{state}</div>
           </div>
           <div class="site-connection-group">
-            <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Site-to-cloud data freshness; not proof of physical crusher operation" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
+            <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Site gateway connection; not proof of current crusher operation" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
             <span class="site-updated muted">Updated {status.cloudMode && updateAge() ? updateAge() : lastSync}</span>
+            {siteConnected && stale && <span class="site-updated muted">Data delayed</span>}
           </div>
         </div>
       </div>

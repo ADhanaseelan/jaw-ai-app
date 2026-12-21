@@ -219,3 +219,28 @@ npm test
 
 The FFmpeg test generates synthetic moving video in an isolated test process;
 test video is never exposed in the production application.
+
+## Site offline with older numbers / camera preview missing
+
+Site connection now reflects recent authenticated gateway activity, separately
+from the timestamp of the last recorded machine snapshot. If the gateway is
+connected but a snapshot is late, the app keeps the Last known / Data delayed
+label. RUNNING remains green text, but a stale card has a neutral background.
+The fresh JPEG preview is independent of machine telemetry age and the
+continuous player still has priority. Neither camera nor a heartbeat proves
+that the crusher is operating. The sender uploads the newest pending snapshot
+before draining older queued history, and sends previews on a separate
+authenticated connection.
+
+Deploy the latest User App branch to the existing EC2 service (section 1),
+then update the actual Plant PC gateway checkout. Restart the existing
+cloud_sender.py process with the same working Python environment and .env.
+Keep cloud_sync.py running; if stopped, restart it separately. Do not
+delete sync_queue.db or cloud_data.db. Rebuild the Android User App (section 3).
+If only the app is updated, old cloud servers retain their data-freshness
+site badge; preview expiration still works. No change to the original factory
+model, PLC, or other products is needed.
+
+Expected Plant PC console messages: Mobile sync snapshot queued, Cloud telemetry
+sender connected, Synced, Camera preview sender connected. Check actual local
+camera status and model RTSP configuration if video is still unavailable.

@@ -17,6 +17,17 @@ def save_data(packet):
 def pending_data(limit=100):
     with connect() as db:
         return db.execute("SELECT id,timestamp,payload FROM sync_queue WHERE synced=0 ORDER BY timestamp LIMIT ?",(limit,)).fetchall()
+def priority_pending_data(limit=5):
+    """Send newest pending snapshot first, then drain history without dropping it."""
+    if limit < 1:
+        return []
+    with connect() as db:
+        latest = db.execute("SELECT id,timestamp,payload FROM sync_queue WHERE synced=0 ORDER BY timestamp DESC, rowid DESC LIMIT 1").fetchone()
+        if not latest:
+            return []
+        old = db.execute("SELECT id,timestamp,payload FROM sync_queue WHERE synced=0 AND id!=? ORDER BY timestamp, rowid LIMIT ?",
+                         (latest[0], limit-1)).fetchall()
+        return [latest, *old]
 def mark_synced(record_id):
     with connect() as db:
         db.execute("UPDATE sync_queue SET synced=1 WHERE id=?",(record_id,))

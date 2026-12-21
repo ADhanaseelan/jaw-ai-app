@@ -27,7 +27,7 @@ class LegacyMergeTest(unittest.TestCase):
                        INGEST_KEY="test-only-ingest-key-32-characters")
             script = r"""
 import base64, json, time, uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 import app as module
 
@@ -49,6 +49,20 @@ with TestClient(module.app) as client:
     stamp = datetime.now(timezone.utc).isoformat()
     frame = b'\xff\xd8test-one\xff\xd9'
     with client.websocket_connect('/ws/sync',headers={'x-ingest-key':module.config.INGEST_KEY}) as gateway:
+        gateway.send_json({'type':'heartbeat'})
+        assert gateway.receive_json()['status'] == 'heartbeat_ack'
+        old_stamp = (datetime.now(timezone.utc)-timedelta(minutes=10)).isoformat()
+        gateway.send_json({'id':str(uuid.uuid4()),'payload':{'type':'snapshot','timestamp':old_stamp,'data':data}})
+        assert gateway.receive_json()['status'] == 'ack'
+        gateway.send_bytes(frame)
+        assert gateway.receive_json()['status'] == 'camera_ack'
+        delayed = client.get('/api/cloud/latest',headers=auth).json()
+        assert delayed['gateway_connected'] is True and delayed['gateway_online'] is False
+        assert delayed['camera_online'] is True and delayed['age_seconds'] >= 599
+        with client.websocket_connect('/ws/app') as phone:
+            phone.send_json({'token':token})
+            assert phone.receive_json()['source']['gateway_online'] is False
+            assert phone.receive_bytes() == frame
         gateway.send_json({'id':str(uuid.uuid4()),'payload':{'type':'snapshot','timestamp':stamp,'data':data}})
         assert gateway.receive_json()['status'] == 'ack'
         gateway.send_bytes(frame)

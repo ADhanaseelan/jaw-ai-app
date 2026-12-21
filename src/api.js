@@ -92,8 +92,9 @@ function applyCloud(source, role) {
     status.error = 'Waiting for factory data. Check the plant PC cloud gateway.';
   }
   // Camera playback is independent; source camera status is telemetry only.
-  status.online.camera = source.gateway_online === true && source.camera_online === true;
-  if (!status.online.camera) cameraPreview.clear();
+  status.online.camera = source.camera_online === true;
+  // Camera freshness is independent of telemetry age. The authenticated
+  // preview store expires pictures itself, including with older cloud APIs.
 }
 
 export function applySnapshot(data) {
@@ -227,10 +228,10 @@ export function useLiveData(active) {
             retry = 0;
             arm();
             update();
-          } else if (lastValidSocket && status.cloudMode && status.online.camera && !document.hidden) {
+          } else if (lastValidSocket && status.cloudMode && !document.hidden) {
             // The server only sends the assigned plant's authenticated JPEG.
             // Do not let malformed or stale binary traffic keep telemetry alive.
-            cameraPreview.publish(event.data);
+            if (cameraPreview.publish(event.data)) status.online.camera = true;
           }
         } catch (error) {
           // A different API schema is not a successful telemetry refresh.
