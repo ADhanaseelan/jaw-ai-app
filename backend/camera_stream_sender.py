@@ -14,6 +14,7 @@ import websockets
 import config
 from video_mp4 import MAX_INIT, MAX_FRAGMENT, initialization_mime, read_pair, validate_fragment
 from camera_stream_probe import discover, ProbeError, pump_local_video
+from camera_model_source import follow_enabled, model_rtsp_url, relay_following_model, ModelSourceError
 
 
 def build_command(env=config.env, platform=sys.platform, local_source=None):
@@ -131,7 +132,12 @@ async def main():
     device = config.env("CAMERA_STREAM_DEVICE", "").strip()
     source_url = config.env("CAMERA_STREAM_URL", "").strip()
     source_path = config.env("CAMERA_STREAM_PATH", "").strip()
-    if sum(map(bool, (device, source_url, source_path))) > 1:
+    follow_model = follow_enabled()
+    if follow_model:
+        if device or source_url or source_path:
+            print("Following model configuration; manual camera selectors are ignored", flush=True)
+        device = source_url = source_path = ""
+    elif sum(map(bool, (device, source_url, source_path))) > 1:
         raise SystemExit("Choose one camera source only")
     if not shutil.which(config.env("CAMERA_FFMPEG", "ffmpeg")):
         raise SystemExit("Install FFmpeg with libx264, or set CAMERA_FFMPEG to its executable")
@@ -145,10 +151,30 @@ async def main():
     while True:
         started = asyncio.get_running_loop().time()
         try:
-            local_source = None if explicit else await discover()
-            encoder = command if explicit else build_command(local_source=local_source)
-            print("Connecting camera video relay...", flush=True)
-            await relay_once(url, encoder, local_source)
+            if follow_model:
+                selected = await asyncio.to_thread(model_rtsp_url)
+                async def relay_selected(active_url):
+                    def chosen_env(name, default=""):
+                        if name == "CAMERA_STREAM_URL":
+                            return active_url
+                        if name in ("CAMERA_STREAM_DEVICE", "CAMERA_STREAM_PATH"):
+                            return ""
+                        return config.env(name, default)
+                    encoder = build_command(env=chosen_env)
+                    print("Connecting model's configured RTSP source (credentials hidden)...", flush=True)
+                    await relay_once(url, encoder)
+                changed = await relay_following_model(selected, model_rtsp_url, relay_selected)
+                if changed:
+                    print("Model RTSP source changed; switching video only", flush=True)
+                    delay = 2
+                    continue
+            else:
+                local_source = None if explicit else await discover()
+                encoder = command if explicit else build_command(local_source=local_source)
+                print("Connecting camera video relay...", flush=True)
+                await relay_once(url, encoder, local_source)
+        except ModelSourceError as error:
+            print("Waiting for model RTSP configuration:", str(error), flush=True)
         except ProbeError as error:
             print("Waiting for verified continuous local camera:", str(error), flush=True)
         except (OSError, RuntimeError, ValueError, asyncio.IncompleteReadError,

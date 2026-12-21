@@ -123,6 +123,38 @@ For an explicit localhost stream path, use `CAMERA_STREAM_PATH` rather than
 passing auth tokens into FFmpeg arguments. Direct USB mode is optional but
 not needed for this LAN installation.
 
+### Follow the original model's RTSP configuration (no duplicate URL)
+
+When the local API only exposes snapshots, use the model's existing active RTSP
+configuration instead of hardcoding a camera address. On the authorized Plant
+PC, set the path to the **original model's own .env file**, not a copy:
+
+```cmd
+set "CAMERA_MODEL_ENV_FILE=E:\path\to\original-model\.env"
+python camera_model_source.py
+```
+
+Replace the example path with the actual file path. The checker reads only the
+configured file and prints a safe confirmation, never the camera credentials.
+It accepts `CAMERA_URL` or `RTSP_URL`. If both contain different values,
+set `CAMERA_MODEL_URL_KEY` to the one the actual model uses. If the original
+model uses the gateway's backend/.env itself, instead set
+`CAMERA_STREAM_FOLLOW_MODEL=true`. A configured model file automatically
+enables following and overrides manual camera selectors for this publisher.
+Never commit a real file path/account secret or copy a password into chat.
+
+The publisher rereads the file every two seconds. When the model's configured
+RTSP changes, it closes its old video connection, then opens the new source.
+A missing or invalid file stops the stream instead of showing the wrong camera.
+The preview fallback stays available if the existing authorized JPEG relay is
+active. The RTSP must be reachable from the Plant PC and support an additional
+read-only connection without disturbing the model. No AI/PLC or source-device
+changes are made. The video is the original raw camera feed; AI overlays
+require a continuous annotated output from the model. If the model switches
+cameras only in memory, the selected config file must also track that active
+source; this feature does not inspect other processes or guess their state.
+The original model must apply its configuration changes too.
+
 Install a trusted FFmpeg build with libx264 on the Plant PC if absent. Check:
 
 ```cmd
@@ -180,6 +212,7 @@ report behavior. No real plant/EC2/phone test is implied by the automated tests.
 ```bash
 PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_camera_video.py' -v
 PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_camera_stream_probe.py' -v
+PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_camera_model_source.py' -v
 PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_legacy_merge.py' -v
 npm test
 ```
