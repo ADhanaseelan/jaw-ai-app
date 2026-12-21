@@ -4,6 +4,7 @@ import { alerts, live, machine, reasons, status, resetLiveState } from './data';
 import { setRange } from './reportData';
 import { applyCloudData } from './cloudMapper';
 import { makeSessionPersistence } from './sessionPersistence.js';
+import { createCameraPreviewStore } from './cameraPreview.js';
 
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -11,6 +12,7 @@ let token = null;
 let onExpired = () => {};
 
 const persistence = makeSessionPersistence(API_URL);
+const cameraPreview = createCameraPreviewStore();
 
 export async function restoreSession() {
   const record = await persistence.restore();
@@ -21,6 +23,7 @@ export async function restoreSession() {
 }
 export function clearSession() {
   token = null;
+  cameraPreview.clear();
   resetLiveState();
   return persistence.clear();
 }
@@ -90,6 +93,7 @@ function applyCloud(source, role) {
   }
   // Camera playback is independent; source camera status is telemetry only.
   status.online.camera = source.gateway_online === true && source.camera_online === true;
+  if (!status.online.camera) cameraPreview.clear();
 }
 
 export function applySnapshot(data) {
@@ -113,6 +117,7 @@ export function applySnapshot(data) {
   reasons.splice(0, reasons.length, ...data.reasons);
   Object.assign(status, { online: data.online, simulated: false, role: data.role, machineDataStale: false, receivedSnapshot: true, alertsReady: true, error: '' });
   if (data.today && data.firstDay) setRange(data.today, data.firstDay);
+  if (!data.online.camera) cameraPreview.clear();
   return 'legacy';
 }
 
@@ -145,13 +150,16 @@ export function markTransportOffline(message) {
   status.machineDataStale = true;
   status.vfdHardwareConnected = false;
   status.error = message;
+  cameraPreview.clear();
 }
 
-// Live telemetry only. The camera has its own authenticated video socket.
+// Live telemetry and authorized legacy camera previews. Continuous video
+// retains its separate authenticated socket.
 export function useLiveData(active) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!API_URL || !active || !token) return undefined;
+    const session = token;
     let stopped = false;
     let current = 0, retry = 0;
     let timer, watchdog, socket, pollTimer, pollController;
@@ -165,6 +173,7 @@ export function useLiveData(active) {
       try { socket?.close(); } catch { /* already closed */ }
       lastCloudSocket = 0; lastValidSocket = 0;
       status.online.camera = false;
+      cameraPreview.clear();
       if (!stillFresh(lastRest)) markTransportOffline(message);
       update();
       clearTimeout(timer);
@@ -202,9 +211,10 @@ export function useLiveData(active) {
         watchdog = setTimeout(() => id === current && lost('No WebSocket data. Retrying factory API.'), 8000);
       };
       arm();
-      socket.onopen = () => { if (id === current && !stopped) socket.send(JSON.stringify({token, camera: "video"})); };
+      socket.binaryType = "arraybuffer";
+      socket.onopen = () => { if (id === current && !stopped && session === token) socket.send(JSON.stringify({token: session})); };
       socket.onmessage = event => {
-        if (id !== current || stopped) return;
+        if (id !== current || stopped || session !== token) return;
         try {
           if (typeof event.data === 'string') {
             const kind = applySnapshot(JSON.parse(event.data));
@@ -217,25 +227,33 @@ export function useLiveData(active) {
             retry = 0;
             arm();
             update();
-          } // Ignore binary previews from older backend versions.
+          } else if (lastValidSocket && status.cloudMode && status.online.camera && !document.hidden) {
+            // The server only sends the assigned plant's authenticated JPEG.
+            // Do not let malformed or stale binary traffic keep telemetry alive.
+            cameraPreview.publish(event.data);
+          }
         } catch (error) {
           // A different API schema is not a successful telemetry refresh.
           lost(error.message || 'Invalid telemetry response.');
         }
       };
       socket.onclose = event => {
-        if (id !== current || stopped) return;
-        if (event.code === 4401) { current++; clearTimeout(watchdog); onExpired(); return; }
+        if (id !== current || stopped || session !== token) return;
+        if (event.code === 4401) { current++; clearTimeout(watchdog); cameraPreview.clear(); onExpired(); return; }
         lost('WebSocket disconnected. Retrying factory API.');
       };
     }
 
+    const visibility = () => { if (document.hidden) cameraPreview.clear(); };
+    document.addEventListener('visibilitychange', visibility);
     status.error = 'Connecting to factory cloud…';
     connect();
     poll();
     return () => {
       stopped = true;
       current++;
+      cameraPreview.clear();
+      document.removeEventListener('visibilitychange', visibility);
       clearTimeout(timer); clearTimeout(watchdog); clearTimeout(pollTimer);
       pollController?.abort();
       try { socket?.close(); } catch {}
@@ -244,8 +262,15 @@ export function useLiveData(active) {
   return version;
 }
 
+// Current preview shared between the Dashboard and Camera page.
+export function useCameraPreview() {
+  const [frame, setFrame] = useState(() => cameraPreview.get());
+  useEffect(() => cameraPreview.subscribe(setFrame), []);
+  return frame;
+}
+
 // Camera-specific authenticated video socket. The token is sent in the first
-// message, never put in a URL. Telemetry opts out of legacy JPEG transfer.
+// message, never put in a URL.
 export function openCameraVideoSocket() {
   const session = token;
   if (!API_URL || !session) return null;

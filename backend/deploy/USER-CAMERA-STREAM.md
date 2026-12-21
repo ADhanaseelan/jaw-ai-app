@@ -17,8 +17,10 @@ or database writes. The same encoded fragments are distributed to every authoriz
 20 concurrent connections). At most three recent half-second GOPs are retained
 in memory, and slow viewers reconnect to the newest independent fragment. The player jumps near
 the live edge, discards old buffered media, and only displays LIVE VIDEO when
-decoded playback advances. The updated User App never renders JPEG previews, including when video is
-unavailable. Its telemetry socket opts out of JPEG delivery. Older clients remain compatible.
+decoded playback advances. The User App prefers continuous video. If unavailable, its existing authenticated
+telemetry socket can show a recent real camera JPEG labelled JPEG PREVIEW.
+The preview is cleared when the source or connection is lost, on logout,
+or after five seconds without a new picture. No sample image is substituted.
 
 This uses H.264/fMP4 over WSS, **not WebRTC**, to reuse the original HTTPS
 port without introducing UDP/ICE/TURN services or a new reverse proxy. The
@@ -143,11 +145,10 @@ camera status reports stale/offline the video session stops and reconnects.
 If the source is offline at startup or disappears, the process rechecks the
 local API and retries without interrupting existing sync. Stop only this camera process with Ctrl+C if necessary.
 The sender uploads continuously while running, even without a viewer;
-tune FPS/bitrate for available bandwidth. No video recording is added. After confirming continuous video works on all
-updated devices, set `CAMERA_RELAY=false` in the existing Plant PC .env and
-restart only cloud_sender.py to stop the redundant legacy JPEG upload.
-Keep it enabled if older clients still require JPEG previews; telemetry is
-not disabled by this setting.
+tune FPS/bitrate for available bandwidth. No video recording is added. Keep `CAMERA_RELAY=true` in the existing Plant PC .env while the original
+JPEG camera preview is required. If it was previously disabled, restore this
+setting and restart only the existing cloud_sender.py process. Do not disturb
+cloud_sync.py or the original factory model.
 
 ## 3. Rebuild User App
 
@@ -166,7 +167,8 @@ npx cap open android
 Build/install on the phone. Sign in with the existing account. Dashboard and
 Camera should show LIVE VIDEO, with full screen using the same player.
 Stop the new publisher and verify cached video disappears and the app shows
-Live stream unavailable / reconnecting, never a JPEG preview. Restart publisher
+JPEG PREVIEW if the existing real preview relay is active, otherwise Live stream
+unavailable / reconnecting. Restart publisher
 and check live playback resumes. Open Camera on two authorized phones
 and compare the same moving scene. Exact simultaneous playback cannot be
 guaranteed because network and decoder delays vary per device. Check actual moving-image latency on site

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { openCameraVideoSocket } from './api';
+import { openCameraVideoSocket, useCameraPreview } from './api';
+import { cameraDisplay } from './cameraPreview.js';
 import { liveEdge, MAX_PENDING, STREAM_MIME } from './videoBufferPolicy.js';
 
 // The camera playback has its own connection and lifecycle. It never blocks
 // the telemetry socket, writes camera data, or relies on legacy frame polling.
 export default function LiveCameraVideo() {
   const videoRef = useRef(null);
+  const frame = useCameraPreview();
   const [mode, setMode] = useState('connecting');
 
   useEffect(() => {
@@ -154,7 +156,8 @@ export default function LiveCameraVideo() {
     };
   }, []);
 
-  const live = mode === 'live';
+  const display = cameraDisplay(mode, frame);
+  const live = display === 'video';
   const message = {
     connecting: 'Connecting to live video…',
     offline: 'Live stream unavailable · Reconnecting…',
@@ -162,9 +165,11 @@ export default function LiveCameraVideo() {
     unauthorized: 'Camera access unavailable',
   }[mode];
   return <div class="cam camera-video">
-    {!live && <p role="status">{message}</p>}
+    {display === 'preview' && <img src={frame} alt="Latest camera preview" />}
+    {display === 'message' && <p role="status">{message}</p>}
     <video ref={videoRef} class={live ? 'camera-stream playing' : 'camera-stream'} muted autoplay playsInline
       aria-label="Continuous factory camera video" aria-hidden={!live} />
     {live && <span class="camera-live-badge">● LIVE VIDEO</span>}
+    {display === 'preview' && <span>JPEG PREVIEW</span>}
   </div>;
 }
