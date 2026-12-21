@@ -11,11 +11,12 @@ import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+import gateway_presence
 from video_mp4 import initialization_mime, validate_fragment
 
 PLANT_ID = "plant-001"
 MAX_VIEWERS = 20
-STALE_SECONDS = 3.0
+STALE_SECONDS = gateway_presence.VIDEO_TIMEOUT
 SEND_TIMEOUT = 2.0
 # Three half-second GOPs maximum; never keep an unbounded viewer queue.
 MAX_FRAGMENTS = 3
@@ -126,11 +127,13 @@ def camera_video_router(verify, ingest_key, hub=None):
             hub.initialize(owner, await asyncio.wait_for(ws.receive_bytes(), 15))
             while True:
                 hub.publish(owner, await asyncio.wait_for(ws.receive_bytes(), 6))
+                gateway_presence.touch_video(PLANT_ID, owner)
         except (WebSocketDisconnect, RuntimeError, KeyError):
             pass
         except (ValueError, asyncio.TimeoutError):
             await close(ws, 1003)
         finally:
+            gateway_presence.disconnect(PLANT_ID, owner)
             hub.release(owner)
 
     @router.websocket("/ws/camera/live")
@@ -212,3 +215,4 @@ def camera_video_router(verify, ingest_key, hub=None):
             hub.viewers -= 1
 
     return router
+

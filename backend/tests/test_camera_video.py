@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from camera_video import LatestVideo, camera_video_router
 from camera_stream_sender import build_command, relay_once, LatestFragmentBuffer, RelayStageError
 import config
+import gateway_presence
 from video_mp4 import boxes, initialization_mime, validate_fragment, read_pair, MAX_INIT
 
 KEY = "test-ingest-key-at-least-16"
@@ -113,12 +114,15 @@ class CameraVideo(unittest.TestCase):
                         duplicate.receive_json()
                     self.assertEqual(busy.exception.code,4429)
                 pub.send_bytes(INIT)
+                self.assertFalse(gateway_presence.video_online("plant-001"))
                 pub.send_bytes(FRAG1)
                 with client.websocket_connect("/ws/camera/live") as viewer:
                     viewer.send_json({"token":"valid"})
                     self.assertEqual(viewer.receive_json(),{"type":"init","mime":initialization_mime(INIT)})
                     self.assertEqual(viewer.receive_bytes(),INIT)
                     self.assertEqual(viewer.receive_bytes(),FRAG1)
+                    self.assertTrue(gateway_presence.video_online("plant-001"))
+                    self.assertTrue(gateway_presence.connected("plant-001"))
                     pub.send_bytes(FRAG2)
                     self.assertEqual(viewer.receive_bytes(),FRAG2)
                     del users["valid"]
@@ -126,6 +130,7 @@ class CameraVideo(unittest.TestCase):
                         viewer.receive_bytes()
                     self.assertEqual(revoked.exception.code,4401)
             self.assertIsNone(hub.latest())
+            self.assertFalse(gateway_presence.video_online("plant-001"))
 
     def test_ffmpeg_usb_and_url_config(self):
         env = lambda **kw: lambda name, default="":kw.get(name,default)
@@ -255,4 +260,5 @@ class CameraWireIntegration(unittest.IsolatedAsyncioTestCase):
 
 if __name__=="__main__":
     unittest.main()
+
 
