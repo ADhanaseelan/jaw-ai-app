@@ -52,15 +52,34 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          umask 077
           preview=false
           if [ "$PREVIEW_REQUESTED" = true ]; then preview=true; fi
           echo "preview=$preview" >> "$GITHUB_OUTPUT"
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/factory-live.jks"
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "kind=company" >> "$GITHUB_OUTPUT"
           elif [ "$preview" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "kind=temporary" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+            echo "::notice::Set all four company signing secrets before generating a production release. No unsigned/debug APK will be published."
+          fi
+      - name: Set up Android SDK command-line tools
+        if: steps.signing.outputs.ready == 'true'
+        uses: android-actions/setup-android@v3
+      - name: Install Android API 36
+        if: steps.signing.outputs.ready == 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Prepare private signing key
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          SIGNING_KIND: ${{ steps.signing.outputs.kind }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          if [ "$SIGNING_KIND" = temporary ]; then
             # Explicit preview request only. The unique private key never leaves this runner.
             preview_password="$(openssl rand -hex 24)"
             echo "::add-mask::$preview_password"
@@ -68,17 +87,10 @@ jobs:
               -storepass "$preview_password" -keypass "$preview_password" -alias factorylive-preview \
               -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Factory Live Temporary Preview" -noprompt
             printf 'PREVIEW_KEY_PASSWORD=%s\n' "$preview_password" >> "$GITHUB_ENV"
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "kind=temporary" >> "$GITHUB_OUTPUT"
             echo "::notice::Temporary signing key; this APK is for testing only and cannot update an app signed with a different key."
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "kind=none" >> "$GITHUB_OUTPUT"
-            echo "::notice::Set all four company signing secrets before generating a production release. No unsigned/debug APK will be published."
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/factory-live.jks"
           fi
-      - name: Install Android API 36
-        if: steps.signing.outputs.ready == 'true'
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Build signed release APK
         if: steps.signing.outputs.ready == 'true'
         working-directory: android
