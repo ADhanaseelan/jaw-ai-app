@@ -24,7 +24,7 @@ export function snapshotReport(report, rows, machine, alerts, source, sample = f
   return {
     mode: report.mode, title: report.title, days: [...report.days], column: report.column,
     machine: {plant: text(machine.plant), name: text(machine.name)},
-    source: text(source), totals: {...report.totals},
+    source: text(source), rowKind: report.rowKind, plantHistory: report.source === 'plant_snapshots', totals: {...report.totals},
     rows: rows.map(r => ({...r})), chartRows: report.rows.map(r => ({...r})),
     reasons: report.reasons.map(r => [...r]), alerts: selectedAlerts.map(a => a.slice(0,3)),
     capturedAt: new Date().toISOString()
@@ -52,9 +52,10 @@ export function reportSheets(s) {
       ['Runtime (h)', has ? s.totals.run : null], ['Downtime (h)', has ? s.totals.down : null],
       ['Records', s.rows.length]
     ]},
-    {name:'Production', widths:[22,20,20,20], rows:[[s.column, 'Production (t)', 'Target (t)', 'Downtime (h)'],
-      ...s.rows.map(r=>[r.key,r.tonnes,r.target,r.down])]},
+    {name:'Production', widths:[22,20,20,20], rows:[[s.column, 'Production (t)', s.plantHistory ? 'Runtime (h)' : 'Target (t)', 'Downtime (h)'],
+      ...s.rows.map(r=>[r.key,r.tonnes,s.plantHistory ? r.run : r.target,r.down])]},
     {name:'Downtime reasons', widths:[44,20], rows:[['Reason','Share (%)'],...s.reasons]},
     {name:'Available alerts', widths:[30,60,18], rows:[['Time','Alarm name','Type'],...s.alerts]}
   ];
 }
+

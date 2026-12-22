@@ -38,7 +38,7 @@ export function applyCloudData(source) {
   Object.assign(live, {
     // A stale snapshot is still a last-known status, not a claim of current operation.
     crusherState: state || 'UNKNOWN',
-    running: state === 'RUNNING' ? true : state === 'STOPPED' ? false : null,
+    running: fresh && siteConnected && machineReportedOnline ? (state === 'RUNNING' ? true : state === 'STOPPED' ? false : null) : null,
     feeder: detecting ? l.feeder?.aiState ?? null : null,
     confidence: detecting ? l.feeder?.confidence ?? null : null,
     // These are reported setpoints/values, not independently verified drive operation.
@@ -94,3 +94,4 @@ export function applyCloudData(source) {
       : v.enabled && v.connected === false ? 'VFD hardware disconnected' : ''
   });
 }
+

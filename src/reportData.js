@@ -87,7 +87,7 @@ export function describe(mode, { day, month, from, to }) {
 export function fromServer(choice, data) {
   if (!data || !Array.isArray(data.rows) || !data.totals || !Array.isArray(data.reasons)) throw new Error('Report data is unavailable for this period.');
   const rows = data.rows.map((r) => ({ ...r, label: choice.mode === 'Day' ? r.key : short(r.key) }));
-  return { ...choice, rows, totals: data.totals, reasons: data.reasons };
+  return { ...choice, rows, totals: data.totals, reasons: data.reasons, source: data.source, rowKind: data.row_kind, coverage: data.coverage };
 }
 
 // DEMO report built from the sample history.
@@ -105,3 +105,4 @@ export function sampleReport(mode, params, reasons) {
     reasons,
   };
 }
+

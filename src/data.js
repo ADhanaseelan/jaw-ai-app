@@ -60,6 +60,7 @@ export function resetLiveState() {
   Object.assign(machine, {plant:'Plant 1',name:'Jaw Crusher 01'});
   Object.assign(status, {online:{plc:false,ai:false,camera:false},simulated:false,role:null,
     cloudMode:false,siteOnline:false,machineDataStale:false,receivedSnapshot:false,alertsReady:false,sourceSyncedAt:null,syncAge:null,syncAgeObservedAt:null,
-    vfdHardwareConnected:false,connectionNotice:'',error:''});
+    vfdHardwareConnected:false,sourceConnectionReported:undefined,machineReportedOnline:false,sourceConflict:false,sourceReportedCrusherState:null,connectionNotice:'',error:''});
   alerts.splice(0); reasons.splice(0);
 }
+

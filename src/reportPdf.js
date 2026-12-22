@@ -38,7 +38,7 @@ export function makePdf(s) {
   function page(first=false) {
     ops=[];pages.push(ops);
     rect(0,750,595,92,NAVY);rect(0,750,595,4,GOLD);
-    text(40,812,'NITHIL INNOVATIONS  /  JAW AI',10,WHITE,true);
+    text(40,812,'NITHIL INNOVATIONS  /  FACTORY LIVE',10,WHITE,true);
     text(40,786,first?s.mode+' Report':'Report details',21,WHITE,true);
     text(40,765,s.days[0]+' to '+s.days.at(-1),11,WHITE);
     y=725;
@@ -78,8 +78,8 @@ export function makePdf(s) {
     const valueText=s.rows.length?number(value)+' '+unit:'No records';
     text(x+10,615,valueText,Math.min(17,145/Math.max(valueText.length,1)/.65),INK,true);
   });
-  chart('Production trend (tonnes)',['tonnes','target'],[TEAL,GOLD],570);
-  chart('Downtime trend (hours)',['down'],[RED],343);
+  chart(s.rowKind === 'cumulative' ? 'Cumulative production (tonnes)' : 'Production trend (tonnes)',s.plantHistory?['tonnes']:['tonnes','target'],[TEAL,GOLD],570);
+  chart(s.rowKind === 'cumulative' ? 'Cumulative downtime (hours)' : 'Downtime trend (hours)',['down'],[RED],343);
   text(40,145,'Records: '+s.rows.length,10,GREY);
   wrap(s.source,515,10).slice(0,3).forEach((v,i)=>text(40,126-i*13,v,10,GREY));
   page();
@@ -116,8 +116,8 @@ export function makePdf(s) {
     });
     y-=22;
   }
-  table('Production records',[s.column,'Production (t)','Target (t)','Downtime (h)'],[155,120,115,125],
-    s.rows.map(r=>[r.key,number(r.tonnes),number(r.target),number(r.down)]));
+  table('Production records',[s.column,'Production (t)',s.plantHistory?'Runtime (h)':'Target (t)','Downtime (h)'],[155,120,115,125],
+    s.rows.map(r=>[r.key,number(r.tonnes),number(s.plantHistory?r.run:r.target),number(r.down)]));
   table('Downtime reasons',['Reason','Share (%)'],[400,115],s.reasons.map(([reason,share])=>[reason,number(share)]));
   table('Available alerts in selected period',['Time','Alarm name','Type'],[170,260,85],s.alerts);
   pages.forEach((p,i)=>{
@@ -141,3 +141,4 @@ export function makePdf(s) {
   pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
   return pdf;
 }
+

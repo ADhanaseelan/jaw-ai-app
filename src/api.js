@@ -70,8 +70,13 @@ export async function login(username, password, remember) {
   return body.user;
 }
 
-export const getReportData = async (mode, start, end) =>
-  (await request(`/api/reports?mode=${mode}&start=${start}&end=${end}`)).json();
+export const getReportData = async (mode, start, end, signal) => {
+  // Never substitute legacy/simulator reports for original plant telemetry.
+  const params = new URLSearchParams({mode, start, end});
+  const data = await (await request('/api/cloud/reports?' + params, {signal})).json();
+  if (data?.source !== 'plant_snapshots') throw new Error('Actual plant report history is unavailable.');
+  return data;
+};
 
 export async function saveSettings(values) {
   await request('/api/settings', { method: 'PUT', body: JSON.stringify(values) });
@@ -285,3 +290,4 @@ export function openCameraVideoSocket() {
   }, {once:true});
   return ws;
 }
+

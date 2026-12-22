@@ -74,3 +74,19 @@ test('XLSX contains separate numeric report sheets and uses inline strings inste
   assert.match(entries['xl/worksheets/sheet4.xml'],/=HYPERLINK/);
   assert.doesNotMatch(entries['xl/worksheets/sheet4.xml'],/<f>/);
 });
+
+
+import { crusherDisplayState } from '../src/crusherStatus.js';
+test('crusher headline cannot claim RUNNING when offline or stale', () => {
+  const running = {crusherState:'RUNNING', running:true};
+  const fresh = {cloudMode:true, siteOnline:true, machineDataStale:false, receivedSnapshot:true, sourceConnectionReported:true};
+  assert.equal(crusherDisplayState(running, fresh), 'RUNNING');
+  assert.equal(crusherDisplayState(running, {...fresh,siteOnline:false}), 'OFFLINE');
+  assert.equal(crusherDisplayState(running, {...fresh,sourceConnectionReported:false}), 'OFFLINE');
+  assert.equal(crusherDisplayState(running, {...fresh,machineDataStale:true}), 'UNKNOWN');
+  assert.equal(crusherDisplayState(running, {...fresh,sourceConnectionReported:undefined}), 'UNKNOWN');
+  assert.equal(crusherDisplayState({crusherState:'STOPPED'}, fresh), 'STOPPED');
+  assert.equal(crusherDisplayState({crusherState:'WARNING'}, fresh), 'WARNING');
+  assert.equal(crusherDisplayState({crusherState:'OFFLINE'}, fresh), 'OFFLINE');
+  assert.equal(crusherDisplayState({running:true}, {receivedSnapshot:true,online:{plc:false}}), 'OFFLINE');
+});

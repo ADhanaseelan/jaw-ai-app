@@ -23,14 +23,22 @@ function useReport(mode, params) {
   const key = choice ? `${mode}|${choice.days[0]}|${choice.days[choice.days.length - 1]}` : '';
   useEffect(() => {
     if (!key) return undefined;
-    let stopped = false;
+    let stopped = false, loading = false;
+    const controller = new AbortController();
     const [, start, end] = key.split('|');
-    const load = () => getReportData(mode, start, end)
-      .then((data) => { if (!stopped) setResult({ key, data }); })
-      .catch((e) => { if (!stopped) setResult({ key, error: e.message }); });
+    const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const data = await getReportData(mode, start, end, controller.signal);
+        if (!stopped) setResult({ key, data });
+      } catch (e) {
+        if (!stopped) setResult(prev => ({ key, data: prev.key === key && ![401,403].includes(e.status) ? prev.data : null, error: e.message }));
+      } finally { loading = false; }
+    };
     load();
     const timer = setInterval(load, 30000);
-    return () => { stopped = true; clearInterval(timer); };
+    return () => { stopped = true; controller.abort(); clearInterval(timer); };
   }, [key]);
   if (isSample) {
     const report = sampleReport(mode, params, reasons);
@@ -38,9 +46,9 @@ function useReport(mode, params) {
   }
   if (!choice) return { report: null, message: 'invalid' };
   if (result.key !== key) return { report: null, message: 'Loading report...' };
-  if (result.error) return { report: null, message: result.error };
+  if (result.error && !result.data) return { report: null, message: result.error };
   try {
-    return { report: fromServer(choice, result.data), message: '' };
+    return { report: fromServer(choice, result.data), message: result.error ? 'Refresh unavailable · showing last retrieved report.' : '' };
   } catch (error) {
     return { report: null, message: error?.message || 'Report unavailable.' };
   }
@@ -76,6 +84,15 @@ export default function Reports() {
   const [downloadMessage, setDownloadMessage] = useState('');
 
   const { report, message } = useReport(mode, { day, month, from, to });
+  const metricValue = key => {
+    const value = report?.totals?.[key];
+    return Number.isFinite(value) ? value.toLocaleString('en-US', {maximumFractionDigits: 2}) : '—';
+  };
+  const metricNote = key => {
+    const c = report?.coverage;
+    if (!c) return periodNote;
+    return c.metric_days?.[key] < c.days ? c.metric_days[key] + '/' + c.days + ' days recorded' : periodNote;
+  };
   const sorted = report && [...report.rows].sort((a, b) => {
     const order = a[sort.by] < b[sort.by] ? -1 : a[sort.by] > b[sort.by] ? 1 : 0;
     return sort.up ? order : -order;
@@ -88,8 +105,10 @@ export default function Reports() {
   const exportFocus = useRef(null);
   const beginExport = () => {
     if (!report || busyRef.current) return;
-    const source = isSample || status.simulated ? 'Demo or simulated data' : status.cloudMode
-      ? 'Legacy backend history - not verified against original plant' : 'Server report records';
+    const c = report.coverage;
+    const source = isSample || status.simulated ? 'Demo or simulated data' :
+      'Plant snapshots: latest reported daily totals. ' + (c ? c.observed_days + '/' + c.days + ' days recorded. ' : '') +
+      (report.rowKind === 'cumulative' ? 'Hourly rows are cumulative. ' : '') + (message ? 'Last retrieved report. ' : '') + 'Missing readings are unavailable.';
     setExportData(snapshotReport(report, sorted, machine, alerts, source, isSample));
     setFormat('pdf');
     setError('');
@@ -175,10 +194,16 @@ export default function Reports() {
           : <p class="muted center" role="status">{message}</p>
       ) : (
         <>
+          {message && <p class="muted" role="status">{message}</p>}
+          {report.coverage && <div class="card">
+            <div class="row"><b>Plant report history</b><span class="muted">{report.coverage.observed_days}/{report.coverage.days} days</span></div>
+            <span class="muted">{report.coverage.last_observed ? 'Last recorded: ' + new Date(report.coverage.last_observed).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'}) : 'No saved plant readings for this period.'}</span>
+            {report.rowKind === 'cumulative' && <span class="muted">Hourly graph shows recorded daily totals, not hourly production increments.</span>}
+          </div>}
           <div class="grid3">
-            <Metric label="Production" value={!report.rows.length ? "—" : report.totals.tonnes >= 10000 ? `${(report.totals.tonnes / 1000).toFixed(1)}k` : report.totals.tonnes.toLocaleString('en-US')} unit={report.rows.length ? "t" : ""} note={status.cloudMode ? "Unverified history" : periodNote} />
-            <Metric label="Runtime" value={report.rows.length ? report.totals.run : "—"} unit={report.rows.length ? "h" : ""} note={periodNote} />
-            <Metric label="Downtime" value={report.rows.length ? report.totals.down : "—"} unit={report.rows.length ? "h" : ""} note={periodNote} />
+            <Metric label="Production" value={metricValue('tonnes')} unit={Number.isFinite(report.totals.tonnes) ? 't' : ''} note={metricNote('tonnes')} />
+            <Metric label="Runtime" value={metricValue('run')} unit={Number.isFinite(report.totals.run) ? 'h' : ''} note={metricNote('run')} />
+            <Metric label="Downtime" value={metricValue('down')} unit={Number.isFinite(report.totals.down) ? 'h' : ''} note={metricNote('down')} />
           </div>
 
           <Tabs small items={['Graph', 'List']} value={view} onChange={setView} />
@@ -187,20 +212,20 @@ export default function Reports() {
             <>
               <div class="card">
                 <div class="row"><h2>Production trend</h2><span class="muted">Tonnes</span></div>
-                <LineChart rows={report.rows} key={report.days.join('|') + 'production'} />
-                {report.rows.length > 0 && <div class="legend">
-                  <span><i class="key-band" />Most downtime</span>
+                <LineChart rows={report.rows} cumulative={report.rowKind === 'cumulative'} key={report.days.join('|') + 'production'} />
+                {report.rows.some(r => Number.isFinite(r.tonnes) || Number.isFinite(r.target)) && <div class="legend">
+                  {report.rowKind !== 'cumulative' && <span><i class="key-band" />Most downtime</span>}
                   <span><i class="key-actual" />Production</span>
-                  <span><i class="key-target" />Target</span>
+                  {report.rows.some(r => Number.isFinite(r.target)) && <span><i class="key-target" />Target</span>}
                 </div>}
               </div>
               <div class="card">
                 <div class="row"><h2>Downtime trend</h2><span class="muted">Hours</span></div>
-                <LineChart rows={report.rows} kind="downtime" key={report.days.join('|') + 'downtime'} />
+                <LineChart rows={report.rows} kind="downtime" cumulative={report.rowKind === 'cumulative'} key={report.days.join('|') + 'downtime'} />
               </div>
               <div class="card">
                 <h2>Downtime reasons</h2>
-                {!report.reasons.length && <span class="muted">No downtime records.</span>}
+                {!report.reasons.length && <span class="muted">{report.source === 'plant_snapshots' ? 'Downtime reason history unavailable.' : 'No downtime records.'}</span>}
                 {report.reasons.map(([name, p]) => (
                   <div class="reason" key={name}><div class="row"><span>{name}</span><b>{p}%</b></div><div class="bar thin"><div style={{ width: `${p}%` }} /></div></div>
                 ))}
@@ -209,11 +234,11 @@ export default function Reports() {
           ) : (
             <div class="card flush">
               <table>
-                <thead><tr>{header('key', report.column)}{header('tonnes', 'Tonnes')}{header('target', 'Target (t)')}{header('down', 'Downtime (h)')}</tr></thead>
+                <thead><tr>{header('key', report.column)}{header('tonnes', 'Tonnes')}{report.source === 'plant_snapshots' ? header('run', 'Runtime (h)') : header('target', 'Target (t)')}{header('down', 'Downtime (h)')}</tr></thead>
                 <tbody>
                   {!sorted.length && <tr><td colSpan="4" class="muted center">No data for these dates.</td></tr>}
                   {sorted.map((r) => (
-                    <tr key={r.key}><td>{r.label}</td><td><b>{r.tonnes?.toLocaleString('en-US') ?? '—'}</b></td><td>{r.target?.toLocaleString('en-US') ?? '—'}</td><td>{r.down ?? '—'}</td></tr>
+                    <tr key={r.key}><td>{r.label}</td><td><b>{r.tonnes?.toLocaleString('en-US') ?? '—'}</b></td><td>{(report.source === 'plant_snapshots' ? r.run : r.target)?.toLocaleString('en-US') ?? '—'}</td><td>{r.down ?? '—'}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -227,3 +252,4 @@ export default function Reports() {
     </Screen>
   );
 }
+

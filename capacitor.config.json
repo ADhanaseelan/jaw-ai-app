@@ -1,6 +1,7 @@
 {
   "appId": "com.jawai.monitor",
-  "appName": "FactoryLive",
+  "appName": "Factory Live",
   "webDir": "dist",
   "android": { "allowMixedContent": true }
 }
+

@@ -23,6 +23,7 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     requests.push({url,auth:opts.headers?.Authorization, body:opts.body});
     if(url.endsWith('/api/auth/login')) return Response.json({token:'test-token',user:'admin',role:'admin'});
     if(url.endsWith('/api/cloud/latest')) return unauthorized?Response.json({detail:'Please sign in again'},{status:401}):forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
+    if(url.includes('/api/cloud/reports?')) return Response.json({source:'plant_snapshots',rows:[],totals:{tonnes:null,run:null,down:null},reasons:[]});
     if(url.endsWith('/api/live')) return Response.json({plants:[]});
     throw Error('Unexpected request');
   };
@@ -38,6 +39,10 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     assert.equal(live.downtime,'01:08:27');
     assert.equal(live.manualHz,43);
     assert.equal(live.tonnes,40.4);
+    const report = await api.getReportData('Day','2026-12-21','2026-12-21');
+    assert.equal(report.source,'plant_snapshots');
+    assert.equal(requests.at(-1).auth,'Bearer test-token');
+    assert.match(requests.at(-1).url,/api\/cloud\/reports/);
     assert.equal(status.siteOnline,true);
     // A connected gateway can send a recent camera preview while its machine
     // telemetry is still catching up. Neither implies live crusher data.
@@ -80,3 +85,4 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     assert.equal(await api.restoreSession(),null);
   } finally { globalThis.fetch=originalFetch;delete process.env.VITE_API_URL;await server.close(); }
 });
+

@@ -341,3 +341,8 @@ def cloud_latest(user=Depends(current_user)):
     if user.get("plant_id") != "plant-001":
         raise HTTPException(403, "Plant access denied")
     return latest_cloud_data("plant-001")
+
+
+# Real historical reports for the User App; leave the legacy engine route intact.
+from cloud_reports import cloud_reports_router
+app.include_router(cloud_reports_router(current_user))

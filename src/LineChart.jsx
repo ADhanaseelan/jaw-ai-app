@@ -7,7 +7,7 @@ export function niceMax(value) {
 }
 const fmt = v => Number.isFinite(v) ? v.toLocaleString('en-US',{maximumFractionDigits:3}) : '—';
 
-export default function LineChart({rows,kind='production'}) {
+export default function LineChart({rows,kind='production',cumulative=false}) {
   const [key,setKey]=useState(null);
   const downtime=kind==='downtime', fields=downtime?['down']:['tonnes','target'];
   const unit=downtime?'h':'t';
@@ -34,7 +34,7 @@ export default function LineChart({rows,kind='production'}) {
   const detail=selected>=0?rows[selected]:null;
   return <>
     <svg class="linechart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={downtime?'Downtime trend (hours)':'Production against target (tonnes)'}>
-      {!downtime&&rows[worst].down>0&&<rect class="band" x={bandX} y={TOP} width={band} height={height}/>}
+      {!downtime&&!cumulative&&rows[worst].down>0&&<rect class="band" x={bandX} y={TOP} width={band} height={height}/>}
       {[0,1,2,3,4].map(i=><g key={i}><line class="gridline" x1={LEFT} x2={W-RIGHT} y1={y(max*i/4)} y2={y(max*i/4)}/><text x={LEFT-5} y={y(max*i/4)+3} text-anchor="end">{fmt(max*i/4)}</text></g>)}
       {rows.map((r,i)=>i%gap===0?<text key={r.key} x={x(i)} y={H-8} text-anchor="middle">{r.label}</text>:null)}
       {fields.map(k=>segments(k).map((s,j)=>s.length===1?<circle key={k+j} class={cls(k)} cx={s[0][0]} cy={s[0][1]} r="3.2"/>:<polyline key={k+j} class={cls(k)} points={s.map(p=>p.join(',')).join(' ')}/>))}
@@ -44,6 +44,7 @@ export default function LineChart({rows,kind='production'}) {
         onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setKey(r.key);}}}/>:null)}
       {detail&&<line class="chart-selected" x1={x(selected)} x2={x(selected)} y1={TOP} y2={TOP+height}/>}
     </svg>
-    {detail&&<div class="chart-detail"><b>{detail.label}</b><span>{downtime?`${fmt(detail.down)} h downtime`:`${fmt(detail.tonnes)} t production · ${fmt(detail.target)} t target`}</span></div>}
+    {detail&&<div class="chart-detail"><b>{detail.label}</b><span>{downtime?`${fmt(detail.down)} h downtime`:`${fmt(detail.tonnes)} t production${Number.isFinite(detail.target)?' · '+fmt(detail.target)+' t target':''}`}</span></div>}
   </>;
 }
+

@@ -1,3 +1,4 @@
+import { crusherDisplayState } from './crusherStatus.js';
 import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
@@ -268,16 +269,14 @@ const updateAge = () => {
 export function Dashboard() {
   const pct = live.target > 0 && live.tonnes != null ? Math.max(0, Math.min(100, Math.round((live.tonnes / live.target) * 100))) : null;
   const stale = status.cloudMode && status.machineDataStale === true;
-  const state = status.cloudMode
-    ? (live.crusherState || 'UNKNOWN')
-    : live.running == null ? 'UNKNOWN' : live.running ? 'RUNNING' : 'STOPPED';
+  const state = crusherDisplayState(live, status, isSample);
   const stateTone = ({ RUNNING: 'running', STOPPED: 'stopped', WARNING: 'warning', OFFLINE: 'unknown' }[state] || 'unknown');
   // Site transport and last-reported machine status are independent.
   // This badge is app/site connectivity, not physical crusher/PLC status.
   const siteConnected = status.cloudMode ? status.siteOnline === true : status.online?.plc === true;
   const connectionLabel = siteConnected ? 'ONLINE' : 'OFFLINE';
-  const lastKnown = status.cloudMode && (stale || !siteConnected);
-  const cardTone = lastKnown ? 'unknown' : stateTone;
+  const lastKnown = status.cloudMode && (stale || !siteConnected) && live.crusherState && live.crusherState !== 'UNKNOWN';
+  const cardTone = stateTone;
   const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
   const lastSync = live.updated !== '--:--' ? live.updated : '--:--';
   return (
@@ -285,8 +284,9 @@ export function Dashboard() {
       <div class={`card state state-${cardTone} crusher-overview`}>
         <div class="crusher-overview-top">
           <div class="crusher-heading">
-            <span class="muted">Crusher Status{lastKnown && live.updated !== '--:--' ? ' · Last known' : ''}</span>
+            <span class="muted">Crusher Status</span>
             <div class={`status crusher-status ${stateTone}`}>{state}</div>
+            {lastKnown && live.updated !== '--:--' && <small class="muted">Last known: {live.crusherState}</small>}
           </div>
           <div class="site-connection-group">
             <span class={`machine-link-badge ${siteConnected ? 'connected' : 'disconnected'}`} title="Site gateway connection; not proof of current crusher operation" aria-label={`Site connection ${connectionLabel}`}>Site {connectionLabel}</span>
@@ -522,3 +522,4 @@ export function Settings({ store }) {
     </Screen>
   );
 }
+
