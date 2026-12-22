@@ -14,12 +14,14 @@ from pydantic import BaseModel, Field, ValidationError
 
 import config
 import admin_accounts
+from session_security import SessionAuthority, SESSION_SECONDS, session_router, install_security_headers
+from login_throttle import LoginThrottle
 import sources
 from engine import Engine, parse_range
 
 config.check()
 engine = Engine(config.DB_PATH)
-failed_logins = {}
+failed_logins = LoginThrottle()
 
 
 @asynccontextmanager
@@ -39,29 +41,31 @@ def sign(payload):
     return hmac.new(config.SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def make_token(user, role, seconds, version=1):
-    payload = base64.urlsafe_b64encode(json.dumps({"u": user, "r": role, "v": version, "e": time.time() + seconds}).encode())
-    return f"{payload.decode()}.{sign(payload)}"
+session_authority = SessionAuthority(config.SECRET_KEY)
+
+
+def make_token(user, role, seconds=SESSION_SECONDS, version=1):
+    return session_authority.issue(user, role, seconds, version)
 
 
 def verify(token):
-    """Returns the signed-in user for a valid, unexpired token, else None."""
-    payload, _, signature = token.partition(".")
-    if payload and hmac.compare_digest(signature.encode(), sign(payload.encode()).encode()):
-        try:
-            data = json.loads(base64.urlsafe_b64decode(payload))
-            account = admin_accounts.lookup(data["u"])
-            if (account and account["active"] and data["e"] > time.time()
-                    and data.get("r") == account["role"]
-                    and data.get("v", 1) == account["version"]):
-                return {"name": data["u"], "role": account["role"], "plant_id": account["plant_id"], "exp": data["e"]}
-        except (ValueError, KeyError):
-            pass
+    """Validate a signed token, live session ledger and current account access."""
+    data = session_authority.claims(token)
+    if not data:
+        return None
+    try:
+        account = admin_accounts.lookup(data["u"])
+        if (account and account["active"] and data.get("r") == account["role"]
+                and data.get("v") == account["version"]):
+            return {"name": data["u"], "role": account["role"], "plant_id": account["plant_id"],
+                    "exp": data["e"], "issued_at": data["iat"]}
+    except (ValueError, KeyError, TypeError):
+        pass
     return None
 
 
 def current_user(authorization: str = Header("")):
-    user = verify(authorization.removeprefix("Bearer "))
+    user = verify(authorization[7:]) if authorization.startswith("Bearer ") else None
     if not user:
         raise HTTPException(401, "Please sign in again")
     return user
@@ -76,17 +80,21 @@ class Login(BaseModel):
 @app.post("/api/auth/login")
 def login(body: Login, request: Request):
     address = request.client.host if request.client else "?"
-    recent = [t for t in failed_logins.get(address, []) if t > time.time() - 60]
-    if len(recent) >= 5:
+    if not failed_logins.allow(address, body.username):
         raise HTTPException(429, "Too many attempts. Wait one minute.")
     account = admin_accounts.authenticate(body.username, body.password)
     if account is None:
-        failed_logins[address] = recent + [time.time()]
         raise HTTPException(401, "Wrong username or password")
-    failed_logins.pop(address, None)
-    lifetime = 30 * 86400 if body.remember else 12 * 3600
-    return {"token": make_token(body.username, account["role"], lifetime, account["version"]),
-            "user": body.username, "role": account["role"], "plant_id": account["plant_id"]}
+    token = make_token(body.username, account["role"], SESSION_SECONDS, account["version"])
+    claims = session_authority.claims(token)
+    if not claims:
+        raise HTTPException(503, "Session service unavailable")
+    return {"token": token, "user": body.username, "role": account["role"],
+            "plant_id": account["plant_id"], "issued_at": claims["iat"], "expires_at": claims["e"]}
+
+
+app.include_router(session_router(session_authority, verify))
+install_security_headers(app)
 
 
 # ---- admin control plane (separate from industrial telemetry) -----------------
@@ -286,10 +294,13 @@ async def ws_app(ws: WebSocket):
     global app_clients
     await ws.accept()
     try:
-        auth = json.loads(await asyncio.wait_for(ws.receive_text(), 5))
+        raw = await asyncio.wait_for(ws.receive_text(), 5)
+        if len(raw) > 8192:
+            raise ValueError("Auth too large")
+        auth = json.loads(raw)
         bearer_token = str(auth.get("token", ""))
         video_only = auth.get("camera") == "video"
-        user = verify(bearer_token)
+        user = await asyncio.to_thread(verify, bearer_token)
     except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
         user = None
     if not user or app_clients >= 100:
@@ -300,9 +311,12 @@ async def ws_app(ws: WebSocket):
     try:
         while True:
             now = time.time()
+            if now >= user["exp"]:
+                await ws.close(4401)
+                break
             if now - last_data >= 2:
                 # Recheck at each telemetry send so disabled users lose live access.
-                if now > user["exp"] or verify(bearer_token) is None:
+                if await asyncio.to_thread(verify, bearer_token) is None:
                     await ws.close(4401)
                     break
                 snapshot = {**engine.snapshot(), "role": user["role"]}

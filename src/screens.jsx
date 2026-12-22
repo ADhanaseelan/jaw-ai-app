@@ -35,7 +35,7 @@ const Brand = () => <span class="brand"><img src="./logo-light.png" alt="Nithil 
 export const Session = createContext(null);
 
 function UserMenu() {
-  const { user, onLogout } = useContext(Session);
+  const { user, onLogout, expiresAt } = useContext(Session);
   const [open, setOpen] = useState(false);
   return (
     <div class="user">
@@ -45,6 +45,7 @@ function UserMenu() {
           <div class="backdrop" onClick={() => setOpen(false)} />
           <div class="menu">
             <span class="muted">Signed in as <b>{user}</b></span>
+            {expiresAt && <span class="muted">Session ends at {new Date(expiresAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>}
             <button type="button" onClick={onLogout}><LogOut size={18} aria-hidden="true" /> Log out</button>
           </div>
         </>
@@ -149,7 +150,7 @@ export function Login({ onLogin, initialError = '' }) {
           <input id="pwd" aria-label="Password" type={show ? 'text' : 'password'} autocomplete="current-password" placeholder="Password" value={pwd} onInput={(e) => setPwd(e.currentTarget.value)} />
           <button type="button" class="eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <Eye size={18} /> : <EyeOff size={18} />}</button>
         </div>
-        <label class="remind">Remember me next time<input type="checkbox" role="switch" class="switch" disabled={busy} checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
+        <label class="remind">Remember me for this 8-hour session<input type="checkbox" role="switch" class="switch" disabled={busy} checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
         {error && <p class="bad" role="alert">{error}</p>}
         <button class="signin" disabled={busy}>{busy ? 'Signing in...' : 'Sign In'}</button>
         {isSample && <p class="muted center">Demo version</p>}

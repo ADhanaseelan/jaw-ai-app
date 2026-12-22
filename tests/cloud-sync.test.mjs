@@ -8,8 +8,13 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   let forbidden = false;
   let unauthorized = false;
   const stored = new Map();
+  const issued = Math.floor(Date.now()/1000);
+  const signed = Buffer.from(JSON.stringify({u:'admin',iat:issued,e:issued+28800,sid:'a'.repeat(43)})).toString('base64url')+'.signed';
+  let revoked = false;
+  
   const requests = [];
   globalThis.localStorage = {getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+  globalThis.sessionStorage = globalThis.localStorage;
   const dataset = data => ({success:true,data});
   const source = {available:true,gateway_online:true,camera_online:false,last_synced:new Date().toISOString(),age_seconds:6,data:{
     live:dataset({connection:{online:true},crusher:{status:'RUNNING'},vfd:{commandHz:43,manualHz:43}}),
@@ -21,7 +26,9 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url,opts) => {
     requests.push({url,auth:opts.headers?.Authorization, body:opts.body});
-    if(url.endsWith('/api/auth/login')) return Response.json({token:'test-token',user:'admin',role:'admin'});
+    if(url.endsWith('/api/auth/login')) { revoked=false; return Response.json({token:signed,user:'admin',role:'admin'}); }
+    if(url.endsWith('/api/auth/session')) return revoked ? Response.json({detail:'Signed out'},{status:401}) : Response.json({user:'admin',role:'admin',issued_at:issued,expires_at:issued+28800});
+    if(url.endsWith('/api/auth/logout')) { revoked=true; return new Response(null,{status:204}); }
     if(url.endsWith('/api/cloud/latest')) return unauthorized?Response.json({detail:'Please sign in again'},{status:401}):forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
     if(url.includes('/api/cloud/reports?')) return Response.json({source:'plant_snapshots',rows:[],totals:{tonnes:null,run:null,down:null},reasons:[]});
     if(url.endsWith('/api/live')) return Response.json({plants:[]});
@@ -34,14 +41,14 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     await api.login('admin','test-password',false);
     assert.throws(()=>api.applySnapshot(simulated),/simulator/);
     assert.equal(await api.refresh(),'cloud');
-    assert.equal(requests.at(-1).auth,'Bearer test-token');
+    assert.equal(requests.at(-1).auth,'Bearer '+signed);
     assert.equal(live.runtime,'00:35:23');
     assert.equal(live.downtime,'01:08:27');
     assert.equal(live.manualHz,43);
     assert.equal(live.tonnes,40.4);
     const report = await api.getReportData('Day','2026-12-21','2026-12-21');
     assert.equal(report.source,'plant_snapshots');
-    assert.equal(requests.at(-1).auth,'Bearer test-token');
+    assert.equal(requests.at(-1).auth,'Bearer '+signed);
     assert.match(requests.at(-1).url,/api\/cloud\/reports/);
     assert.equal(status.siteOnline,true);
     // A connected gateway can send a recent camera preview while its machine
@@ -63,7 +70,8 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     assert.equal(live.hz,null);
     assert.throws(()=>api.applySnapshot({type:'snapshot',data:{plants:[]}}),/Incompatible backend/);
     forbidden=true;
-    await assert.rejects(api.refresh(),/Incompatible backend/);
+    await assert.rejects(api.refresh(),/Plant access denied/);
+    assert.ok(requests.at(-1).url.endsWith('/api/cloud/latest'));
     await api.clearSession();
     assert.equal(live.tonnes,null);
     assert.equal(status.cloudMode,false);
@@ -72,6 +80,10 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     await api.login('admin','test-password',true);
     assert.equal(JSON.parse(requests.at(-1).body).remember,true);
     assert.equal(await api.restoreSession(),'admin');
+    assert.equal(api.getSessionExpiry(),(issued+28800)*1000);
+    assert.equal(await api.logoutSession(),true);
+    assert.equal(revoked,true);
+    assert.equal(await api.restoreSession(),null);
     assert.equal([...stored.values()].some(v=>v.includes('test-password')),false);
     await api.login('admin','test-password',false);
     assert.equal(JSON.parse(requests.at(-1).body).remember,false);

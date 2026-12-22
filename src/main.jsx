@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
 import { useDeviceAlerts } from './deviceAlerts.js';
-import { API_URL, login, restoreSession, clearSession, setExpiredHandler, useLiveData } from './api';
+import { API_URL, login, restoreSession, clearSession, logoutSession, getSessionExpiry, checkSessionExpiry, setExpiredHandler, useLiveData } from './api';
 import './style.css';
 import './responsive.css';
 import './color-theme.css';
@@ -54,7 +54,7 @@ function App() {
     restoreSession().then(name => {
       if (mounted) setUser(name);
     }).catch(() => {
-      if (mounted) setSessionError('Saved sign-in could not be restored. Please sign in again.');
+      if (mounted) setSessionError('Saved sign-in could not be verified. Check the network and reopen the app, or sign in again.');
     }).finally(() => { if (mounted) setRestoring(false); });
     return () => { mounted = false; };
   }, []);
@@ -66,16 +66,31 @@ function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  const logout = async () => {
+  const logout = async (expired = false) => {
     setRestoring(true);
     setUser(null);
     store.set('user', null);
     location.replace('#');
-    try { await clearSession(); }
-    catch { setSessionError('Saved sign-in could not be cleared. Clear app storage before sharing this device.'); }
+    setSessionError(expired ? 'Session ended. Please sign in again.' : '');
+    try {
+      if (expired) await clearSession();
+      else if (!await logoutSession()) setSessionError('Signed out on this device. Server revocation could not be confirmed; the session expires within 8 hours.');
+    } catch { setSessionError('Saved sign-in could not be cleared. Clear app storage before sharing this device.'); }
     finally { setRestoring(false); }
   };
-  setExpiredHandler(logout);
+  setExpiredHandler(() => { void logout(true); });
+  useEffect(() => {
+    if (!API_URL || !user) return undefined;
+    const resume = () => { checkSessionExpiry(); };
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    let cancelled = false, handle;
+    // Android can suspend browser timers; check again on native resume.
+    import('@capacitor/app').then(({App}) => App.addListener('appStateChange', ({isActive}) => {
+      if (isActive) resume();
+    })).then(listener => { if (cancelled) listener.remove(); else handle = listener; }).catch(() => {});
+    return () => { cancelled = true; handle?.remove(); window.removeEventListener('focus',resume); document.removeEventListener('visibilitychange',resume); };
+  }, [user]);
   const telemetryVersion = useLiveData(Boolean(user));
   useDeviceAlerts(user, telemetryVersion, API_URL);
 
@@ -93,7 +108,7 @@ function App() {
   const key = hash.slice(1) in PAGES ? hash.slice(1) : 'dashboard';
   const Page = PAGES[key];
   return (
-    <Session.Provider value={{ user, onLogout: logout }}>
+    <Session.Provider value={{ user, onLogout: () => logout(false), expiresAt: getSessionExpiry() }}>
       <div class="shell">
         <PageErrorBoundary key={key}>
           <Page store={store} />
@@ -105,3 +120,4 @@ function App() {
 }
 
 render(<App />, document.getElementById('app'));
+

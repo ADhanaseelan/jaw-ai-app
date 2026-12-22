@@ -1,24 +1,28 @@
-// Persist only the server-issued bearer, never a password. One record keeps
-// username, role, backend origin and token together across cold starts.
-export const SESSION_KEY = 'factorylive-remembered-session-v1';
-const LEGACY_KEYS = ['token', 'jawai-token-origin', 'user'];
+// Only a fixed-lifetime server-issued token is persisted, never a password.
+export const SESSION_KEY = 'factorylive-remembered-session-v2';
+export const SESSION_MS = 8 * 60 * 60 * 1000;
+const LEGACY_KEYS = ['token', 'jawai-token-origin', 'user', 'factorylive-remembered-session-v1'];
 
-function tokenExpiry(token) {
-  // Original FastAPI token: base64url JSON payload + HMAC. The expiry is
-  // only used to discard expired records; the server still authenticates it.
+export function sessionClaims(token, now = Date.now()) {
   try {
-    const payload = token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
-    const data = JSON.parse(atob(payload));
-    return typeof data.e === 'number' && Number.isFinite(data.e) ? data.e * 1000 : null;
-  } catch { return null; } // Opaque tokens must be validated by the server.
+    if (typeof token !== 'string' || token.length > 4096) return null;
+    const [raw, signature, ...rest] = token.split('.');
+    if (!raw || !signature || rest.length) return null;
+    const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const data = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')));
+    const issuedAt = data.iat * 1000, expiresAt = data.e * 1000;
+    if (!Number.isInteger(data.iat) || !Number.isInteger(data.e) || expiresAt - issuedAt !== SESSION_MS ||
+        typeof data.sid !== 'string' || data.sid.length !== 43 || typeof data.u !== 'string' ||
+        issuedAt > now + 60000 || expiresAt <= now) return null;
+    return {issuedAt, expiresAt, user:data.u};
+  } catch { return null; }
 }
 
 export function validSession(record, origin, now = Date.now()) {
-  if (!record || !origin || record.origin !== origin ||
-      typeof record.user !== 'string' || !record.user.trim() ||
-      typeof record.token !== 'string' || !record.token.trim()) return false;
-  const expires = tokenExpiry(record.token);
-  return expires === null || expires > now;
+  if (!record || !origin || record.origin !== origin || typeof record.user !== 'string' ||
+      !record.user.trim()) return false;
+  const claims = sessionClaims(record.token, now);
+  return Boolean(claims && claims.user === record.user && record.expiresAt === claims.expiresAt);
 }
 
 export function createSessionStore(origin, adapter, legacy) {
@@ -35,25 +39,14 @@ export function createSessionStore(origin, adapter, legacy) {
   };
   return {
     restore: () => serialize(async () => {
+      clearLegacy(); // Old long-lived/unenforced sessions require a fresh login.
       const raw = await adapter.read();
       let record = null;
-      if (raw != null) {
-        try { record = JSON.parse(raw); } catch { /* discard malformed record */ }
-      } else {
-        // Existing installs used three LocalStorage keys. Migrate once,
-        // including to the Android encrypted store, without asking to sign in.
-        try {
-          record = {origin: legacy?.getItem('jawai-token-origin'),
-            token: legacy?.getItem('token'), user: legacy?.getItem('user'), role: null};
-        } catch { /* storage unavailable */ }
-      }
+      try { record = raw ? JSON.parse(raw) : null; } catch { /* discard */ }
       if (!validSession(record, origin)) {
-        clearLegacy();
         if (raw != null) await adapter.clear();
         return null;
       }
-      if (raw == null) await adapter.write(JSON.stringify(record));
-      clearLegacy();
       return record;
     }),
     save: record => serialize(async () => {

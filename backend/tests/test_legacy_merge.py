@@ -37,11 +37,13 @@ with TestClient(module.app) as client:
     assert response.status_code == 200, response.text
     token = response.json()['token']
     assert response.json()['user'] == 'admin'
+    assert response.json()['expires_at'] - response.json()['issued_at'] == 28800
+    assert client.get('/api/auth/session',headers={'Authorization':'Bearer '+token}).json()['user']=='admin'
     auth = {'Authorization': 'Bearer ' + token}
-    # A token issued by the pre-merge server is still valid.
+    # Old tokens without a revocable session ledger are now rejected.
     payload = base64.urlsafe_b64encode(json.dumps({'u':'admin','r':'admin','e':time.time()+60}).encode())
     old = payload.decode()+'.'+module.sign(payload)
-    assert client.get('/api/cloud/latest',headers={'Authorization':'Bearer '+old}).status_code == 200
+    assert client.get('/api/cloud/latest',headers={'Authorization':'Bearer '+old}).status_code == 401
     d = lambda data: {'success': True, 'data': data}
     data = dict(live=d({'connection':{'online':True},'crusher':{'status':'RUNNING'},'vfd':{'commandHz':43}}),
                 analytics=d({'runtimeAvailable':True,'runtimeSec':2123,'downtimeAvailable':True,'downtimeSec':4107,'productionAvailable':True,'outputT':40.4}),
@@ -94,6 +96,15 @@ with TestClient(module.app) as client:
     assert client.get('/api/cloud/latest',headers=staff_auth).status_code == 200
     assert client.patch('/api/admin/users/newstaff',headers=auth,json={'active':False}).status_code == 200
     assert client.get('/api/cloud/latest',headers=staff_auth).status_code == 401
+    # A remembered and ordinary login have identical absolute expiry; revoking
+    # one phone's session leaves the other phone authenticated.
+    remembered = client.post('/api/auth/login',json={'username':'admin','password':'test-only-admin-pass','remember':True}).json()
+    assert remembered['expires_at']-remembered['issued_at']==28800
+    other_auth = {'Authorization':'Bearer '+remembered['token']}
+    assert client.post('/api/auth/logout',headers=other_auth).status_code==204
+    assert client.get('/api/cloud/latest',headers=other_auth).status_code==401
+    assert client.get('/api/cloud/latest',headers=auth).status_code==200
+    assert client.get('/api/cloud/latest',headers=auth).headers['cache-control']=='no-store'
     day = datetime.now(timezone.utc).date().isoformat()
     assert client.get('/api/reports',headers=auth,params={'mode':'Day','start':day,'end':day}).status_code == 200
 """

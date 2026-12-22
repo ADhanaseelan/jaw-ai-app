@@ -1,0 +1,105 @@
+name: Factory Live User APK Release
+on:
+  push:
+    branches: [feature/cloud-sync-mobile-review-20261215]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-live-user-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feature/cloud-sync-mobile-review-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.signing.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - name: Build and verify the User App Android bundle
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://54-252-58-123.sslip.io' }}
+        run: npm run sync
+      - name: Check release signing configuration
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Set all four company signing secrets before generating an installable release. No unsigned/debug APK will be published."
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/factory-live.jks"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Install Android API 36
+        if: steps.signing.outputs.ready == 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/factory-live.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: bash gradlew :app:assembleRelease --no-daemon
+      - name: Verify APK signature and checksum
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk release/Factory-Live.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs release/Factory-Live.apk
+          (cd release && sha256sum Factory-Live.apk > Factory-Live.apk.sha256)
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/factory-live.jks"
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          name: factory-live-signed-apk
+          path: release/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-live-signed-apk
+          path: release
+      - name: Create signed GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: factory-live-user-v1.0.${{ github.run_number }}
+        run: |
+          gh release create "$TAG" release/Factory-Live.apk release/Factory-Live.apk.sha256 \
+            --target "$GITHUB_SHA" --title "Factory Live User 1.0.$GITHUB_RUN_NUMBER" \
+            --notes "Signed Android APK. Deploy the matching 8-hour session backend before installation. Only authorized factory accounts may access plant data."

@@ -460,3 +460,24 @@ input[type="checkbox"].switch:checked { background-color: #286077; }
 .session-loading { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
 .session-loading img { width: min(285px, 76vw); padding: 12px; border-radius: 12px; background: #fefefe; }
 .session-loading p { color: var(--ink); font-size: 14px; }
+
+
+/* One visible focus ring around the complete login field, never a second
+   WebView input rectangle. The eye button retains its keyboard focus cue. */
+:root .login .field input:not([type="checkbox"]),
+:root .login .field input:not([type="checkbox"]):focus,
+:root .login .field input:not([type="checkbox"]):focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="dark"] .login .field:focus-within {
+  outline: none;
+  border-color: #ffc212;
+  box-shadow: 0 0 0 1px #ffc212;
+}
