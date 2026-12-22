@@ -65,7 +65,7 @@ export function reportFilterOptions(data,filters){
   const plantIds=new Set(plantRows.map(row=>row.plantId));
   const types=[...new Set(machineRows.map(row=>row.type))].sort();
   return {
-    plants:data.plants.filter(plant=>plantIds.has(plant.id)).map(plant=>({key:plant.id,label:plant.name+' — '+plant.client})),
+    plants:data.plants.filter(plant=>filters.mode!=='custom'||filters.order!=='machine-first'||plantIds.has(plant.id)).map(plant=>({key:plant.id,label:plant.name+' — '+plant.client})),
     types:types.map(type=>({key:machineTypeKey(type),label:type})),
     machines:machineRows.map(row=>({key:machineUnitKey(row.plantId,row.machineId),label:row.machineName+' · '+row.plantName,typeKey:machineTypeKey(row.type)})),
   };

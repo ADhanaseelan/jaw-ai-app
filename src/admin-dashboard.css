@@ -1103,3 +1103,5 @@
  .dash-v3 .dash-plant-filter-fields{gap:7px;}
  .dash-v3 .dash-plant-filter-fields select{font-size:10px;padding:7px 4px;}
 }
+.dash-v3 .dash-plant-state.not-configured{background:var(--admin-bg);color:var(--admin-muted);border:1px solid var(--admin-border);}
+.dash-v3 .dash-plant-state.not-configured .dash-plant-status-dot{background:var(--admin-muted);}

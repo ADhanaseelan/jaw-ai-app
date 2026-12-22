@@ -866,3 +866,22 @@
 }
 @media(max-width:350px){.admin-profile-camera-picker{gap:8px;}.admin-profile-camera-choice{padding:8px!important;}.admin-profile-camera-choice>img{height:76px;}}
 @media(min-width:900px){.admin-profile-camera-picker{grid-template-columns:repeat(4,minmax(0,1fr));}}
+
+
+/* Dedicated, responsive local record creation modules. */
+.admin-root .admin-create-page{width:100%;max-width:720px;display:flex;flex-direction:column;gap:16px;margin:0 auto;}
+.admin-root .admin-create-back{align-self:flex-start;display:flex;align-items:center;gap:9px;background:none;border:0;color:var(--admin-text);padding:8px 0;font-weight:650;}
+.admin-root .admin-create-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--admin-text);}
+.admin-root .admin-create-heading h2{font-size:25px;letter-spacing:-.6px;}
+.admin-root .admin-create-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
+.admin-root .admin-create-form label{display:flex;flex-direction:column;gap:7px;color:var(--admin-text);font-size:13px;font-weight:600;min-width:0;}
+.admin-root .admin-create-form input,.admin-root .admin-create-form select{width:100%;min-width:0;min-height:48px;border:1px solid var(--admin-border);border-radius:10px;background:var(--admin-bg);color:var(--admin-text);font:inherit;padding:10px 12px;outline-color:var(--admin-accent);}
+.admin-root .admin-create-form>p,.admin-root .admin-create-buttons{grid-column:1/-1;}
+.admin-root .admin-create-buttons{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
+.admin-root .admin-create-buttons button{min-height:44px;}
+.admin-root .admin-create-result>svg{color:#188d68;}
+.admin-root .admin-quick-actions button:disabled{opacity:.45;cursor:not-allowed;}
+@media(max-width:600px){
+ .admin-root .admin-create-form{grid-template-columns:minmax(0,1fr);}
+ .admin-root .admin-create-buttons button{flex:1;min-width:0;}
+}
