@@ -23,7 +23,7 @@ The default npm scripts build in `admin-demo` mode. AWS and factory API requests
 ```cmd
 cd /d "E:\Downloads\jaw-ai-app"
 git fetch origin
-git worktree add --detach "E:\Downloads\jaw-ai-admin-demo" origin/feature/admin-demo-standalone-20261218
+git worktree add --detach "E:\Downloads\jaw-ai-admin-demo" origin/feature/admin-portal-review-20261218
 cd /d "E:\Downloads\jaw-ai-admin-demo"
 npm install
 npm run build
@@ -59,7 +59,7 @@ To refresh an ALREADY-CREATED detached worktree safely, with no local changes:
 cd /d "E:\Downloads\jaw-ai-admin-demo"
 git status
 git fetch origin
-git switch --detach origin/feature/admin-demo-standalone-20261218
+git switch --detach origin/feature/admin-portal-review-20261218
 npm run build
 npx cap sync android
 ```
@@ -85,7 +85,7 @@ To update an existing clean detached worktree on Windows:
 cd /d "E:\Downloads\jaw-ai-admin-demo"
 git status
 git fetch origin
-git switch --detach origin/feature/admin-demo-standalone-20261218
+git switch --detach origin/feature/admin-portal-review-20261218
 npm run build
 npx cap sync android
 npx cap open android
@@ -107,7 +107,7 @@ No production user app, factory API, AWS credentials, video relay, or original c
 Run from clean local admin worktree:
 ```cmd
 cd /d "E:\Downloads\jaw-ai-admin-demo"
-git fetch origin feature/admin-demo-standalone-20261218
+git fetch origin feature/admin-portal-review-20261218
 git switch --detach FETCH_HEAD
 git log -1 --oneline
 npm run build
@@ -115,3 +115,8 @@ npx cap sync android
 npx cap open android
 ```
 Install from Android Studio Run after sync. Keep local Gradle files and npm lockfile edits; do not reset or clean them automatically.
+
+
+## Machine production card
+
+The machine reports card uses that selected machine's daily production and operating runtime. Example: 840 t in 6h 24m gives an average of 131.25 t/h; it is not an instantaneous throughput value. Missing production/runtime and zero runtime never create an invented average. In the offline admin demo these remain sample readings, not live plant measurements. The maintained standalone Admin App branch is now `feature/admin-portal-review-20261218`.

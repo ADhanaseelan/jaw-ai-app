@@ -4,6 +4,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine, openSelectedCamera, backFromPlantSelection, filterAdminPlants } from './adminPlantNavigation.js';
 import { Activity, Camera, ArrowLeft, Bell, ChevronRight, Factory, Gauge, HardDrive, LayoutGrid, ShieldCheck, Clock3, Settings2, Zap, TrendingUp, AlertTriangle, MapPin, SlidersHorizontal, Search, MapPinned } from 'lucide-preact';
 import { temporaryDashboardData as data } from './adminTemporaryData';
+import { machineProductionSummary } from './adminMachineProduction.js';
 import './admin-dashboard.css';
 
 const plants = data.plants;
@@ -288,6 +289,7 @@ function DetailRow({label,v}) {
 }
 function MachinePage({plant,machine,onBack,onOpenCamera,openMachine}) {
   const state = stateLabel(machine.state);
+  const production = machineProductionSummary(machine);
   return <>
     <Back onClick={onBack}>{plant.name} / Machines</Back>
     <div class="dash-machine-booking">
@@ -315,7 +317,11 @@ function MachinePage({plant,machine,onBack,onOpenCamera,openMachine}) {
       <div class="dash-report-summaries">
         <Metric label="Runtime" v={value(machine.runtime)} icon={Clock3}/>
         <Metric label="Downtime" v={value(machine.downtime)} icon={Clock3}/>
-        <Metric label="Production" v={value(machine.production,' t')} icon={TrendingUp}/>
+        <Metric label="Production" v={production.total} icon={TrendingUp}
+          note={<span class="dash-production-note">
+            <span>{production.total === '—' ? 'Production unavailable' : production.duration ? 'in ' + production.duration : 'Runtime unavailable'}</span>
+            {production.rate && <span>Avg. {production.rate}</span>}
+          </span>}/>
       </div>
     </section>
     <Alerts openMachine={openMachine} machineId={machine.id}/>
@@ -415,3 +421,4 @@ export default function AdminDashboard({view='dashboard',onRootBack}) {
     {statusFilter && <StatusDialog state={statusFilter} onClose={()=>setStatusFilter(null)} openMachine={openMachine}/>}
   </div>;
 }
+
