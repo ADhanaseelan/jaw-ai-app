@@ -13,12 +13,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 
 import config
+import admin_accounts
+from session_security import SessionAuthority, SESSION_SECONDS, session_router, install_security_headers
+from login_throttle import LoginThrottle
 import sources
 from engine import Engine, parse_range
 
 config.check()
 engine = Engine(config.DB_PATH)
-failed_logins = {}
+failed_logins = LoginThrottle()
 
 
 @asynccontextmanager
@@ -29,7 +32,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Jaw AI", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST", "PUT"],
+app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH"],
                    allow_headers=["Authorization", "Content-Type"])
 
 
@@ -38,26 +41,31 @@ def sign(payload):
     return hmac.new(config.SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
 
 
-def make_token(user, role, seconds):
-    payload = base64.urlsafe_b64encode(json.dumps({"u": user, "r": role, "e": time.time() + seconds}).encode())
-    return f"{payload.decode()}.{sign(payload)}"
+session_authority = SessionAuthority(config.SECRET_KEY)
+
+
+def make_token(user, role, seconds=SESSION_SECONDS, version=1):
+    return session_authority.issue(user, role, seconds, version)
 
 
 def verify(token):
-    """Returns the signed-in user for a valid, unexpired token, else None."""
-    payload, _, signature = token.partition(".")
-    if payload and hmac.compare_digest(signature.encode(), sign(payload.encode()).encode()):
-        try:
-            data = json.loads(base64.urlsafe_b64decode(payload))
-            if data["e"] > time.time() and data["u"] in config.USERS:
-                return {"name": data["u"], "role": data["r"], "exp": data["e"]}
-        except (ValueError, KeyError):
-            pass
+    """Validate a signed token, live session ledger and current account access."""
+    data = session_authority.claims(token)
+    if not data:
+        return None
+    try:
+        account = admin_accounts.lookup(data["u"])
+        if (account and account["active"] and data.get("r") == account["role"]
+                and data.get("v") == account["version"]):
+            return {"name": data["u"], "role": account["role"], "plant_id": account["plant_id"],
+                    "exp": data["e"], "issued_at": data["iat"]}
+    except (ValueError, KeyError, TypeError):
+        pass
     return None
 
 
 def current_user(authorization: str = Header("")):
-    user = verify(authorization.removeprefix("Bearer "))
+    user = verify(authorization[7:]) if authorization.startswith("Bearer ") else None
     if not user:
         raise HTTPException(401, "Please sign in again")
     return user
@@ -72,16 +80,69 @@ class Login(BaseModel):
 @app.post("/api/auth/login")
 def login(body: Login, request: Request):
     address = request.client.host if request.client else "?"
-    recent = [t for t in failed_logins.get(address, []) if t > time.time() - 60]
-    if len(recent) >= 5:
+    if not failed_logins.allow(address, body.username):
         raise HTTPException(429, "Too many attempts. Wait one minute.")
-    password, role = config.USERS.get(body.username, ("", ""))
-    if not (hmac.compare_digest(body.password.encode(), password.encode()) and password):
-        failed_logins[address] = recent + [time.time()]
+    account = admin_accounts.authenticate(body.username, body.password)
+    if account is None:
         raise HTTPException(401, "Wrong username or password")
-    failed_logins.pop(address, None)
-    lifetime = 30 * 86400 if body.remember else 12 * 3600
-    return {"token": make_token(body.username, role, lifetime), "user": body.username, "role": role}
+    token = make_token(body.username, account["role"], SESSION_SECONDS, account["version"])
+    claims = session_authority.claims(token)
+    if not claims:
+        raise HTTPException(503, "Session service unavailable")
+    return {"token": token, "user": body.username, "role": account["role"],
+            "plant_id": account["plant_id"], "issued_at": claims["iat"], "expires_at": claims["e"]}
+
+
+app.include_router(session_router(session_authority, verify))
+install_security_headers(app)
+
+
+# ---- admin control plane (separate from industrial telemetry) -----------------
+def require_admin(user=Depends(current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Admin access required")
+    return user
+
+
+class NewStaff(BaseModel):
+    username: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=12, max_length=128)
+    role: Literal["admin", "operator"] = "operator"
+    plant_id: Literal["plant-001"] = "plant-001"
+
+
+class StaffStatus(BaseModel):
+    active: bool
+
+
+@app.get("/api/admin/users")
+def admin_users(_admin=Depends(require_admin)):
+    return {"users": admin_accounts.list_accounts()}
+
+
+@app.post("/api/admin/users", status_code=201)
+def admin_create_user(body: NewStaff, _admin=Depends(require_admin)):
+    try:
+        return admin_accounts.create_account(body.username, body.password, body.role, body.plant_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/api/admin/users/{username}")
+def admin_update_user(username: str, body: StaffStatus, admin=Depends(require_admin)):
+    if username == admin["name"]:
+        raise HTTPException(400, "Cannot deactivate your own account")
+    try:
+        return admin_accounts.set_active(username, body.active)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/admin/plants")
+def admin_plants(_admin=Depends(require_admin)):
+    return {"plants": [{"id": "plant-001", "name": config.PLANT,
+                         "machine": config.MACHINE, "configured": True}],
+            "multi_plant_enabled": False}
 
 
 # ---- data for the app --------------------------------------------------------
@@ -233,7 +294,13 @@ async def ws_app(ws: WebSocket):
     global app_clients
     await ws.accept()
     try:
-        user = verify(str(json.loads(await asyncio.wait_for(ws.receive_text(), 5)).get("token", "")))
+        raw = await asyncio.wait_for(ws.receive_text(), 5)
+        if len(raw) > 8192:
+            raise ValueError("Auth too large")
+        auth = json.loads(raw)
+        bearer_token = str(auth.get("token", ""))
+        video_only = auth.get("camera") == "video"
+        user = await asyncio.to_thread(verify, bearer_token)
     except (asyncio.TimeoutError, ValueError, AttributeError, WebSocketDisconnect):
         user = None
     if not user or app_clients >= 100:
@@ -244,17 +311,26 @@ async def ws_app(ws: WebSocket):
     try:
         while True:
             now = time.time()
-            if now > user["exp"]:
+            if now >= user["exp"]:
                 await ws.close(4401)
                 break
             if now - last_data >= 2:
-                await ws.send_text(json.dumps({**engine.snapshot(), "role": user["role"]}))
+                # Recheck at each telemetry send so disabled users lose live access.
+                if await asyncio.to_thread(verify, bearer_token) is None:
+                    await ws.close(4401)
+                    break
+                snapshot = {**engine.snapshot(), "role": user["role"]}
+                if user.get("plant_id") == "plant-001":
+                    snapshot["source"] = await asyncio.to_thread(latest_cloud_data, "plant-001")
+                await ws.send_text(json.dumps(snapshot))
                 last_data = now
-            with engine.lock:
-                frame, seq, live_camera = engine.frame, engine.frame_seq, engine.online("camera", now)
-            if live_camera and frame and seq != sent_frame and now - last_frame >= 0.5:
-                await ws.send_bytes(frame)
-                sent_frame, last_frame = seq, now
+            # Cloud-source camera is separate from the legacy engine camera.
+            # Only an authorized plant user can receive the ephemeral preview.
+            if not video_only and user.get("plant_id") == "plant-001" and now - last_frame >= 0.5:
+                camera = latest_camera_frame("plant-001")
+                if camera and camera[0] != sent_frame:
+                    await ws.send_bytes(camera[1])
+                    sent_frame, last_frame = camera[0], now
             try:  # also notices when the phone disconnects
                 await asyncio.wait_for(ws.receive_text(), 0.25)
             except asyncio.TimeoutError:
@@ -263,3 +339,24 @@ async def ws_app(ws: WebSocket):
         pass
     finally:
         app_clients -= 1
+
+# Current plant authorization is deliberately admin-only. Multi-plant auth pending.
+from cloud_receiver import router as sync_router
+from mobile_cloud import latest_cloud_data
+from cloud_camera import latest_camera_frame
+app.include_router(sync_router)
+
+# Camera-only encoded video; independent from telemetry and legacy JPEG preview.
+from camera_video import camera_video_router
+app.include_router(camera_video_router(verify, config.INGEST_KEY))
+
+@app.get("/api/cloud/latest")
+def cloud_latest(user=Depends(current_user)):
+    if user.get("plant_id") != "plant-001":
+        raise HTTPException(403, "Plant access denied")
+    return latest_cloud_data("plant-001")
+
+
+# Real historical reports for the User App; leave the legacy engine route intact.
+from cloud_reports import cloud_reports_router
+app.include_router(cloud_reports_router(current_user))

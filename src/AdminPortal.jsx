@@ -1,0 +1,166 @@
+import { Component } from 'preact';
+import { useEffect,useState } from 'preact/hooks';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
+import AdminDashboard from './AdminDashboard.jsx';
+import AdminReports from './AdminReports.jsx';
+import {useLiveFleet,adminListUsers,adminCreateUser,adminSetUserActive,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
+
+class DashboardRecovery extends Component {
+  constructor(props){super(props);this.state={error:null};}
+  static getDerivedStateFromError(error){return {error};}
+  componentDidCatch(error){console.error('Dashboard render error',error);}
+  render({children},{error}){
+    return error?<section class="admin-panel" role="alert"><h3>Dashboard couldn't load</h3><button type="button" class="admin-action" onClick={()=>this.setState({error:null})}>Try again</button></section>:children;
+  }
+}
+const MENU=[
+{id:'dashboard',label:'Dashboard',icon:LayoutDashboard},
+{id:'plants',label:'Plants',icon:Factory},
+{id:'reports',label:'Reports',icon:ChartColumn},
+{id:'settings',label:'Settings',icon:Settings2},
+];
+const forms={plant:{id:'',name:'',client:'',district:'',logo:'default'},machine:{plantId:'',id:'',name:'',type:'',camera_id:'',source:'plc'}};
+const changeField=(set,key)=>e=>set(s=>({...s,[key]:e.currentTarget.value}));
+
+function Registry({plants,connected}){
+  const [mode,setMode]=useState('');
+  const [plant,setPlant]=useState(forms.plant);
+  const [machine,setMachine]=useState(forms.machine);
+  const [secret,setSecret]=useState(null);
+  const [notice,setNotice]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const task=async fn=>{
+    if(busy)return;setBusy(true);setNotice(null);
+    try{await fn();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
+  };
+  const addPlant=e=>{e.preventDefault();task(async()=>{await createPlant(plant);setPlant(forms.plant);setMode('');setNotice({ok:true,message:'Plant registered. Add its actual machines next.'});});};
+  const addMachine=e=>{e.preventDefault();task(async()=>{
+    const {plantId,camera_id,...body}=machine;
+    const r=await createMachine(plantId,{...body,camera_id:camera_id||null});
+    setSecret(r);setMachine(forms.machine);setMode('');setNotice({ok:true,message:'Machine registered. Copy its gateway configuration now.'});
+  });};
+  const rotate=(pid,mid)=>{if(!window.confirm('Rotate this gateway key? The previous key will stop working.'))return;
+    task(async()=>{setSecret(await rotateMachineKey(pid,mid));setNotice({ok:true,message:'Gateway key rotated.'});});
+  };
+  const input=(obj,set,key,label,placeholder,required=true)=><label>{label}<input required={required} value={obj[key]} placeholder={placeholder} maxLength={key==='id'||key==='camera_id'?64:100} pattern={key==='id'||key==='camera_id'?'[A-Za-z0-9][A-Za-z0-9_-]*':undefined} onInput={changeField(set,key)}/></label>;
+  return <section class="admin-panel">
+    <div class="admin-panel-heading"><h3>Plants & machine registration</h3><Factory size={20}/></div>
+    <div class="admin-form-actions"><button type="button" class="admin-action" disabled={!connected||busy} onClick={()=>{setMode(mode==='plant'?'':'plant');setSecret(null);}}><Plus size={16}/> Add plant</button><button type="button" class="admin-outline" disabled={!connected||busy||!plants.length} onClick={()=>{setMode(mode==='machine'?'':'machine');setSecret(null);setMachine({...forms.machine,plantId:plants[0]?.id||''});}}><Plus size={16}/> Add machine</button></div>
+    {mode==='plant'&&<form class="admin-user-form" onSubmit={addPlant}>
+      {input(plant,setPlant,'id','Plant ID','plant-001')}{input(plant,setPlant,'name','Plant name','Registered plant')}{input(plant,setPlant,'client','Client / company','Company name')}{input(plant,setPlant,'district','District','District',false)}
+      <label>Company logo<select value={plant.logo} onChange={changeField(setPlant,'logo')}><option value="default">Nithil / default</option><option value="kannan">Kannan Blue Metals</option><option value="nesans">NESANS</option><option value="pithal">PITHAL</option><option value="rmx">RMX</option></select></label>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save plant</button></div>
+    </form>}
+    {mode==='machine'&&<form class="admin-user-form" onSubmit={addMachine}>
+      <label>Plant<select required value={machine.plantId} onChange={changeField(setMachine,'plantId')}>{plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>
+      {input(machine,setMachine,'id','Machine ID','crusher-01')}{input(machine,setMachine,'name','Machine name','Jaw Crusher 01')}{input(machine,setMachine,'type','Machine type','Primary crusher')}{input(machine,setMachine,'camera_id','Camera ID (optional)','CAM-01',false)}
+      <label>Gateway source<select value={machine.source} onChange={changeField(setMachine,'source')}><option value="plc">Direct Modbus PLC / AI</option><option value="api">Existing factory software API</option></select></label>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save machine</button></div>
+    </form>}
+    {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
+    {secret&&<div class="admin-gateway-secret"><strong>Gateway key — shown once</strong><p>Copy privately to this machine's plant PC .env. Do not share or commit it.</p>
+      <textarea aria-label="Gateway configuration" readOnly rows="4" value={'PLANT_ID='+secret.plant_id+'\nMACHINE_ID='+secret.machine_id+'\nMACHINE_INGEST_KEY='+secret.ingest_key}/>
+      <button class="admin-outline" type="button" onClick={()=>setSecret(null)}>Hide key</button>
+    </div>}
+    {!plants.length&&<p class="admin-muted">No plants registered yet.</p>}
+    {plants.map(p=><div key={p.id} class="admin-registry-row"><strong>{p.name} · {p.client}</strong><small>{p.id} · {p.district||'District not set'}</small>
+      {p.machines.map(m=><div key={m.id} class="admin-registry-machine"><HardDrive size={17}/><div><b>{m.name}</b><small>{m.id} · {m.source} · {m.online?'Receiving data':'Offline'}</small></div><button type="button" class="admin-small-btn" disabled={busy||!connected} onClick={()=>rotate(p.id,m.id)}>Rotate key</button></div>)}
+      {!p.machines.length&&<small>No registered machines</small>}
+    </div>)}
+  </section>;
+}
+function SettingsPanel({account,fleet,createRequest}){
+  const canManage=account.role==='admin';
+  const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme==='dark'?'dark':'light');
+  const [expanded,setExpanded]=useState(createRequest>0);
+  const [name,setName]=useState('');
+  const [password,setPassword]=useState('');
+  const [role,setRole]=useState('operator');
+  const [staffPlant,setStaffPlant]=useState('');
+  const [users,setUsers]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const chooseTheme=value=>{setTheme(value);document.documentElement.dataset.theme=value;try{localStorage.setItem('theme',value);}catch{}};
+  const loadUsers=async()=>{if(!canManage)return;setLoading(true);
+    try{const r=await adminListUsers();setUsers(r.users||[]);}catch(e){setNotice({ok:false,message:e.message});}finally{setLoading(false);}};
+  useEffect(()=>{if(canManage&&fleet.connected)loadUsers();},[fleet.connected,canManage]);
+  useEffect(()=>{if(createRequest>0)setExpanded(true);},[createRequest]);
+  const create=async e=>{e.preventDefault();setBusy(true);setNotice(null);
+    try{await adminCreateUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
+      setName('');setPassword('');setExpanded(false);setNotice({ok:true,message:'Account created.'});await loadUsers();
+    }catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
+  };
+  const toggle=async u=>{setBusy(true);setNotice(null);
+    try{await adminSetUserActive(u.username,!u.active);await loadUsers();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
+  };
+  return <>
+    <div class="admin-section-heading"><div><span class="admin-eyebrow">WORKSPACE</span><h2>Settings & access</h2></div><ShieldCheck size={23}/></div>
+    <section class="admin-panel admin-appearance-panel"><div class="admin-panel-heading"><h3>Appearance</h3><Sun size={19}/></div>
+      <div class="admin-theme-options" role="group" aria-label="Application appearance">
+      <button type="button" class={theme==='light'?'selected':''} aria-pressed={theme==='light'} onClick={()=>chooseTheme('light')}><Sun size={19}/> Light mode</button>
+      <button type="button" class={theme==='dark'?'selected':''} aria-pressed={theme==='dark'} onClick={()=>chooseTheme('dark')}><Moon size={19}/> Dark mode</button></div></section>
+    {canManage&&<><Registry plants={fleet.plants} connected={fleet.connected}/>
+    <section class="admin-panel">
+      <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
+      {expanded&&<form class="admin-user-form" onSubmit={create}>
+        <label>Username<input required minLength={3} maxLength={40} value={name} onInput={e=>setName(e.currentTarget.value)} autoComplete="off"/></label>
+        <label>Password<input required type="password" minLength={12} maxLength={128} value={password} onInput={e=>setPassword(e.currentTarget.value)} autoComplete="new-password"/></label>
+        <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
+        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option value={p.id} key={p.id}>{p.name} · {p.client}</option>)}</select></label>}
+        <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setExpanded(false);setPassword('');}}>Cancel</button><button class="admin-action" disabled={busy||!fleet.connected}>Create account</button></div>
+      </form>}
+      {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
+      <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={loadUsers} disabled={loading||busy||!fleet.connected}><RefreshCw size={15}/> Refresh</button></div>
+      {loading?<p class="admin-muted">Loading accounts…</p>:!fleet.connected?<p class="admin-muted">Account list requires a server connection.</p>:users.length?<div class="admin-users-list">{users.map(u=><div class="admin-user-row" key={u.username}>
+        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{u.username}</b><span>{u.role==='admin'?'Administrator · All plants':'Employee · '+(fleet.plants.find(p=>p.id===u.plant_id)?.name||u.plant_id)}</span></div><span class={'admin-user-status '+(u.active?'on':'off')}>{u.active?'Active':'Disabled'}</span>
+        {u.managed&&u.username!==account.username?<button type="button" class="admin-small-btn" disabled={busy} onClick={()=>toggle(u)}>{u.active?'Disable':'Enable'}</button>:<small>{u.username===account.username?'You':'System'}</small>}
+      </div>)}</div>:<p class="admin-muted">No account records.</p>}
+    </section></>}
+    <section class="admin-panel"><div class="admin-panel-heading"><h3>App build</h3></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>
+  </>;
+}
+export default function AdminPortal({account,onLogout}){
+  const {fleet,error}=useLiveFleet();
+  const canManage=account.role==='admin';
+  const [active,setActive]=useState('dashboard');
+  const [quickOpen,setQuickOpen]=useState(false);
+  const [profile,setProfile]=useState(false);
+  const [createRequest,setCreateRequest]=useState(0);
+  const changePage=id=>{setActive(id);setQuickOpen(false);setProfile(false);};
+  const startAddUser=()=>{if(canManage){setCreateRequest(v=>v+1);changePage('settings');}};
+  return <div class="admin-root">
+    <aside class="admin-sidebar">
+      <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>{canManage?"ADMIN CONSOLE":"PLANT WORKSPACE"}</span></div>
+      <p class="admin-menu-label">WORKSPACE</p>
+      <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
+      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
+    </aside>
+    <div class="admin-body">
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button" aria-label="Account details" onClick={()=>setProfile(open=>!open)}><CircleUserRound size={28}/></button><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <main class="admin-main">
+        {profile&&<section class="admin-panel"><h3>{account.username}</h3><p>{canManage?"Administrator": "Operator · "+(fleet.plants[0]?.name||account.plant_id)}</p><button type="button" class="admin-outline" onClick={()=>setProfile(false)}>Close</button></section>}
+        {error&&<p class="admin-error" role="status">{error}</p>}
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='reports'&&<DashboardRecovery><AdminReports fleet={fleet}/></DashboardRecovery>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} createRequest={createRequest}/></DashboardRecovery>}
+      </main>
+    </div>
+    <div class="admin-mobile-dock">
+      {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
+        {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
+        <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
+        <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
+        <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
+      </div>}
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'?0:1}}>
+        <span class="admin-nav-indicator" aria-hidden="true"/>
+        {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
+        {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
+      </nav>
+    </div>
+  </div>;
+}

@@ -6,4 +6,16 @@ dist/
 .env.local
 .env.*.local
 .venv/
+.venv-live/
 *.pem
+
+# Local authentication and telemetry databases (never commit user accounts)
+backend/admin_accounts.db
+backend/admin_accounts.db-*
+backend/*.db
+backend/*.db-*
+backend/*.sqlite
+backend/*.sqlite-*
+backend/latest_data.json
+__pycache__/
+*.pyc
