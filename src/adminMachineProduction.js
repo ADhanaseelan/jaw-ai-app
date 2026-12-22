@@ -13,17 +13,14 @@ const formatNumber = value => value.toLocaleString('en-IN', {maximumFractionDigi
 export function machineProductionSummary(machine = {}) {
   const raw = machine.production;
   const tonnes = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
-  const measured = Number.isFinite(tonnes) && tonnes >= 0;
+  if (!Number.isFinite(tonnes) || tonnes < 0) return '—';
+  const total = formatNumber(tonnes) + ' t';
   const seconds = runtimeSeconds(machine.runtime);
-  const duration = seconds === null ? null : [
-    Math.floor(seconds / 3600) + 'h',
-    Math.floor(seconds % 3600 / 60) + 'm',
-    ...(seconds % 60 ? [seconds % 60 + 's'] : [])
-  ].join(' ');
-  const hourly = measured && seconds > 0 ? tonnes * 3600 / seconds : null;
-  return {
-    total: measured ? formatNumber(tonnes) + ' t' : '—',
-    duration: measured ? duration : null,
-    rate: hourly !== null && Number.isFinite(hourly) ? formatNumber(hourly) + ' t/h' : null
-  };
+  if (seconds === null) return total + '/—';
+  // Compact card uses completed whole hours; the separate Runtime card
+  // preserves the exact H:MM(:SS) value. Display minutes for sub-hour runs.
+  if (seconds > 0 && seconds < 3600) {
+    return total + '/' + (seconds < 60 ? seconds + 'S' : Math.floor(seconds / 60) + 'M');
+  }
+  return total + '/' + Math.floor(seconds / 3600) + 'H';
 }

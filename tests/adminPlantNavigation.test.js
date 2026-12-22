@@ -88,15 +88,15 @@ test('back navigation does not modify directory filters or the demo data', () =>
 
 import { machineProductionSummary, runtimeSeconds } from '../src/adminMachineProduction.js';
 
-test('selected crusher reports total tonnes, actual runtime and average tonnes per operating hour', () => {
+test('selected crusher displays compact production/completed hours without extra rate', () => {
   const m = plants[0].machines.find(row => row.id === 'p1-crusher');
-  assert.deepEqual(machineProductionSummary(m), {total:'840 t',duration:'6h 24m',rate:'131.25 t/h'});
-  assert.deepEqual(machineProductionSummary({production:30,runtime:'1:30:00'}), {total:'30 t',duration:'1h 30m',rate:'20 t/h'});
-  assert.deepEqual(machineProductionSummary({production:0,runtime:'00:30'}), {total:'0 t',duration:'0h 30m',rate:'0 t/h'});
-  assert.equal(machineProductionSummary({production:840,runtime:'00:00'}).rate,null);
-  assert.equal(machineProductionSummary({production:840,runtime:null}).rate,null);
-  assert.equal(machineProductionSummary({production:null,runtime:'06:24'}).total,'—');
-  assert.equal(machineProductionSummary({production:-1,runtime:'06:24'}).rate,null);
+  assert.equal(machineProductionSummary(m), '840 t/6H');
+  assert.equal(machineProductionSummary({production:30,runtime:'1:30:00'}), '30 t/1H');
+  assert.equal(machineProductionSummary({production:0,runtime:'00:30'}), '0 t/30M');
+  assert.equal(machineProductionSummary({production:840,runtime:'00:00'}), '840 t/0H');
+  assert.equal(machineProductionSummary({production:840,runtime:null}), '840 t/—');
+  assert.equal(machineProductionSummary({production:null,runtime:'06:24'}), '—');
+  assert.equal(machineProductionSummary({production:-1,runtime:'06:24'}), '—');
   assert.equal(runtimeSeconds('06:60'),null);
   assert.equal(runtimeSeconds('6.24'),null);
   assert.equal(runtimeSeconds('25:00:30'),90030);

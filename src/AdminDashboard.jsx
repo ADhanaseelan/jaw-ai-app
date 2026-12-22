@@ -317,11 +317,7 @@ function MachinePage({plant,machine,onBack,onOpenCamera,openMachine}) {
       <div class="dash-report-summaries">
         <Metric label="Runtime" v={value(machine.runtime)} icon={Clock3}/>
         <Metric label="Downtime" v={value(machine.downtime)} icon={Clock3}/>
-        <Metric label="Production" v={production.total} icon={TrendingUp}
-          note={<span class="dash-production-note">
-            <span>{production.total === '—' ? 'Production unavailable' : production.duration ? 'in ' + production.duration : 'Runtime unavailable'}</span>
-            {production.rate && <span>Avg. {production.rate}</span>}
-          </span>}/>
+        <Metric label="Production" v={production} icon={TrendingUp}/>
       </div>
     </section>
     <Alerts openMachine={openMachine} machineId={machine.id}/>

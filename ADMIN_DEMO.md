@@ -119,4 +119,4 @@ Install from Android Studio Run after sync. Keep local Gradle files and npm lock
 
 ## Machine production card
 
-The machine reports card uses that selected machine's daily production and operating runtime. Example: 840 t in 6h 24m gives an average of 131.25 t/h; it is not an instantaneous throughput value. Missing production/runtime and zero runtime never create an invented average. In the offline admin demo these remain sample readings, not live plant measurements. The maintained standalone Admin App branch is now `feature/admin-portal-review-20261218`.
+The machine reports card uses that selected machine's daily production and operating runtime. Example: 840 t over 06:24 runtime is shown as 840 t/6H (completed hours). The separate Runtime card still shows the precise duration. Sub-hour durations use minutes or seconds; missing runtime is marked unavailable. No extra throughput or average is shown. In the offline admin demo these remain sample readings, not live plant measurements. The maintained standalone Admin App branch is now `feature/admin-portal-review-20261218`.
