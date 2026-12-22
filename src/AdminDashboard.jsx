@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import {createContext} from 'preact';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { emptyPlantSelection, resolvePlantSelection, selectPlant, selectMachine, openSelectedCamera, backFromPlantSelection, filterAdminPlants } from './adminPlantNavigation.js';
@@ -7,24 +8,13 @@ import { temporaryDashboardData as data } from './adminTemporaryData';
 import { machineProductionSummary } from './adminMachineProduction.js';
 import './admin-dashboard.css';
 
-const plants = data.plants;
-const allMachines = plants.flatMap(plant => plant.machines.map(machine => ({...machine, plantId:plant.id, plantName:plant.name})));
-const total = allMachines.length;
-const running = allMachines.filter(m => m.state === 'RUNNING').length;
-const stopped = allMachines.filter(m => m.state === 'STOPPED').length;
-const maintenance = allMachines.filter(m => m.state === 'MAINTENANCE').length;
-const alerts = data.alerts;
+const FleetContext=createContext(data);
+const useFleet=()=>useContext(FleetContext);
+const fleetMachines=plants=>plants.flatMap(plant=>plant.machines.map(machine=>({...machine,plantId:plant.id,plantName:plant.name})));
 const value = (v,suffix='') => v === null || v === undefined || v === '' ? '—' : String(v)+suffix;
 const stateTone = state => state === 'RUNNING' ? 'running' : state === 'STOPPED' ? 'stopped' : state === 'MAINTENANCE' ? 'maint' : 'unknown';
 const stateLabel = state => state === 'RUNNING' ? 'Running' : state === 'STOPPED' ? 'Stopped' : state === 'MAINTENANCE' ? 'Maintenance' : 'Unknown';
-// Local-only demo assignment counts; these are not backend permissions.
-const demoAssignedUsers = plantId => {
-  try {
-    const entries=JSON.parse(localStorage.getItem('jawai-admin-demo-staff-v1') || '[]');
-    return Array.isArray(entries) ? entries.filter(entry=>entry.plant_id===plantId && entry.active!==false).length : 0;
-  } catch { return 0; }
-};
-const plantStatus = plant => !plant.machines.length ? 'Not configured' : plant.machines.every(m=>m.state==='RUNNING') ? 'All running' : plant.machines.some(m=>m.state==='RUNNING') ? 'Partially active' : 'Stopped';
+const plantStatus=plant=>!plant.machines.length?'Not configured':plant.machines.every(m=>m.state==='RUNNING')?'All running':plant.machines.some(m=>m.state==='RUNNING')?'Partially active':plant.machines.some(m=>m.state==='UNKNOWN')?'Unknown':'Stopped';
 
 function PlantArt({plant}) {
   return <div class="dash-site-art">
@@ -43,12 +33,13 @@ function Back({children,onClick}) {
 function Metric({label,v,note,icon:Icon}) {
   return <article class="dash-metric">{Icon && <span class="dash-metric-icon"><Icon size={17}/></span>}<span class="dash-metric-caption">{label}</span><strong>{v}</strong>{note && <small>{note}</small>}</article>;
 }
-function PlantCards({openPlant,compact=false,items=plants}) {
+function PlantCards({openPlant,compact=false,items}) {
+  const fleet=useFleet(),alerts=fleet.alerts;items=items||fleet.plants;
   return <section class={'dash-section dash-section-plants'+(compact?' dash-home-plant-section':'')}>
     <SectionHeading title="Client plants" icon={Factory} extra={<span class="dash-count">{items.length} SITES</span>}/>
     <div class={'dash-plant-grid dash-client-grid'+(compact?' dash-home-plant-grid':'')}>
       {items.map((plant,index)=>{
-        const assigned=demoAssignedUsers(plant.id);
+        const assigned=(fleet.users||[]).filter(u=>u.plant_id===plant.id&&u.active!==false).length;
         const active=plant.machines.filter(m=>m.state==='RUNNING').length;
         const plantAlerts=alerts.filter(a=>a.plantId===plant.id);
         return <button type="button" class="dash-plant-tile dash-client-plant-tile" key={plant.id} onClick={()=>openPlant(plant.id)} aria-label={'View '+plant.name+' for '+plant.client}>
@@ -62,7 +53,7 @@ function PlantCards({openPlant,compact=false,items=plants}) {
               <span><ShieldCheck size={12}/>{assigned} users</span>
             </div>
             <div class="dash-client-footer">
-              <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':!plant.machines.length?'not-configured':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
+              <span class={'dash-plant-state '+(plantStatus(plant)==='All running'?'running':plantStatus(plant)==='Partially active'?'partial':['Not configured','Unknown'].includes(plantStatus(plant))?'not-configured':'stopped')}><span class="dash-plant-status-dot"/>{plantStatus(plant)}</span>
               <span class="dash-client-alerts"><Bell size={12}/>{plantAlerts.length} alerts</span>
             </div>
           </div>
@@ -120,6 +111,7 @@ function PlantsDirectory({plants,openPlant,districtFilter,setDistrictFilter,mach
   </>;
 }
 function Overview({openMachine}) {
+  const {plants}=useFleet(),allMachines=fleetMachines(plants);
   return <section class="dash-section dash-machines-catalog">
     <SectionHeading title="Machine overview" icon={Activity} extra={<span class="dash-count">{allMachines.length} MACHINES</span>}/>
     <div class="dash-machine-card-grid">
@@ -148,6 +140,7 @@ function Overview({openMachine}) {
   </section>;
 }
 function Alerts({openMachine,limit=6,plantId=null,machineId=null}) {
+  const {plants,alerts}=useFleet();
   const filtered=alerts.filter(a=>(!plantId || a.plantId===plantId)&&(!machineId || a.machineId===machineId)).slice(0,limit);
   return <section class="dash-section">
     <SectionHeading title={machineId ? 'Machine alerts' : 'Latest alerts'} sub={machineId ? 'Events for selected machine' : 'Recent alerts across all plants · demo records'} icon={Bell}/>
@@ -200,10 +193,14 @@ function PerformanceGraph() {
   </section>;
 }
 function Home({plants,openPlant,onNavigate,onStatusClick}) {
+  const {alerts}=useFleet(),allMachines=fleetMachines(plants),total=allMachines.length;
+  const running=allMachines.filter(m=>m.state==='RUNNING').length,stopped=allMachines.filter(m=>m.state==='STOPPED').length,maintenance=allMachines.filter(m=>m.state==='MAINTENANCE').length,unknown=total-running-stopped-maintenance;
+  const pct=n=>total?n/total*100:0;
   const groups=[
     {name:'Running',state:'RUNNING',count:running,color:'running'},
     {name:'Stopped',state:'STOPPED',count:stopped,color:'stopped'},
-    {name:'Maintenance',state:'MAINTENANCE',count:maintenance,color:'maintenance'}
+    {name:'Maintenance',state:'MAINTENANCE',count:maintenance,color:'maintenance'},
+    ...(unknown?[{name:'Unknown',state:'UNKNOWN',count:unknown,color:'unknown'}]:[])
   ];
   return <>
     <div class="dash-kpis dash-kpis-refined">
@@ -220,8 +217,8 @@ function Home({plants,openPlant,onNavigate,onStatusClick}) {
     <section class="dash-section dash-chart-card">
       <SectionHeading title="Machine operating status" icon={Activity}/>
       <div class="dash-status-chart">
-        <div class="dash-chart-ring dash-chart-ring-animated" role="img" aria-label={running+' running, '+stopped+' stopped, '+maintenance+' maintenance out of '+total+' demo machines'}
-          style={{background:`conic-gradient(#1f9c69 0 ${running/total*100}%, #df6559 ${running/total*100}% ${(running+stopped)/total*100}%, #e5b751 ${(running+stopped)/total*100}% 100%)`}}>
+        <div class="dash-chart-ring dash-chart-ring-animated" role="img" aria-label={running+' running, '+stopped+' stopped, '+maintenance+' maintenance, '+unknown+' unknown out of '+total+' demo machines'}
+          style={{background:`conic-gradient(#1f9c69 0 ${pct(running)}%, #df6559 ${pct(running)}% ${pct(running+stopped)}%, #e5b751 ${pct(running+stopped)}% ${pct(running+stopped+maintenance)}%, #777 ${pct(running+stopped+maintenance)}% 100%)`}}>
           <div class="dash-chart-center"><strong>{total}</strong><span>Machines</span></div>
         </div>
         <div class="dash-chart-stats">
@@ -238,6 +235,7 @@ function Home({plants,openPlant,onNavigate,onStatusClick}) {
   </>;
 }
 function RunningMachines({openMachine,onBack}) {
+  const allMachines=fleetMachines(useFleet().plants),running=allMachines.filter(m=>m.state==='RUNNING').length;
   return <>
     <Back onClick={onBack}>Dashboard</Back>
     <div class="dash-directory-heading"><span>MACHINE STATUS</span><h1>Running machines</h1></div>
@@ -254,7 +252,7 @@ function RunningMachines({openMachine,onBack}) {
   </>;
 }
 function StatusDialog({state,onClose,openMachine}) {
-  const entries=allMachines.filter(m=>m.state===state);
+  const entries=fleetMachines(useFleet().plants).filter(m=>m.state===state);
   return <div class="dash-status-overlay" onClick={onClose}>
     <section class="dash-status-dialog" role="dialog" aria-modal="true" aria-label={stateLabel(state)+' machines'} onClick={e=>e.stopPropagation()}>
       <div class="dash-status-dialog-head">
@@ -276,6 +274,7 @@ function PlantPage({plant,onBack,openMachine,backLabel='All plants'}) {
     <Back onClick={onBack}>{backLabel}</Back>
     <div class="dash-page-title"><h1>{plant.name}</h1>{plant.localOnly&&<p>{plant.client} · {plant.district}{plant.location?' · '+plant.location:''}</p>}</div>
     <div class="dash-plant-detail-hero"><PlantArt plant={plant}/><div><b>{plantStatus(plant)}</b><span class="dash-mini-tag">{plant.localOnly?'Local directory':'Preview data'}</span></div></div>
+    <section class="dash-section"><SectionHeading title="Plant details" icon={Factory}/><div class="dash-detail-list">{[['Company',plant.client],['Plant code',plant.code],['Division',plant.location],['Address',plant.address],['District',plant.district],['State',plant.state],['Postal code',plant.postalCode],['Contact',plant.contact],['Phone',plant.phone],['Email',plant.email],['Capacity',plant.capacity==null||plant.capacity===''?null:plant.capacity+' t/h'],['GPS',plant.latitude!==''&&plant.latitude!=null?plant.latitude+', '+plant.longitude:null]].filter(([,v])=>v!=null&&v!=='').map(([label,v])=><DetailRow key={label} label={label} v={v}/>)}</div></section>
     <section class="dash-section"><SectionHeading title="Machine list" icon={HardDrive}/>
       {!plant.machines.length&&<p class="dash-empty">No machines configured for this plant.</p>}
       <div class="dash-machine-list">{plant.machines.map(m=><button class="dash-machine-entry" type="button" key={m.id} onClick={()=>openMachine(plant.id,m.id)}>
@@ -311,8 +310,9 @@ function MachinePage({plant,machine,onBack,onOpenCamera,openMachine}) {
         <DetailRow label="Feeder state" v={value(machine.feeder)}/>
         <DetailRow label="AI confidence" v={value(machine.aiConfidence,'%')}/>
       </div>
-      <div class="dash-machine-booking-foot"><span>Temporary demo readings · Read-only</span><ShieldCheck size={17}/></div>
+      <div class="dash-machine-booking-foot"><span>{machine.localOnly?'Registered machine · No telemetry':'Temporary demo readings · Read-only'}</span><ShieldCheck size={17}/></div>
     </div>
+    {[machine.code,machine.manufacturer,machine.model,machine.serial,machine.capacity,machine.ratedKw,machine.notes].some(v=>v!=null&&v!=='')&&<section class="dash-section"><SectionHeading title="Machine specifications" icon={HardDrive}/><div class="dash-detail-list">{[['Code',machine.code],['Manufacturer',machine.manufacturer],['Model',machine.model],['Serial',machine.serial],['Capacity',machine.capacity==null||machine.capacity===''?null:machine.capacity+' t/h'],['Motor rating',machine.ratedKw==null||machine.ratedKw===''?null:machine.ratedKw+' kW'],['Notes',machine.notes]].filter(([,v])=>v!=null&&v!=='').map(([label,v])=><DetailRow key={label} label={label} v={v}/>)}</div></section>}
     <section class="dash-section">
       <SectionHeading title="Machine reports" sub="Today’s operating summary" icon={LayoutGrid}/>
       <div class="dash-report-summaries">
@@ -348,8 +348,8 @@ function MachineCameraPage({plant,machine,onBack}) {
     </section>
   </>;
 }
-export default function AdminDashboard({view='dashboard',onRootBack,fleet=data}) {
-  const plants=fleet.plants;
+export default function AdminDashboard({view='dashboard',onRootBack,fleet=data,modalOpen=false}) {
+  const {plants,alerts}=fleet;
   const [selection,setSelection]=useState(emptyPlantSelection);
   const [districtFilter,setDistrictFilter]=useState('all');
   const [machineFilter,setMachineFilter]=useState('all');
@@ -382,6 +382,7 @@ export default function AdminDashboard({view='dashboard',onRootBack,fleet=data})
   // Keep a single native listener, and remove it when leaving this module.
   const nativeBack=useRef(null);
   nativeBack.current=()=>{
+    if(modalOpen)return;
     if (statusFilter) { setStatusFilter(null); return; }
     if (plant) { backSelection(); return; }
     if (mapInfoOpen) { setMapInfoOpen(false); return; }
@@ -406,7 +407,7 @@ export default function AdminDashboard({view='dashboard',onRootBack,fleet=data})
     plantSearch={plantSearch} setPlantSearch={setPlantSearch}
     mapInfoOpen={mapInfoOpen} setMapInfoOpen={setMapInfoOpen}/>;
   const directoryVisible=view==='plants'||(view==='dashboard'&&homePanel==='plants');
-  return <div class={'dash-root dash-v3 '+(directoryVisible?'dash-plant-directory':'')}>
+  return <FleetContext.Provider value={fleet}><div class={'dash-root dash-v3 '+(directoryVisible?'dash-plant-directory':'')}>
     {plant && machine && cameraVisible ? <MachineCameraPage plant={plant} machine={machine} onBack={backSelection}/>
       : plant && machine ? <MachinePage plant={plant} machine={machine} onBack={backSelection} onOpenCamera={()=>setSelection(current=>openSelectedCamera(plants,current))} openMachine={openMachine}/>
       : plant ? <PlantPage plant={plant} onBack={backSelection} openMachine={openMachine} backLabel={view==='alerts'?'All alerts':'All plants'}/>
@@ -417,6 +418,6 @@ export default function AdminDashboard({view='dashboard',onRootBack,fleet=data})
       : homePanel==='alerts' ? <><Back onClick={backToHome}>Dashboard</Back><Alerts openMachine={openMachine} limit={alerts.length}/></>
       : <Home plants={plants} openPlant={openPlant} onNavigate={navigateHome} onStatusClick={setStatusFilter}/>}
     {statusFilter && <StatusDialog state={statusFilter} onClose={()=>setStatusFilter(null)} openMachine={openMachine}/>}
-  </div>;
+  </div></FleetContext.Provider>;
 }
 

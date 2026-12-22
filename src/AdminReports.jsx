@@ -105,7 +105,7 @@ function PlantAlerts({alerts}){
   </section>;
 }
 
-export default function AdminReports({fleet,onRootBack}){
+export default function AdminReports({fleet,onRootBack,modalOpen=false}){
   const today=demoReportDate();
   const [period,setPeriod]=useState(()=>defaultReportPeriod(today));
   const [filters,setFilters]=useState(defaultReportFilters);
@@ -143,7 +143,7 @@ export default function AdminReports({fleet,onRootBack}){
   },[detailPlantId]);
   const nativeBack=useRef(null);
   nativeBack.current=()=>{
-    if(busy)return;
+    if(busy||modalOpen)return;
     if(expanded){setExpanded(false);return;}
     if(selectedPlant){closePlant();return;}
     onRootBack?.();

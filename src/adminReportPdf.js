@@ -31,92 +31,58 @@ export function adminReportFilename(snapshot,date=new Date()){
 
 export function buildAdminReportPdf(snapshot,date=new Date()){
   const pages=[];let ops,y;
+  const left=36,width=523,bottom=787;
   const rect=(x,top,w,h,color)=>ops.push(color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f');
+  const border=(x,top,w,h)=>ops.push('0.38 0.38 0.38 RG 0.55 w '+x+' '+(842-top-h)+' '+w+' '+h+' re S');
   const text=(x,top,value,size=10,color=INK,bold=false)=>ops.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf '+color+' rg '+x+' '+(842-top-size)+' Td ('+safe(value)+') Tj ET');
   const multi=(x,top,lines,size=9,color=INK,bold=false)=>lines.forEach((line,i)=>text(x,top+i*12,line,size,color,bold));
-  const header=first=>{
+  const header=()=>{
     ops=[];pages.push(ops);
-    rect(0,0,595,87,NAVY);rect(32,20,5,43,GOLD);
-    text(48,17,'NITHIL INNOVATIONS',10,GOLD,true);
-    text(48,33,'Jaw AI | Plant & machine report',19,WHITE,true);
-    text(48,61,'OFFLINE DEMO REPORT - NOT FACTORY DATA',9,WHITE);
-    text(36,103,'Report scope',10,MUTED,true);
-    const scope=wrapText((snapshot.periodMode?reportPeriodLabel(snapshot.periodMode)+' | ':'')+snapshot.scope+(snapshot.start&&snapshot.end?" | "+snapshot.start+" to "+snapshot.end:""),76);
-    multi(36,119,scope,10,INK,true);
-    y=119+scope.length*12+10;
-    if(snapshot.demoDate){text(36,y,'Sample snapshot: '+snapshot.demoDate+' (no historical readings)',9,MUTED);y+=15;}
-    text(36,y,'Generated: '+date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST',9,MUTED);y+=22;
-    if(first){
-      const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Sample running',s.running+' / '+s.machineCount],['Machine tonnes',production(s.production)],['Matched alerts',String(s.alertCount)]];
-      stats.forEach(([label,value],i)=>{
-        const x=36+i*132;
-        rect(x,y,125,56,LIGHT);
-        text(x+8,y+7,label,8,MUTED,true);
-        text(x+8,y+25,value,15,INK,true);
-      });y+=64;
-      text(36,y,'Production sums available machine readings; not net plant output. Missing readings excluded.',8,MUTED);y+=16;
-      if(snapshot.durations){
-        const r=snapshot.durations.runtime,d=snapshot.durations.downtime;
-        text(36,y,'Combined machine runtime: '+r.value+' ('+r.known+'/'+s.machineCount+')     Downtime: '+d.value+' ('+d.known+'/'+s.machineCount+')',9,INK,true);y+=18;
-      }
+    text(left,35,'JAW AI | PLANT & MACHINE REPORT',15,INK,true);
+    border(365,35,194,18);text(370,40,'OFFLINE DEMO REPORT - NOT FACTORY DATA',7.1,INK,true);
+    rect(left,65,width,1,INK);y=82;
+  };
+  const gridRow=(cols,cells,opts={})=>{
+    const wrapped=cells.map((cell,i)=>(Array.isArray(cell)?cell:[cell]).flatMap(value=>wrapText(value,cols[i].limit)));
+    const height=Math.max(opts.min||23,Math.max(...wrapped.map(lines=>lines.length))*12+10);
+    let x=left;
+    wrapped.forEach((lines,i)=>{
+      const fill=opts.dark?'0.19 0.19 0.19':opts.shade||((opts.label&&i===0)?LIGHT:WHITE);
+      rect(x,y,cols[i].w,height,fill);border(x,y,cols[i].w,height);
+      multi(x+6,y+5,lines,opts.size||9,opts.dark?WHITE:INK,!!(opts.bold||opts.label&&i===0||opts.firstBold&&i===0));x+=cols[i].w;
+    });y+=height;
+  };
+  const meta=[{w:100,limit:18},{w:423,limit:86}];
+  header();
+  const scopeLines=wrapText((snapshot.periodMode?reportPeriodLabel(snapshot.periodMode)+' | ':'')+snapshot.scope,82);
+  for(let i=0;i<scopeLines.length;i+=36){if(y+Math.min(36,scopeLines.length-i)*12+10>bottom)header();gridRow(meta,[i?'Scope (continued)':'Report scope',scopeLines.slice(i,i+36)],{label:true,size:8.5});}
+  const metadata=[['Date range',snapshot.start&&snapshot.end?snapshot.start+' to '+snapshot.end:'-'],['Sample snapshot',snapshot.demoDate?snapshot.demoDate+' (no historical readings)':'-'],['Generated',date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST']];
+  for(const row of metadata){if(y+35>bottom)header();gridRow(meta,row,{label:true});}
+  if(y+110>bottom)header();y+=17;
+  const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Sample running',s.running+' / '+s.machineCount],['Machine tonnes',production(s.production)],['Matched alerts',String(s.alertCount)]];
+  stats.forEach(([label,value],i)=>{const x=left+i*130.75;rect(x,y,130.75,48,LIGHT);border(x,y,130.75,48);text(x+8,y+7,label,9,INK,true);text(x+8,y+24,value,15,INK,true);});y+=48;
+  gridRow([{w:523,limit:112}],['Production sums available machine readings; not net plant output. Missing readings excluded.'],{size:8});
+  if(snapshot.durations){const r=snapshot.durations.runtime,d=snapshot.durations.downtime;gridRow([{w:523,limit:100}],['Combined machine runtime: '+r.value+' ('+r.known+'/'+s.machineCount+')    |    Downtime: '+d.value+' ('+d.known+'/'+s.machineCount+')'],{size:9,bold:true});}
+  const table=(title,cols,rows,dark=false,firstBold=false)=>{
+    const start=(continued=false)=>{if(y+65>bottom)header();y+=15;text(left,y,title+(continued?' (continued)':''),12,INK,true);y+=19;gridRow(cols,cols.map(c=>c.label),{dark,shade:LIGHT,bold:true,size:8.8});};
+    start();for(const row of rows){
+      const height=Math.max(23,Math.max(...row.map((v,i)=>(Array.isArray(v)?v:[v]).flatMap(t=>wrapText(t,cols[i].limit)).length))*12+10);
+      if(y+height>bottom){header();start(true);}gridRow(cols,row,{firstBold});
     }
   };
-  const columns=[
-    {label:'Plant / client',w:112,limit:22},
-    {label:'Machine / type',w:133,limit:25},
-    {label:'Status',w:76,limit:14},
-    {label:'Run / down',w:65,limit:12},
-    {label:'Production',w:76,limit:13},
-    {label:'Alerts',w:61,limit:9},
+  const machineCols=[
+    {label:'Plant / client',w:112,limit:22},{label:'Machine / type',w:133,limit:25},{label:'Status',w:76,limit:14},
+    {label:'Run / down',w:65,limit:12},{label:'Production',w:76,limit:13},{label:'Alerts',w:61,limit:9}
   ];
-  let at=36;columns.forEach(c=>{c.x=at;at+=c.w;});
-  const tableHead=()=>{
-    rect(36,y,523,21,NAVY);
-    columns.forEach(c=>text(c.x+6,y+5,c.label,8,WHITE,true));
-    y+=21;
-  };
-  const bodyRow=(cells,index)=>{
-    const wrapped=cells.map((cell,i)=>cell.flatMap(value=>wrapText(value,columns[i].limit)));
-    const height=Math.max(36,Math.max(...wrapped.map(lines=>lines.length))*12+12);
-    if(y+height>787){header(false);text(36,y,'Filtered machine details (continued)',12,NAVY,true);y+=19;tableHead();}
-    rect(36,y,523,height,index%2?LIGHT:WHITE);
-    wrapped.forEach((lines,i)=>multi(columns[i].x+6,y+5,lines,9,i===2?NAVY:INK,i===2));
-    rect(36,y+height-1,523,1,BORDER);y+=height;
-  };
-  header(true);
-  text(36,y,'Filtered machine details',12,NAVY,true);y+=19;tableHead();
-  if(!snapshot.rows.length){text(42,y+8,'No records match this selection.',10,MUTED);y+=27;}
-  snapshot.rows.forEach((row,i)=>bodyRow([
-    [row.plantName,row.client],[row.machineName,row.type],[format(row.state)],
-    [format(row.runtime),format(row.downtime)],[production(row.production)],[String(row.alerts)],
-  ],i));
-  if(snapshot.plantGrouped&&snapshot.groups.length){
-    if(y+35+snapshot.groups.length*25>787){header(false);}
-    y+=14;text(36,y,'Plant summary',12,NAVY,true);y+=20;
-    for(const group of snapshot.groups){
-      if(y+26>787){header(false);text(36,y,'Plant summary (continued)',12,NAVY,true);y+=20;}
-      rect(36,y,523,23,LIGHT);
-      text(43,y+6,plain(group.name+' | '+group.client).slice(0,44),9,INK,true);
-      text(295,y+6,group.summary.running+'/'+group.summary.machineCount+' running',8,MUTED);
-      text(393,y+6,production(group.summary.production),9,INK,true);
-      text(500,y+6,group.summary.alertCount+' alerts',8,MUTED);y+=27;
-    }
-  }
-  // Alert records are drawn from the same plant/machine/date selection as the summary.
-  if(snapshot.alerts?.length){
-    if(y+60>787)header(false);
-    y+=14;text(36,y,'Filtered alerts',12,NAVY,true);y+=18;
-    for(const alert of snapshot.alerts){
-      const lines=wrapText(alert.text,94);
-      const meta=wrapText([alert.plantName,alert.machineName,alert.time,alert.severity].join(' | '),100);
-      const height=12*(lines.length+meta.length)+14;
-      if(y+height>787){header(false);text(36,y,'Filtered alerts (continued)',12,NAVY,true);y+=19;}
-      rect(36,y,523,height,LIGHT);
-      multi(43,y+4,lines,9,INK,true);
-      multi(43,y+5+12*lines.length,meta,8,MUTED);y+=height+3;
-    }
-  }
-  pages.forEach((page,i)=>{ops=page;rect(36,804,523,1,BORDER);text(36,812,'Source: illustrative offline demo data only. Not actual factory production.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});
+  table('Filtered machine details',machineCols,snapshot.rows.map(row=>[[row.plantName,row.client],[row.machineName,row.type],format(row.state),[format(row.runtime),format(row.downtime)],production(row.production),String(row.alerts)]),true);
+  if(!snapshot.rows.length){text(left+6,y+5,'No records match this selection.',9,MUTED);y+=24;}
+  if(snapshot.groups.length)table('Plant summary',[
+    {label:'Plant / client',w:226,limit:44},{label:'Status',w:95,limit:18},{label:'Production',w:130,limit:25},{label:'Alerts',w:72,limit:14}
+  ],snapshot.groups.map(g=>[g.name+' | '+g.client,g.summary.running+'/'+g.summary.machineCount+' running',production(g.summary.production),g.summary.alertCount+' alerts']),false,true);
+  if(snapshot.alerts?.length)table('Filtered alerts',[
+    {label:'Alert description',w:218,limit:43},{label:'Machine & details',w:182,limit:35},{label:'Time',w:51,limit:10},{label:'Category',w:72,limit:14}
+  ],snapshot.alerts.map(a=>[a.text,a.plantName+' | '+a.machineName,a.time,a.severity]),false,true);
+  pages.forEach((page,i)=>{ops=page;rect(left,804,width,.5,INK);text(left,812,'Source: illustrative offline demo data only. Not actual factory production.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});
   const font=name=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+name+' >>';
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids ['+pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')+'] /Count '+pages.length+' >>',font('Helvetica'),font('Helvetica-Bold')];
   for(const [i,page] of pages.entries()){

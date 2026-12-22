@@ -1105,3 +1105,8 @@
 }
 .dash-v3 .dash-plant-state.not-configured{background:var(--admin-bg);color:var(--admin-muted);border:1px solid var(--admin-border);}
 .dash-v3 .dash-plant-state.not-configured .dash-plant-status-dot{background:var(--admin-muted);}
+.dash-v3 .dash-metric-icon,.dash-v3 .dash-metric-icon svg{color:#ffc212!important;}
+.dash-v3 .dash-chart-dot.unknown{background:#777;}
+:root[data-theme="dark"] .admin-root .dash-root{--d-bg:#000;--d-surface:#080808;--d-ink:#f5f5f5;--d-muted:#b0b0b0;--d-border:#262626;}
+:root[data-theme="dark"] .admin-root .dash-root :is(.dash-section,.dash-metric,.dash-kpi-action,.dash-plant-tile,.dash-machine-entry,.dash-machine-booking,.dash-status-dialog,.dash-plant-filters){background:#080808!important;}
+:root[data-theme="dark"] .admin-root .dash-root :is(.dash-plant-search,.dash-plant-filter-fields select,.dash-client-metrics,.dash-overview-plant,.dash-machine-camera-preview,.dash-graph-frame){background:#000!important;}

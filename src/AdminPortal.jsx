@@ -1,8 +1,11 @@
 import { Component } from 'preact';
 import AdminCreation from './AdminCreation';
-import { DEMO_PLANTS_KEY, DEMO_USERS_KEY, readDemoRecords, saveDemoRecords, newDemoPlant, newDemoUser, mergeDemoFleet } from './adminDemoRecords.js';
+import AdminManagement,{ApprovalPopup,ProfilePopup} from './AdminManagement';
+import {emptyWorkspace,loadWorkspace,saveWorkspace,workspaceFleet,submitRequest,decideRequest,savePlant,saveMachine,deleteRecord,saveProfile} from './adminWorkspace.js';
+import {Capacitor} from '@capacitor/core';
+import {App as NativeApp} from '@capacitor/app';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X, ClipboardCheck, HardDrive, Pencil } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
 import AdminReports from './AdminReports';
@@ -35,12 +38,6 @@ const MENU = [
 const fmt = (v, suffix = '') => v == null || v === '' ? '—' : String(v) + suffix;
 const DEMO_MODE = import.meta.env.MODE === 'admin-demo';
 const siteOnline = () => DEMO_MODE ? false : (status.cloudMode ? status.siteOnline === true : Boolean(status.online?.plc));
-const demoReadUsers = () => readDemoRecords(localStorage,DEMO_USERS_KEY);
-const demoSaveUsers = items => saveDemoRecords(localStorage,DEMO_USERS_KEY,items);
-const demoReadPlants = () => {
-  try { return readDemoRecords(localStorage,DEMO_PLANTS_KEY); }
-  catch { return []; }
-};
 const demoUserSeed = { username: 'demo', role: 'admin', plant_id: 'plant-001', active: true, managed: false };
 
 const plantLabel = (plant) => plant?.name || machine.plant || 'Plant 1';
@@ -117,8 +114,8 @@ function PlantsPanel({ plants, loading, error, onReload, selectedPlant, setSelec
     <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : DEMO_MODE ? 'Plant 1 and its machine are sample entries. Plant 2 and Plant 3 are placeholders for future onboarding.' : 'Current AWS receiver supports Plant 1 only. Plant 2/3 need secure per-plant backend onboarding.'}</p></div>
   </>;
 }
-function ReportsPanel({ plant, fleet=adminDemoData, onRootBack }) {
-  if (DEMO_MODE) return <AdminReports fleet={fleet} onRootBack={onRootBack}/>;
+function ReportsPanel({ plant, fleet=adminDemoData, onRootBack, modalOpen }) {
+  if (DEMO_MODE) return <AdminReports fleet={fleet} onRootBack={onRootBack} modalOpen={modalOpen}/>;
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>{DEMO_MODE ? 'Illustrative metrics, not actual production' : 'Available live operational summary'}</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
     <div class="admin-stat-grid">
@@ -130,7 +127,7 @@ function ReportsPanel({ plant, fleet=adminDemoData, onRootBack }) {
     <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><ChartColumn size={21}/></div><div class="admin-empty"><ChartColumn size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
   </>;
 }
-function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user, createRequest = 0, fleet=adminDemoData, onAddUser }) {
+function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user, createRequest = 0, fleet=adminDemoData, onAddUser, onManage }) {
   const [expanded,setExpanded] = useState(false);
   useEffect(()=>{ if (createRequest > 0) setExpanded(true); },[createRequest]);
   const [name,setName] = useState('');
@@ -153,11 +150,9 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
     <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>{DEMO_MODE ? 'Local demo · employee creation and user details' : 'Server-authorized employee account management'}</p></div><ShieldCheck size={23}/></div>
     <section class="admin-panel admin-appearance-panel">
       <div class="admin-panel-heading"><div><h3>Appearance</h3><p>Choose how the admin application looks</p></div><Sun size={19}/></div>
-      <div class="admin-theme-options" role="group" aria-label="Application appearance">
-        <button type="button" class={theme === 'light' ? 'selected' : ''} aria-pressed={theme === 'light'} onClick={()=>selectTheme('light')}><Sun size={19}/><span>Light mode</span></button>
-        <button type="button" class={theme === 'dark' ? 'selected' : ''} aria-pressed={theme === 'dark'} onClick={()=>selectTheme('dark')}><Moon size={19}/><span>Dark mode</span></button>
-      </div>
+      <button type="button" class="admin-theme-single" onClick={()=>selectTheme(theme==='dark'?'light':'dark')} aria-label={theme==='dark'?'Switch to light mode':'Switch to dark mode'}><span>{theme==='dark'?<Moon size={21}/>:<Sun size={21}/>}<b>{theme==='dark'?'Dark mode':'Light mode'}</b></span><span class={'admin-theme-switch '+(theme==='dark'?'on':'')} aria-hidden="true"><i/></span></button>
     </section>
+    {onManage&&<section class="admin-panel admin-manage-shortcut"><button type="button" onClick={onManage}><Pencil size={21}/><span><b>Edit plant & machine</b><small>Manage details and delete records</small></span><ChevronRight size={19}/></button></section>}
     <section class="admin-panel">
       <div class="admin-panel-heading"><div><h3>Employee & admin accounts</h3><p>{DEMO_MODE ? 'Preview employee records, roles and active status' : 'Only server-authorized admins can manage accounts'}</p></div><button class="admin-action" type="button" onClick={()=>onAddUser?onAddUser():setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
       {expanded && !onAddUser && <form class="admin-user-form" onSubmit={submit}>
@@ -184,10 +179,17 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
   const [quickOpen,setQuickOpen] = useState(false);
   const [createRequest,setCreateRequest] = useState(0);
   const [returnPage,setReturnPage] = useState('dashboard');
-  const [localPlants,setLocalPlants] = useState(()=>demo?demoReadPlants():[]);
-  const fleet = demo?mergeDemoFleet(adminDemoData,localPlants):adminDemoData;
+  const [workspace,setWorkspace]=useState(()=>{if(!demo)return emptyWorkspace();try{return loadWorkspace(localStorage);}catch{return null;}});
+  const state=workspace||emptyWorkspace();
+  const fleet=demo?workspaceFleet(adminDemoData,state):adminDemoData;
+  const [modal,setModal]=useState('');
   const mainRef=useRef(null);
-  const changePage = id => { setActive(id); setQuickOpen(false); };
+  const commit=fn=>{
+    if(!demo||!workspace)throw Error('Local workspace is unavailable. Existing records were not overwritten.');
+    const current=loadWorkspace(localStorage),next=fn(current);
+    saveWorkspace(localStorage,next);setWorkspace(next);
+  };
+  const changePage = id => { setActive(id); setQuickOpen(false);setModal(''); };
   const startCreation = kind => {
     if (!demo) {
       if (kind==='user') {setCreateRequest(v=>v+1);changePage('settings');}
@@ -198,17 +200,11 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
   };
   const startAddUser = () => startCreation('user');
   const startAddPlant = () => startCreation('plant');
-  useEffect(()=>{if(active.startsWith('create-')&&mainRef.current)mainRef.current.scrollTop=0;},[active]);
-  const createPlant = async values => {
-    if(!demo)throw new Error('Plant creation requires backend onboarding.');
-    const items=readDemoRecords(localStorage,DEMO_PLANTS_KEY);
-    const current=mergeDemoFleet(adminDemoData,items);
-    const id='local-plant-'+crypto.randomUUID();
-    const plant=newDemoPlant(values,current.plants,id);
-    const next=[...items,plant];
-    saveDemoRecords(localStorage,DEMO_PLANTS_KEY,next);
-    setLocalPlants(next);
-  };
+  const startAddMachine = () => startCreation('machine');
+  useEffect(()=>{if((active.startsWith('create-')||active==='manage')&&mainRef.current)mainRef.current.scrollTop=0;},[active]);
+  const modalRef=useRef('');modalRef.current=modal;
+  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false,handle;NativeApp.addListener('backButton',()=>{if(modalRef.current)setModal('');}).then(h=>disposed?h.remove():handle=h).catch(()=>{});return()=>{disposed=true;handle?.remove();};},[]);
+  const createRecord=async(kind,values)=>commit(current=>kind==='machine'?saveMachine(adminDemoData,current,values):submitRequest(adminDemoData,current,kind,values));
   const [selectedPlant,setSelectedPlant] = useState(null);
   const [selectedMachine,setSelectedMachine] = useState(null);
   const [users,setUsers] = useState([]);
@@ -221,7 +217,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
   const loadUsers = async () => {
     setLoading(true); setUserError('');
     try {
-      if (demo) { setUsers([demoUserSeed, ...demoReadUsers()]); }
+      if (demo) { setUsers([demoUserSeed, ...state.users]); }
       else { const result = await adminListUsers(); setUsers(result.users || []); }
     } catch (e) { setUserError(e.message); } finally { setLoading(false); }
   };
@@ -233,15 +229,12 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     } catch (e) { setPlantError(e.message); } finally { setLoadingPlants(false); }
   };
   useEffect(()=>{loadUsers();loadPlants();},[]);
-  useEffect(()=>{if(demo)loadPlants();},[localPlants]);
+  
   const createUser = async values => {
     setBusy(true);
     try {
-      if (demo) {
-        const items = demoReadUsers();
-        const entry = newDemoUser(values,items,fleet.plants);
-        demoSaveUsers([...items,entry]);
-      } else await adminCreateUser(values);
+      if (demo) await createRecord('user',values);
+      else await adminCreateUser(values);
       await loadUsers();
     } finally { setBusy(false); }
   };
@@ -249,7 +242,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     setBusy(true); setUserError('');
     try {
       if (demo) {
-        demoSaveUsers(demoReadUsers().map(x => x.username === username ? {...x,active:activeValue} : x));
+        commit(current=>{const entry=current.users.find(x=>x.username===username);if(activeValue&&!workspaceFleet(adminDemoData,current).plants.some(p=>p.id===entry?.plant_id))throw Error('This user has no approved plant.');return {...current,users:current.users.map(x=>x.username===username?{...x,active:activeValue}:x)};});
       } else await adminSetUserActive(username,activeValue);
       await loadUsers();
     } catch (e) { setUserError(e.message); } finally { setBusy(false); }
@@ -260,18 +253,20 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>ADMIN CONSOLE</span></div>
       <p class="admin-menu-label">WORKSPACE</p>
       <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
-      {demo&&<nav class="admin-menu" aria-label="Create records"><button type="button" class={active==='create-user'?'selected':''} onClick={startAddUser}><UsersRound size={19}/><span>Create user</span></button><button type="button" class={active==='create-plant'?'selected':''} onClick={startAddPlant}><Factory size={19}/><span>Create plant</span></button></nav>}
-      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
+      {demo&&<nav class="admin-menu" aria-label="Create records"><button type="button" class={active==='create-user'?'selected':''} onClick={startAddUser}><UsersRound size={19}/><span>Create user</span></button><button type="button" class={active==='create-plant'?'selected':''} onClick={startAddPlant}><Factory size={19}/><span>Create plant</span></button><button type="button" class={active==='create-machine'?'selected':''} onClick={startAddMachine}><HardDrive size={19}/><span>Create machine</span></button></nav>}
+      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span><CircleUserRound size={28}/><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span>{demo&&<button type="button" class="admin-header-action admin-approval-trigger" aria-label={'Approvals'+(state.requests.length?', '+state.requests.length+' pending':'')} onClick={()=>{setQuickOpen(false);setModal('approvals');}}><ClipboardCheck size={25}/>{state.requests.length>0&&<span>{state.requests.length}</span>}</button>}<button type="button" class="admin-header-action" aria-label="My profile" onClick={()=>{setQuickOpen(false);setModal('profile');}}><CircleUserRound size={27}/></button></div></header>
       <main class="admin-main" ref={mainRef}>
-        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" fleet={fleet}/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" fleet={fleet} view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='reports'&&<ReportsPanel plant={selectedPlant} fleet={fleet} onRootBack={()=>changePage('dashboard')}/>}
-        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" fleet={fleet} view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest} fleet={fleet} onAddUser={demo?startAddUser:undefined}/>}
-        {demo&&active.startsWith('create-')&&<AdminCreation key={active} kind={active==='create-plant'?'plant':'user'} plants={fleet.plants} onCreate={active==='create-plant'?createPlant:createUser} onBack={()=>changePage(returnPage)} onView={()=>changePage(active==='create-plant'?'plants':'settings')}/>}
+        {demo&&!workspace&&<p class="admin-error" role="alert">Saved local workspace could not be read. No records will be overwritten.</p>}
+        {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" fleet={fleet} modalOpen={!!modal}/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" fleet={fleet} modalOpen={!!modal} view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='reports'&&<ReportsPanel plant={selectedPlant} fleet={fleet} modalOpen={!!modal} onRootBack={()=>changePage('dashboard')}/>}
+        {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" fleet={fleet} modalOpen={!!modal} view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='settings'&&<SettingsPanel users={demo?[{...demoUserSeed,plant_id:fleet.plants[0]?.id||"—"},...state.users]:users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest} fleet={fleet} onAddUser={demo?startAddUser:undefined} onManage={demo?()=>changePage('manage'):undefined}/>}
+        {demo&&active.startsWith('create-')&&<AdminCreation key={active} kind={active.slice(7)} plants={fleet.plants} onCreate={values=>createRecord(active.slice(7),values)} onBack={()=>changePage(returnPage)} onView={()=>changePage('plants')} onApprovals={()=>setModal('approvals')} modalOpen={!!modal}/>}
+        {demo&&active==='manage'&&<AdminManagement plants={fleet.plants} onSavePlant={(id,v)=>commit(current=>savePlant(adminDemoData,current,id,v))} onSaveMachine={(v,id)=>commit(current=>saveMachine(adminDemoData,current,v,id))} onDelete={(kind,id,pid)=>commit(current=>deleteRecord(adminDemoData,current,kind,id,pid))} onBack={()=>changePage('settings')} modalOpen={!!modal}/>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
       </main>
     </div>
@@ -279,14 +274,17 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
         <button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>
         <button type="button" disabled={!demo} title={!demo?'Backend onboarding required':undefined} onClick={startAddPlant}><Factory size={17}/> Create plant</button>
+        <button type="button" disabled={!demo} onClick={startAddMachine}><HardDrive size={17}/> Create machine</button>
       </div>}
-      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'||active.startsWith('create-')?0:1}}>
+      <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'||active==='manage'||active.startsWith('create-')?0:1}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
         {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
         <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
         {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
+    {modal==='approvals'&&demo&&<ApprovalPopup state={state} plants={fleet.plants} onDecide={(id,accept)=>commit(current=>decideRequest(adminDemoData,current,id,accept))} onClose={()=>setModal('')}/>}
+    {modal==='profile'&&<ProfilePopup profile={state.profile||emptyWorkspace().profile} user={user} demo={demo} onSave={values=>commit(current=>saveProfile(current,values))} onLogout={onLogout} onClose={()=>setModal('')}/>}
   </div>;
 }
 
