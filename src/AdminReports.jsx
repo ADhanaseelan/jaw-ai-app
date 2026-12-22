@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, ChartColumn, Download, Share2, SlidersHorizontal, Factory, HardDrive, Clock3, Bell, ChevronRight } from 'lucide-preact';
-import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange, defaultReportPeriod, reportPeriodRange, plantDetailFilters } from './adminReportFilters.js';
+import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange, defaultReportPeriod, reportPeriodRange, plantDetailFilters, selectedReportOptionKeys, toggleReportOptionKeys } from './adminReportFilters.js';
 import { downloadAdminReport, shareAdminReport } from './adminReportExport.js';
 import './admin-reports.css';
 
@@ -41,17 +41,46 @@ function PlantReportGroup({group,onOpen,disabled}){
     </div>
   </button>;
 }
-function PlantSelect({filters,options,onChange,label='Plant'}){
-  return <label>{label}<select aria-label={label} value={filters.plant} onChange={e=>onChange('plant',e.currentTarget.value)}>
-    <option value="all">All plants</option>{options.plants.map(item=><option key={item.key} value={item.key}>{item.label}</option>)}
-  </select></label>;
+function ReportCheck({label,checked,partial=false,onChange,disabled=false}){
+  return <label class="admin-report-check-row">
+    <input type="checkbox" checked={checked} disabled={disabled}
+      ref={input=>{if(input)input.indeterminate=partial;}}
+      onChange={e=>onChange(e.currentTarget.checked)}/>
+    <span>{label}</span>
+  </label>;
+}
+function ReportChecklist({label,noun,items,types=[],selection,onChange}){
+  const keys=selectedReportOptionKeys(items,selection);
+  const picked=new Set(keys);
+  const all=items.length>0&&keys.length===items.length;
+  const toggle=(ids,checked)=>onChange(toggleReportOptionKeys(items,selection,ids,checked));
+  return <div class="admin-report-checklist" role="group" aria-label={label+' selection'}>
+    <div class="admin-report-check-heading"><strong>{label}</strong><span>{keys.length}/{items.length} selected</span></div>
+    <div class="admin-report-check-panel">
+      <div class="admin-report-check-all">
+        <ReportCheck label={'All '+noun} checked={all} partial={!all&&keys.length>0} disabled={!items.length} onChange={checked=>onChange(checked?'all':[])}/>
+      </div>
+      <div class="admin-report-check-items">
+        {items.length?items.map(item=><ReportCheck key={item.key} label={item.label} checked={picked.has(item.key)} onChange={checked=>toggle([item.key],checked)}/>):<p class="admin-muted">No matching {noun}.</p>}
+      </div>
+      {!!types.length&&<details class="admin-report-type-checks">
+        <summary>Select by machine type</summary>
+        <div class="admin-report-check-items">
+          {types.map(type=>{
+            const ids=items.filter(item=>item.typeKey===type.key).map(item=>item.key);
+            const count=ids.filter(id=>picked.has(id)).length;
+            return <ReportCheck key={type.key} label={type.label} checked={ids.length>0&&count===ids.length} partial={count>0&&count<ids.length} disabled={!ids.length} onChange={checked=>toggle(ids,checked)}/>;
+          })}
+        </div>
+      </details>}
+    </div>
+  </div>;
+}
+function PlantSelect({filters,options,onChange}){
+  return <ReportChecklist label="Plants" noun="plants" items={options.plants} selection={filters.plant} onChange={value=>onChange('plant',value)}/>;
 }
 function MachineSelect({filters,options,onChange,includeTypes=true}){
-  return <label>{includeTypes?'Machine / type':'Machine'}<select aria-label="Machine report filter" value={filters.machine} onChange={e=>onChange('machine',e.currentTarget.value)}>
-    <option value="all">All machines</option>
-    {includeTypes&&options.types.length>0&&<optgroup label="Machine types">{options.types.map(item=><option value={item.key} key={item.key}>{item.label}</option>)}</optgroup>}
-    {options.machines.length>0&&<optgroup label="Individual machines">{options.machines.map(item=><option value={item.key} key={item.key}>{item.label}</option>)}</optgroup>}
-  </select></label>;
+  return <ReportChecklist label="Machines" noun="machines" items={options.machines} types={includeTypes?options.types:[]} selection={filters.machine} onChange={value=>onChange('machine',value)}/>;
 }
 function PeriodFilter({period,today,onChange}){
   return <>
@@ -95,7 +124,7 @@ export default function AdminReports({fleet,onRootBack}){
   const options=reportFilterOptions(fleet,effectiveFilters);
   const snapshot=makeAdminReportSnapshot(data,effectiveFilters,fleet);
   const summary=snapshot.summary;
-  const change=(field,value)=>{setFilters(current=>updateReportFilters(current,field,value));setNotice(null);};
+  const change=(field,value)=>{setFilters(current=>updateReportFilters(current,field,value,fleet));setNotice(null);};
   const changePeriod=(field,value)=>{setPeriod(current=>({...current,[field]:value}));setNotice(null);};
   const changeMachine=(_,value)=>{setDetailMachine(value);setNotice(null);};
   const reset=()=>{if(selectedPlant)setDetailMachine('all');else setFilters(defaultReportFilters());setPeriod(defaultReportPeriod(today));setNotice(null);};
@@ -157,7 +186,7 @@ export default function AdminReports({fleet,onRootBack}){
       <fieldset disabled={!!busy} class="admin-report-filter-fields">
         <PeriodFilter period={period} today={today} onChange={changePeriod}/>
         {!range&&<p class="admin-error" role="alert">Choose a valid date or date range up to today.</p>}
-        {selectedPlant?<div class="admin-report-selects"><MachineSelect filters={effectiveFilters} options={options} onChange={changeMachine}/></div>:<>
+        {selectedPlant?<div class="admin-report-scope-checklists"><MachineSelect filters={effectiveFilters} options={options} onChange={changeMachine}/></div>:<>
           <div class="admin-report-field-label">Report scope</div>
           <div class="admin-report-tabs" role="group" aria-label="Report filter mode">
             {[[ 'plant','Plant-wise'],['machine','Machine-wise'],['custom','Custom']].map(([key,label])=><button key={key} type="button" class={filters.mode===key?'selected':''} aria-pressed={filters.mode===key} onClick={()=>change('mode',key)}>{label}</button>)}
@@ -166,7 +195,7 @@ export default function AdminReports({fleet,onRootBack}){
             <button type="button" class={filters.order==='plant-first'?'selected':''} aria-pressed={filters.order==='plant-first'} onClick={()=>change('order','plant-first')}>Plant → Machine</button>
             <button type="button" class={filters.order==='machine-first'?'selected':''} aria-pressed={filters.order==='machine-first'} onClick={()=>change('order','machine-first')}>Machine → Plant</button>
           </div>}
-          <div class={'admin-report-selects'+(filters.mode==='custom'?' custom':'')}>
+          <div class={'admin-report-scope-checklists'+(filters.mode==='custom'?' custom':'')}>
             {filters.mode==='plant'?<PlantSelect filters={filters} options={options} onChange={change}/>
               :filters.mode==='machine'?<MachineSelect filters={filters} options={options} onChange={change}/>
               :filters.order==='plant-first'?<><PlantSelect filters={filters} options={options} onChange={change}/><MachineSelect filters={filters} options={options} onChange={change} includeTypes={false}/></>

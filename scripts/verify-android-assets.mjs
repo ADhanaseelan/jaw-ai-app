@@ -24,7 +24,7 @@ async function verify() {
   }
   const javascript = files.filter(file => file.endsWith('.js'));
   const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
-  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production', 'Plant-wise', 'Machine-wise', 'Download PDF', 'Share PDF', 'Day-wise', 'Month-wise', 'View plant report', 'All reports', 'Combined machine runtime']) {
+  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production', 'Plant-wise', 'Machine-wise', 'Download PDF', 'Share PDF', 'Day-wise', 'Month-wise', 'View plant report', 'All reports', 'Combined machine runtime', 'Select by machine type', 'selection', 'selected']) {
     if (!content.includes(label)) {
       throw new Error(`The web build is missing the expected Admin UI (${label}). Pull the latest demo branch and rebuild.`);
     }

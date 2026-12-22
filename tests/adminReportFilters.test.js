@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {temporaryDashboardData as data} from '../src/adminTemporaryData.js';
-import {defaultReportFilters, updateReportFilters, makeAdminReportSnapshot, reportFilterOptions, machineTypeKey, machineUnitKey, demoReportDate, demoReportForRange, reportMachineProductionLabel, defaultReportPeriod, reportPeriodRange, plantDetailFilters} from '../src/adminReportFilters.js';
+import {defaultReportFilters, updateReportFilters, makeAdminReportSnapshot, reportFilterOptions, machineTypeKey, machineUnitKey, demoReportDate, demoReportForRange, reportMachineProductionLabel, defaultReportPeriod, reportPeriodRange, plantDetailFilters, selectedReportOptionKeys, toggleReportOptionKeys} from '../src/adminReportFilters.js';
 import {buildAdminReportPdf,adminReportFilename} from '../src/adminReportPdf.js';
 
 const select=(filters,...entries)=>entries.reduce((state,[field,value])=>updateReportFilters(state,field,value),filters);
@@ -159,4 +159,76 @@ test('past-month plant report retains plant scope but fabricates no historical m
   assert.equal(s.summary.production,null);
   assert.equal(s.durations.runtime.value,'—');
   assert.equal(scoped.demoDate,null);
+});
+
+test('multi-plant selection filters and exports only the selected plants',()=>{
+  const f=updateReportFilters(initial(),'plant',['plant-001','plant-003'],data);
+  const s=makeAdminReportSnapshot(data,f);
+  assert.deepEqual(s.groups.map(g=>g.id),['plant-001','plant-003']);
+  assert.equal(s.summary.machineCount,4);
+  assert.equal(s.summary.production,1050);
+  assert.equal(s.alerts.length,4);
+  const pdf=buildAdminReportPdf(s);
+  assert.match(pdf,/Kannan Blue Metals/);
+  assert.match(pdf,/PITHAL Machines/);
+  assert.ok(!pdf.includes('NESANS')&&!pdf.includes('RMX'));
+});
+test('multi-machine selection combines units and types without duplicate rows or alerts',()=>{
+  const a=machineUnitKey('plant-001','p1-crusher'),b=machineUnitKey('plant-004','p4-screen');
+  const f={...initial(),mode:'machine',machine:[a,b,a,machineTypeKey('Primary crusher')]};
+  const s=makeAdminReportSnapshot(data,f);
+  assert.deepEqual(s.rows.map(r=>r.machineId),['p1-crusher','p4-screen']);
+  assert.equal(s.summary.production,1300);
+  assert.equal(s.alerts.length,2);
+  const pdf=buildAdminReportPdf(s);
+  assert.match(pdf,/Jaw Crusher 01/);
+  assert.match(pdf,/Vibrating Screen 02/);
+  assert.ok(!pdf.includes('Cone Crusher 01')&&!pdf.includes('Feeder throughput adjustment'));
+});
+test('checkbox toggle supports select all, clear, and type groups with unique units',()=>{
+  const choices=reportFilterOptions(data,{...initial(),mode:'machine'}).machines;
+  const material=choices.filter(m=>m.typeKey===machineTypeKey('Material transport')).map(m=>m.key);
+  assert.equal(selectedReportOptionKeys(choices,'all').length,8);
+  assert.deepEqual(selectedReportOptionKeys(choices,[]),[]);
+  const picked=toggleReportOptionKeys(choices,[],material,true);
+  assert.deepEqual(picked,material);
+  assert.deepEqual(toggleReportOptionKeys(choices,picked,[material[0]],false),[material[1]]);
+  assert.deepEqual(toggleReportOptionKeys(choices,picked,material,false),[]);
+  assert.deepEqual(toggleReportOptionKeys(choices,[],['not-a-machine'],true),[]);
+  assert.equal(toggleReportOptionKeys(choices,'all',[material[0]],false).length,7);
+});
+test('custom multi-plant to machine scope is an intersection and prunes incompatible children',()=>{
+  const a=machineUnitKey('plant-001','p1-crusher'),b=machineUnitKey('plant-002','p2-screen'),c=machineUnitKey('plant-003','p3-washer');
+  let f={...initial(),mode:'custom',plant:['plant-001','plant-002'],machine:[a,b,c]};
+  assert.deepEqual(makeAdminReportSnapshot(data,f).rows.map(r=>r.machineId),['p1-crusher','p2-screen']);
+  f=updateReportFilters(f,'plant',['plant-002','plant-004'],data);
+  assert.deepEqual(f.machine,[b]);
+  assert.deepEqual(makeAdminReportSnapshot(data,f).rows.map(r=>r.machineId),['p2-screen']);
+  f=updateReportFilters(f,'plant',['plant-004'],data);
+  assert.deepEqual(f.machine,[]);
+  assert.equal(makeAdminReportSnapshot(data,f).rows.length,0);
+});
+test('custom machine-to-plant multi-select retains compatible plants and clears empty selection',()=>{
+  const a=machineUnitKey('plant-001','p1-crusher'),b=machineUnitKey('plant-002','p2-screen');
+  let f={...initial(),mode:'custom',order:'machine-first',machine:[a,b],plant:['plant-001','plant-002']};
+  assert.equal(makeAdminReportSnapshot(data,f).rows.length,2);
+  f=updateReportFilters(f,'machine',[b],data);
+  assert.deepEqual(f.plant,['plant-002']);
+  f=updateReportFilters(f,'machine',[],data);
+  assert.deepEqual(f.plant,[]);
+  assert.equal(makeAdminReportSnapshot(data,f).rows.length,0);
+});
+test('plant detail multi-machine filter never crosses plant boundary',()=>{
+  const a=machineUnitKey('plant-001','p1-crusher'),b=machineUnitKey('plant-001','p1-feeder'),c=machineUnitKey('plant-002','p2-screen');
+  const s=makeAdminReportSnapshot(data,plantDetailFilters('plant-001',[a,b,c]));
+  assert.deepEqual(s.rows.map(r=>r.machineId),['p1-crusher','p1-feeder']);
+  assert.equal(s.summary.alertCount,2);
+});
+test('clearing all checkboxes never exports all plants or machines',()=>{
+  for(const f of [{...initial(),plant:[]},{...initial(),mode:'machine',machine:[]},{...initial(),mode:'custom',plant:[],machine:'all'},{...initial(),mode:'custom',plant:'all',machine:[]}]){
+    const s=makeAdminReportSnapshot(data,f);
+    assert.equal(s.rows.length,0);
+    assert.equal(s.alerts.length,0);
+    assert.equal(s.summary.production,null);
+  }
 });

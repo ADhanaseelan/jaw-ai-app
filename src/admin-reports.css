@@ -72,3 +72,20 @@
 .admin-root .admin-report-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;}
 .admin-root .admin-report-demo-label{font-size:10px;color:var(--admin-muted);background:var(--admin-panel);border:1px solid var(--admin-border);padding:3px 6px;border-radius:6px;font-weight:600;white-space:nowrap;}
 .admin-root .admin-report-result-meta{display:flex;align-items:center;gap:8px;color:var(--admin-muted);font-size:11px;white-space:nowrap;}
+.admin-root .admin-report-scope-checklists{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;}
+@media(min-width:901px){.admin-root .admin-report-scope-checklists.custom{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.admin-root .admin-report-checklist{min-width:0;display:flex;flex-direction:column;gap:6px;}
+.admin-root .admin-report-check-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--admin-text);font-size:12px;}
+.admin-root .admin-report-check-heading>span{color:var(--admin-muted);font-size:11px;white-space:nowrap;}
+.admin-root .admin-report-check-panel{border:1px solid var(--admin-border);border-radius:10px;background:var(--admin-bg);overflow:hidden;}
+.admin-root .admin-report-check-all{border-bottom:1px solid var(--admin-border);background:var(--admin-panel);font-weight:700;}
+.admin-root .admin-report-check-items{max-height:228px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+.admin-root .admin-report-check-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 11px;cursor:pointer;font-size:12px;color:var(--admin-text);line-height:1.4;}
+.admin-root .admin-report-check-row+.admin-report-check-row{border-top:1px solid var(--admin-border);}
+.admin-root .admin-report-check-row input[type=checkbox]{appearance:auto!important;-webkit-appearance:checkbox!important;accent-color:#eeb91d;width:19px;height:19px;min-width:19px;margin:0!important;padding:0!important;flex:none;cursor:pointer;}
+.admin-root .admin-report-check-row>span{flex:1;min-width:0;overflow-wrap:anywhere;}
+.admin-root .admin-report-check-row:has(input:checked){background:var(--admin-panel);}
+.admin-root .admin-report-check-row:focus-within{outline:2px solid #d7a915;outline-offset:-2px;}
+.admin-root .admin-report-check-items>p{padding:10px;margin:0;}
+.admin-root .admin-report-type-checks{border-top:1px solid var(--admin-border);}
+.admin-root .admin-report-type-checks>summary{padding:11px;font-size:12px;color:var(--admin-text);cursor:pointer;font-weight:600;}

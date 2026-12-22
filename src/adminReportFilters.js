@@ -21,15 +21,40 @@ export function reportRows(data){
     alerts:Number.isFinite(machine.alertCount)?machine.alertCount:(counts.get(pair(plant.id,machine.id))||0),
   })));
 }
-const machineMatches=(row,key)=>key==='all'||key===machineTypeKey(row.type)||key===machineUnitKey(row.plantId,row.machineId);
-const plantMatches=(row,key)=>key==='all'||row.plantId===key;
+// "all" is dynamic; an empty selection must NEVER turn into all rows.
+const selectionContains=(selection,key)=>selection==='all'||(Array.isArray(selection)?selection.includes(key):selection===key);
+const machineMatches=(row,selection)=>selectionContains(selection,machineTypeKey(row.type))||selectionContains(selection,machineUnitKey(row.plantId,row.machineId));
+const plantMatches=(row,selection)=>selectionContains(selection,row.plantId);
 
-export function updateReportFilters(current,field,value){
+// Checklists store explicit, unique unit/plant IDs when selecting subsets.
+// A machine-type checkbox selects the units of that type, not duplicate rows.
+export function selectedReportOptionKeys(options,selection){
+  return [...new Set(options.filter(option=>selectionContains(selection,option.key)||(option.typeKey&&selectionContains(selection,option.typeKey))).map(option=>option.key))];
+}
+export function toggleReportOptionKeys(options,selection,keys,checked){
+  const selected=new Set(selectedReportOptionKeys(options,selection));
+  const allowed=new Set(options.map(option=>option.key));
+  for(const key of keys){
+    if(!allowed.has(key))continue;
+    checked?selected.add(key):selected.delete(key);
+  }
+  return options.map(option=>option.key).filter(key=>selected.has(key));
+}
+export function updateReportFilters(current,field,value,data){
   if(field==='mode')return {...defaultReportFilters(),mode:['plant','machine','custom'].includes(value)?value:'plant'};
   if(field==='order')return {...defaultReportFilters(),mode:'custom',order:value==='machine-first'?'machine-first':'plant-first'};
-  if(field==='plant')return {...current,plant:value,...(current.mode==='custom'&&current.order==='plant-first'?{machine:'all'}:{})};
-  if(field==='machine')return {...current,machine:value,...(current.mode==='custom'&&current.order==='machine-first'?{plant:'all'}:{})};
-  return current;
+  if(field!=='plant'&&field!=='machine')return current;
+  const next={...current,[field]:value};
+  if(current.mode==='custom'&&((field==='plant'&&current.order==='plant-first')||(field==='machine'&&current.order==='machine-first'))){
+    const dependent=field==='plant'?'machine':'plant';
+    if(!data)return {...next,[dependent]:'all'}; // legacy single-select callers
+    if(current[dependent]==='all')return next;
+    const options=reportFilterOptions(data,next);
+    // Keep valid checked children and prune incompatible ones. An empty set
+    // remains empty until the user explicitly selects more.
+    next[dependent]=selectedReportOptionKeys(dependent==='machine'?options.machines:options.plants,current[dependent]);
+  }
+  return next;
 }
 export function reportFilterOptions(data,filters){
   const rows=reportRows(data);
@@ -42,7 +67,7 @@ export function reportFilterOptions(data,filters){
   return {
     plants:data.plants.filter(plant=>plantIds.has(plant.id)).map(plant=>({key:plant.id,label:plant.name+' — '+plant.client})),
     types:types.map(type=>({key:machineTypeKey(type),label:type})),
-    machines:machineRows.map(row=>({key:machineUnitKey(row.plantId,row.machineId),label:row.machineName+' · '+row.plantName})),
+    machines:machineRows.map(row=>({key:machineUnitKey(row.plantId,row.machineId),label:row.machineName+' · '+row.plantName,typeKey:machineTypeKey(row.type)})),
   };
 }
 export function filteredReportRows(data,filters){
@@ -71,8 +96,13 @@ export function groupReportPlants(rows){
 }
 export function reportScopeLabel(data,filters){
   const options=reportFilterOptions(data,{...filters,plant:'all',machine:'all'});
-  const p=options.plants.find(option=>option.key===filters.plant)?.label||(filters.plant==='all'?'All plants':'Unknown plant');
-  const m=[...options.types,...options.machines].find(option=>option.key===filters.machine)?.label||(filters.machine==='all'?'All machines':'Unknown machine');
+  const labelSelection=(selection,choices,noun)=>{
+    if(selection==='all')return 'All '+noun+'s';
+    const keys=Array.isArray(selection)?[...new Set(selection)]:[selection];
+    return keys.length?keys.map(key=>choices.find(option=>option.key===key)?.label||'Unknown '+noun).join(', '):'No '+noun+'s';
+  };
+  const p=labelSelection(filters.plant,options.plants,'plant');
+  const m=labelSelection(filters.machine,[...options.types,...options.machines],'machine');
   if(filters.mode==='plant')return 'Plant-wise | '+p;
   if(filters.mode==='machine')return 'Machine-wise | '+m;
   return filters.order==='machine-first'?'Custom: Machine to plant | '+m+' | '+p:'Custom: Plant to machine | '+p+' | '+m;
