@@ -46,3 +46,11 @@ git push origin HEAD:feature/cloud-sync-mobile-review-20261215
 If git reports local changes or a rejected push, stop and resolve it without resetting or force-pushing. Review the build on https://github.com/ADhanaseelan/jaw-ai-app/actions ; download `Factory-Live.apk` and its checksum from https://github.com/ADhanaseelan/jaw-ai-app/releases after success. If an old debug APK is installed with a different certificate, Android will require uninstalling that app first; local data/settings may be lost, but the cloud database is not affected. Subsequent releases must use the same signing key and increasing version codes.
 
 The workflow provides a signed sideload APK, not a Play Store release. Verify on a real Android device before distributing widely. Keep the key and its passwords under company control.
+
+## Temporary User App preview (no company key required)
+
+For a one-off test, a user-branch commit whose message includes `[temporary-apk]` requests a GitHub pre-release. If all company signing secrets are configured, the workflow uses that key; otherwise it creates a random password and one-time private signing key on the runner, builds a non-debuggable signed release APK, verifies the signature and user package ID, and deletes the key. No private key is added to Git, logs or the APK artifact. A normal push without the marker still requires company signing secrets.
+
+Download `Factory-Live-Preview.apk` and its SHA-256 file from the preview entry under Releases. This pre-release is intentionally not marked as the latest production release. It connects to the normal User App HTTPS backend and still requires a valid authorized login.
+
+Without the permanent company key, each temporary build has a different signing certificate. Android cannot update a previously installed APK with a different certificate. Only uninstall after saving any local files/settings you need; sign in again after installation. Create and protect the company signing key before distributing a permanent version.
