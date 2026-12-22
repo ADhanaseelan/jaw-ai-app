@@ -90,3 +90,25 @@ test('crusher headline cannot claim RUNNING when offline or stale', () => {
   assert.equal(crusherDisplayState({crusherState:'OFFLINE'}, fresh), 'OFFLINE');
   assert.equal(crusherDisplayState({running:true}, {receivedSnapshot:true,online:{plc:false}}), 'OFFLINE');
 });
+
+import { readPlantAlerts, recentPlantAlerts } from '../src/plantAlerts.js';
+
+test('original plant alerts only: newest five for dashboard, full list preserved for Show more', () => {
+  const real = Array.from({length: 7}, (_, i) => ({
+    id:i, time:`2026-12-22T06:0${i}:00Z`, title:`Plant event ${i}`, severity:i % 2 ? 'warning' : 'fault'
+  }));
+  const source = {data:{alerts:{success:true,data:[...real, {id:20,time:'2026-12-22T08:00:00Z',title:'Fake preview',demo:true}, {title:'Simulation',simulated:true}, null, {}]}}};
+  const {ready, rows} = readPlantAlerts(source);
+  assert.equal(ready,true);
+  assert.equal(rows.length,7);
+  assert.deepEqual(recentPlantAlerts(rows).map(row=>row[3]),[6,5,4,3,2]);
+  assert.deepEqual(rows.map(row=>row[3]),[6,5,4,3,2,1,0]);
+  assert.equal(rows[0][2],'Alarm');
+  assert.equal(rows[1][2],'Warning');
+  assert.equal(recentPlantAlerts(rows.slice(0,2)).length,2);
+  assert.deepEqual(readPlantAlerts({...source,simulated:true}),{ready:false,rows:[]});
+  assert.deepEqual(readPlantAlerts({data:{alerts:{success:false,data:real}}}),{ready:false,rows:[]});
+  assert.deepEqual(readPlantAlerts({data:{alerts:{success:true,sample:true,data:real}}}),{ready:false,rows:[]});
+  assert.deepEqual(readPlantAlerts({data:{alerts:{success:true,data:[]}}}),{ready:true,rows:[]});
+  assert.deepEqual(readPlantAlerts({data:{}}),{ready:false,rows:[]});
+});

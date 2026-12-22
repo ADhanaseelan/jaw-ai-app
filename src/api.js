@@ -199,9 +199,11 @@ export function applySnapshot(data) {
   }
   Object.assign(live, data.live);
   Object.assign(machine, data.machine);
-  alerts.splice(0, alerts.length, ...data.alerts.map((a) => [a.time, a.name, a.type, a.id]));
+  // Legacy engine history is not the original plant alert feed. Simulator
+  // rows from previous runs can exist even when the engine is no longer simulated.
+  alerts.splice(0);
   reasons.splice(0, reasons.length, ...data.reasons);
-  Object.assign(status, { online: data.online, simulated: false, role: data.role, machineDataStale: false, receivedSnapshot: true, alertsReady: true, error: '' });
+  Object.assign(status, { online: data.online, simulated: false, role: data.role, machineDataStale: false, receivedSnapshot: true, alertsReady: false, error: '' });
   if (data.today && data.firstDay) setRange(data.today, data.firstDay);
   if (!data.online.camera) cameraPreview.clear();
   return 'legacy';

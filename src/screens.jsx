@@ -3,6 +3,7 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, status } from './data';
+import { recentPlantAlerts } from './plantAlerts.js';
 import { API_URL } from './api';
 import LiveCameraVideo from './LiveCameraVideo.jsx';
 import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
@@ -278,7 +279,7 @@ export function Dashboard() {
   const connectionLabel = siteConnected ? 'ONLINE' : 'OFFLINE';
   const lastKnown = status.cloudMode && (stale || !siteConnected) && live.crusherState && live.crusherState !== 'UNKNOWN';
   const cardTone = stateTone;
-  const latest = alerts.slice(0, 10); // newest first; the Alerts page lists all of them
+  const latest = recentPlantAlerts(alerts);
   const lastSync = live.updated !== '--:--' ? live.updated : '--:--';
   return (
     <Screen>
@@ -335,11 +336,12 @@ export function Dashboard() {
           </div>
       </>
       <div class="card latest">
-        <div class="row"><h2>Recent alerts</h2><a href="#alerts">View all ({alerts.length})</a></div>
+        <div class="row"><h2>Recent alerts</h2>{alerts.length > 0 && <a href="#alerts">{alerts.length > latest.length ? 'Show more' : 'View all'} ({alerts.length})</a>}</div>
+        {latest.length > 0 && status.machineDataStale && <span class="muted">Last received alerts</span>}
         <ul>
-          {!latest.length && <li><span class="muted">No recent alerts</span></li>}
-          {latest.map(([time, name, type, id]) => (
-            <li key={id ?? time}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
+          {!latest.length && <li><span class="muted">{status.alertsReady ? 'No recent alerts' : 'Alert data unavailable'}</span></li>}
+          {latest.map(([time, name, type, id], i) => (
+            <li key={`${id ?? time}-${i}`}><span class="muted">{time}</span><span>{name}</span><b class={type === 'Alarm' ? 'bad' : 'warn'}>{type}</b></li>
           ))}
         </ul>
       </div>
@@ -382,7 +384,7 @@ export function Alerts() {
                 <td>{start + i + 1}</td><td>{time}</td><td><a href="#camera">{name}</a></td><td class={type === 'Alarm' ? 'bad' : 'warn'}><b>{type}</b></td>
               </tr>
             ))}
-            {!visibleAlerts.length && <tr><td colSpan="4" class="center muted">No {filter.toLowerCase()} alerts</td></tr>}
+            {!visibleAlerts.length && <tr><td colSpan="4" class="center muted">{status.alertsReady ? `No ${filter === 'All' ? '' : filter.toLowerCase() + ' '}alerts` : 'Alert data unavailable'}</td></tr>}
           </tbody>
         </table>
       </div>

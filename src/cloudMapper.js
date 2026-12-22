@@ -1,5 +1,6 @@
 // Read-only mapping from the original plant application to the existing UI.
 import { live, alerts, status, reasons } from './data';
+import { readPlantAlerts } from './plantAlerts.js';
 
 export function applyCloudData(source) {
   const datasets = source?.data || {};
@@ -66,15 +67,11 @@ export function applyCloudData(source) {
     since: '--:--',
     updated: source?.last_synced ? new Date(source.last_synced).toLocaleTimeString() : '--:--'
   });
-  const items = read('alerts');
-  alerts.splice(0, alerts.length, ...(Array.isArray(items) ? items.map(item => [
-    item.time || '--', item.title || item.type || 'Alert',
-    ['fault','alarm','critical'].includes(String(item.severity).toLowerCase()) ? 'Alarm'
-      : String(item.severity).toLowerCase() === 'warning' ? 'Warning' : 'Info', item.id
-  ]) : []));
+  const plantAlerts = readPlantAlerts(source);
+  alerts.splice(0, alerts.length, ...plantAlerts.rows);
   reasons.splice(0, reasons.length);
   Object.assign(status, {
-    cloudMode: true, simulated: false, alertsReady: Array.isArray(items),
+    cloudMode: true, simulated: false, alertsReady: plantAlerts.ready,
     syncAge: source?.age_seconds ?? null,
     sourceSyncedAt: source?.last_synced ?? null,
     syncAgeObservedAt: performance.now(),

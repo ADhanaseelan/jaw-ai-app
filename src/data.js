@@ -22,24 +22,8 @@ const emptyLive = {
 };
 export const live = isSample ? {...sampleLive} : {...emptyLive};
 
-const sampleAlerts = [
-  ['13:52', 'Big rock at jaw mouth', 'Alarm'],
-  ['13:20', 'Motor current high', 'Warning'],
-  ['12:05', 'No feed for 3 min', 'Warning'],
-  ['11:41', 'Metal detected', 'Alarm'],
-  ['10:18', 'Camera lens dusty', 'Warning'],
-  ['09:34', 'Jaw blocked (bridging)', 'Alarm'],
-  ['09:28', 'Jaw nearly full', 'Warning'],
-  ['09:25', 'Feeder speed reduced', 'Warning'],
-  ['09:21', 'Big rock at jaw mouth', 'Alarm'],
-  ['09:18', 'Low feed', 'Warning'],
-  ['09:15', 'Motor current high', 'Warning'],
-  ['09:13', 'Camera connection lost', 'Alarm'],
-  ['09:12', 'Camera connected again', 'Warning'],
-  ['09:10', 'Crusher started without feed', 'Warning'],
-];
-
-export const alerts = isSample ? sampleAlerts : [];
+// Always start empty. Only the authenticated original plant feed can populate alerts.
+export const alerts = [];
 
 export const matrix = [
   ['Normal feed', 'Keep speed', '38 Hz', 'ok'],
