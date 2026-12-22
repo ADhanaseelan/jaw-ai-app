@@ -6,7 +6,7 @@ from login_throttle import LoginThrottle
 
 
 class SessionTest(unittest.TestCase):
-    def test_eight_hours_logout_restart_and_isolation(self):
+    def test_twenty_days_logout_restart_and_isolation(self):
         with tempfile.TemporaryDirectory() as directory:
             now = [1000000.]
             path = Path(directory) / "sessions.db"
@@ -16,7 +16,7 @@ class SessionTest(unittest.TestCase):
             other = authority.issue("operator", "operator", 12*3600)
             self.assertNotEqual(first, other)
             claims = authority.claims(first)
-            self.assertEqual(claims["e"]-claims["iat"], 28800)
+            self.assertEqual(claims["e"]-claims["iat"], 1728000)
             # Same ledger and key after server restart.
             restarted = SessionAuthority(secret, path, lambda: now[0])
             self.assertIsNotNone(restarted.claims(first))
@@ -24,7 +24,9 @@ class SessionTest(unittest.TestCase):
             self.assertTrue(restarted.revoke(first))
             self.assertIsNone(authority.claims(first))
             self.assertIsNotNone(authority.claims(other))
-            now[0] += SESSION_SECONDS - 1
+            now[0] += 8 * 60 * 60
+            self.assertIsNotNone(authority.claims(other))
+            now[0] += SESSION_SECONDS - 8 * 60 * 60 - 1
             self.assertIsNotNone(authority.claims(other))
             now[0] += 1
             self.assertIsNone(authority.claims(other))

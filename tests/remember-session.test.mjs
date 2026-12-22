@@ -22,16 +22,19 @@ test('remembered login survives cold start; logout clears the device',async()=>{
   await createSessionStore(origin,d.adapter,d.legacy).clear();
   assert.equal(await createSessionStore(origin,d.adapter,d.legacy).restore(),null);
 });
-test('hard 8-hour boundary, changed origin, malformed and legacy tokens are rejected',async()=>{
+test('hard 20-day boundary, changed origin, malformed and legacy tokens are rejected',async()=>{
   const d=device(),r=record();
+  assert.equal(SESSION_MS, 20*24*60*60*1000);
+  assert.equal(validSession(r,origin,issued*1000+8*60*60*1000),true);
   assert.equal(validSession(r,origin,r.expiresAt-1),true);
   assert.equal(validSession(r,origin,r.expiresAt),false);
   assert.equal(validSession({...r,expiresAt:r.expiresAt+1000},origin),false);
   assert.equal(validSession({...r,user:null},origin),false);
   assert.equal(validSession(r,'https://other.invalid'),false);
-  assert.equal(sessionClaims(token(issued,issued+86400)),null);
+  assert.equal(sessionClaims(token(issued,issued+28800)),null);
+  assert.equal(sessionClaims(token(issued,issued+SESSION_MS/1000+1)),null);
   assert.equal(sessionClaims('opaque-token'),null);
-  await d.adapter.write(JSON.stringify(record(issued-28801)));
+  await d.adapter.write(JSON.stringify(record(issued-SESSION_MS/1000-1)));
   assert.equal(await createSessionStore(origin,d.adapter,d.legacy).restore(),null);
   assert.equal(d.raw(),null);
   await d.adapter.write('{bad');

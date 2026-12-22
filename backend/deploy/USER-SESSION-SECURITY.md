@@ -1,6 +1,6 @@
 # Factory Live user session backend
 
-Each successful login issues a separate revocable session ID with a fixed eight-hour absolute lifetime. Remember me preserves only the token in the Android Keystore-encrypted store, not the password, and never extends expiry. Manual logout revokes that one session on the server, plus clears local state. Offline logout clears local state but cannot guarantee server revocation until the network is available; the token still expires at eight hours. All old tokens require a fresh login. No plant/camera sender changes are needed.
+Each successful login issues a separate revocable session ID with a fixed 20-day absolute lifetime. Remember me preserves only the token in the Android Keystore-encrypted store, not the password, and never extends expiry. Manual logout revokes that one session on the server, plus clears local state. Offline logout clears local state but cannot guarantee server revocation until the network is available; the token still expires after a maximum of 20 days. All old tokens, including the previous 8-hour tokens, require a fresh login. Remember me works across app restarts; with it off, a cold app restart requires sign-in. The same session's expiry is still enforced by the server. No plant/camera sender changes are needed.
 
 ## Existing EC2 deployment (locally patched master)
 

@@ -9,7 +9,7 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   let unauthorized = false;
   const stored = new Map();
   const issued = Math.floor(Date.now()/1000);
-  const signed = Buffer.from(JSON.stringify({u:'admin',iat:issued,e:issued+28800,sid:'a'.repeat(43)})).toString('base64url')+'.signed';
+  const signed = Buffer.from(JSON.stringify({u:'admin',iat:issued,e:issued+1728000,sid:'a'.repeat(43)})).toString('base64url')+'.signed';
   let revoked = false;
   
   const requests = [];
@@ -27,7 +27,7 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
   globalThis.fetch = async (url,opts) => {
     requests.push({url,auth:opts.headers?.Authorization, body:opts.body});
     if(url.endsWith('/api/auth/login')) { revoked=false; return Response.json({token:signed,user:'admin',role:'admin'}); }
-    if(url.endsWith('/api/auth/session')) return revoked ? Response.json({detail:'Signed out'},{status:401}) : Response.json({user:'admin',role:'admin',issued_at:issued,expires_at:issued+28800});
+    if(url.endsWith('/api/auth/session')) return revoked ? Response.json({detail:'Signed out'},{status:401}) : Response.json({user:'admin',role:'admin',issued_at:issued,expires_at:issued+1728000});
     if(url.endsWith('/api/auth/logout')) { revoked=true; return new Response(null,{status:204}); }
     if(url.endsWith('/api/cloud/latest')) return unauthorized?Response.json({detail:'Please sign in again'},{status:401}):forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
     if(url.includes('/api/cloud/reports?')) return Response.json({source:'plant_snapshots',rows:[],totals:{tonnes:null,run:null,down:null},reasons:[]});
@@ -80,7 +80,7 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     await api.login('admin','test-password',true);
     assert.equal(JSON.parse(requests.at(-1).body).remember,true);
     assert.equal(await api.restoreSession(),'admin');
-    assert.equal(api.getSessionExpiry(),(issued+28800)*1000);
+    assert.equal(api.getSessionExpiry(),(issued+1728000)*1000);
     assert.equal(await api.logoutSession(),true);
     assert.equal(revoked,true);
     assert.equal(await api.restoreSession(),null);

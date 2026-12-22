@@ -1,4 +1,4 @@
-"""Server-enforced, revocable 8-hour sessions for Factory Live.
+"""Server-enforced, revocable 20-day sessions for Factory Live.
 
 Only a session identifier digest is stored. Tokens and passwords are never logged.
 The session ledger is separate from plant telemetry and survives server restarts.
@@ -15,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException, Response
 
-SESSION_SECONDS = 8 * 60 * 60
+SESSION_SECONDS = 20 * 24 * 60 * 60
 DB_PATH = Path(__file__).with_name("user_sessions.db")
 
 

@@ -1,6 +1,6 @@
 // Only a fixed-lifetime server-issued token is persisted, never a password.
 export const SESSION_KEY = 'factorylive-remembered-session-v2';
-export const SESSION_MS = 8 * 60 * 60 * 1000;
+export const SESSION_MS = 20 * 24 * 60 * 60 * 1000;
 const LEGACY_KEYS = ['token', 'jawai-token-origin', 'user', 'factorylive-remembered-session-v1'];
 
 export function sessionClaims(token, now = Date.now()) {

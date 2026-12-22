@@ -150,7 +150,7 @@ export function Login({ onLogin, initialError = '' }) {
           <input id="pwd" aria-label="Password" type={show ? 'text' : 'password'} autocomplete="current-password" placeholder="Password" value={pwd} onInput={(e) => setPwd(e.currentTarget.value)} />
           <button type="button" class="eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <Eye size={18} /> : <EyeOff size={18} />}</button>
         </div>
-        <label class="remind">Remember me for this 8-hour session<input type="checkbox" role="switch" class="switch" disabled={busy} checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
+        <label class="remind">Remember me for 20 days<input type="checkbox" role="switch" class="switch" disabled={busy} checked={keep} onChange={(e) => setKeep(e.currentTarget.checked)} /></label>
         {error && <p class="bad" role="alert">{error}</p>}
         <button class="signin" disabled={busy}>{busy ? 'Signing in...' : 'Sign In'}</button>
         {isSample && <p class="muted center">Demo version</p>}

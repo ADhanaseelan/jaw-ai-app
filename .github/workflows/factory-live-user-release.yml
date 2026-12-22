@@ -102,4 +102,4 @@ jobs:
         run: |
           gh release create "$TAG" release/Factory-Live.apk release/Factory-Live.apk.sha256 \
             --target "$GITHUB_SHA" --title "Factory Live User 1.0.$GITHUB_RUN_NUMBER" \
-            --notes "Signed Android APK. Deploy the matching 8-hour session backend before installation. Only authorized factory accounts may access plant data."
+            --notes "Signed Android APK. Deploy the matching 20-day session backend before installation. Only authorized factory accounts may access plant data."

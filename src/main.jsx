@@ -74,7 +74,7 @@ function App() {
     setSessionError(expired ? 'Session ended. Please sign in again.' : '');
     try {
       if (expired) await clearSession();
-      else if (!await logoutSession()) setSessionError('Signed out on this device. Server revocation could not be confirmed; the session expires within 8 hours.');
+      else if (!await logoutSession()) setSessionError('Signed out on this device. Server revocation could not be confirmed; the session expires within 20 days.');
     } catch { setSessionError('Saved sign-in could not be cleared. Clear app storage before sharing this device.'); }
     finally { setRestoring(false); }
   };

@@ -37,7 +37,7 @@ with TestClient(module.app) as client:
     assert response.status_code == 200, response.text
     token = response.json()['token']
     assert response.json()['user'] == 'admin'
-    assert response.json()['expires_at'] - response.json()['issued_at'] == 28800
+    assert response.json()['expires_at'] - response.json()['issued_at'] == 1728000
     assert client.get('/api/auth/session',headers={'Authorization':'Bearer '+token}).json()['user']=='admin'
     auth = {'Authorization': 'Bearer ' + token}
     # Old tokens without a revocable session ledger are now rejected.
@@ -99,7 +99,7 @@ with TestClient(module.app) as client:
     # A remembered and ordinary login have identical absolute expiry; revoking
     # one phone's session leaves the other phone authenticated.
     remembered = client.post('/api/auth/login',json={'username':'admin','password':'test-only-admin-pass','remember':True}).json()
-    assert remembered['expires_at']-remembered['issued_at']==28800
+    assert remembered['expires_at']-remembered['issued_at']==1728000
     other_auth = {'Authorization':'Bearer '+remembered['token']}
     assert client.post('/api/auth/logout',headers=other_auth).status_code==204
     assert client.get('/api/cloud/latest',headers=other_auth).status_code==401

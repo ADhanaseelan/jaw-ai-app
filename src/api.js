@@ -119,7 +119,7 @@ export async function login(username, password, remember) {
   const body = await reply.json();
   const claims = sessionClaims(body.token);
   if (!claims || claims.user !== body.user || !['admin','operator'].includes(body.role))
-    throw new Error('The server must be updated to support secure 8-hour sessions.');
+    throw new Error('The server must be updated to support secure 20-day sessions.');
   const record = {origin:API_URL, token:body.token, user:body.user, role:body.role, expiresAt:claims.expiresAt};
   // The backend's fixed-duration session is independent of the Remember switch.
   if (remember) {
