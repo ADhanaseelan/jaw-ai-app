@@ -24,9 +24,14 @@ async function verify() {
   }
   const javascript = files.filter(file => file.endsWith('.js'));
   const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
-  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production', 'Plant-wise', 'Machine-wise', 'Download PDF', 'Share PDF', 'Current-day sample snapshot', 'Day-wise', 'Month-wise', 'View plant report', 'All reports', 'Combined machine runtime']) {
+  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production', 'Plant-wise', 'Machine-wise', 'Download PDF', 'Share PDF', 'Day-wise', 'Month-wise', 'View plant report', 'All reports', 'Combined machine runtime']) {
     if (!content.includes(label)) {
       throw new Error(`The web build is missing the expected Admin UI (${label}). Pull the latest demo branch and rebuild.`);
+    }
+  }
+  for (const removed of ['Offline sample data · not factory readings', 'Current-day sample snapshot:', 'Production totals sum available machine readings, not net plant output.']) {
+    if (content.includes(removed)) {
+      throw new Error(`The web build still contains removed Reports copy: ${removed}`);
     }
   }
   for (const file of files) {

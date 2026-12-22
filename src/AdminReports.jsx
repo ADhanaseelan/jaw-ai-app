@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, ChartColumn, Download, Share2, SlidersHorizontal, Factory, HardDrive, Clock3, Bell, ChevronRight } from 'lucide-preact';
-import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange, defaultReportPeriod, reportPeriodRange, reportPeriodLabel, plantDetailFilters } from './adminReportFilters.js';
+import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange, defaultReportPeriod, reportPeriodRange, plantDetailFilters } from './adminReportFilters.js';
 import { downloadAdminReport, shareAdminReport } from './adminReportExport.js';
 import './admin-reports.css';
 
@@ -140,7 +140,7 @@ export default function AdminReports({fleet,onRootBack}){
   return <div class="admin-demo-reports admin-report-page" ref={rootRef}>
     {selectedPlant&&<button type="button" disabled={!!busy} class="admin-report-back" onClick={closePlant}><ArrowLeft size={18}/> All reports</button>}
     <div class="admin-section-heading admin-report-heading">
-      <div><h2>{selectedPlant?selectedPlant.name+' report':'Reports'}</h2><p>Offline sample data · not factory readings</p></div>
+      <div class="admin-report-title"><h2>{selectedPlant?selectedPlant.name+' report':'Reports'}</h2><span class="admin-report-demo-label" title="Offline demonstration data" aria-label="Offline demo">Demo</span></div>
       <button type="button" class="admin-action admin-report-filter-toggle" aria-expanded={expanded} aria-controls="report-filter-controls" onClick={()=>setExpanded(value=>!value)}><SlidersHorizontal size={18}/> Filters</button>
     </div>
     {selectedPlant&&<section class="admin-panel admin-report-plant-identity">
@@ -175,8 +175,6 @@ export default function AdminReports({fleet,onRootBack}){
         </>}
       </fieldset>
     </section>}
-    <div class="admin-report-scope" role="status"><span>{reportPeriodLabel(period.mode)} · {range?(range.start===range.end?range.start:range.start+' to '+range.end):'Invalid date selection'}<br/>{snapshot.scope.replaceAll(' | ',' · ')}</span><b>{summary.machineCount} machines</b></div>
-    <p class="admin-muted" role="status">{valid?'Current-day sample snapshot: '+today+'. No historical records are stored in the demo.':range?'No sample report exists for the selected date range.':'Select a valid report period.'}</p>
     <div class="admin-stat-grid admin-report-stats">
       <ReportStat label={selectedPlant?'Machines':'Plants'} value={valid?(selectedPlant?summary.machineCount:summary.plantCount):"—"}/>
       <ReportStat label="Running machines" value={valid?summary.running+' / '+summary.machineCount:"—"}/>
@@ -187,10 +185,9 @@ export default function AdminReports({fleet,onRootBack}){
         <ReportStat label="Combined machine downtime" value={snapshot.durations.downtime.value} detail={valid?snapshot.durations.downtime.known+'/'+summary.machineCount+' readings':null}/>
       </>}
     </div>
-    {valid&&<p class="admin-muted">Production totals sum available machine readings, not net plant output.</p>}
     <section class="admin-panel admin-report-results">
-      <div class="admin-panel-heading"><h3>{selectedPlant?'Machine reports':snapshot.plantGrouped?'Plant reports':'Machine reports'}</h3>{!selectedPlant&&snapshot.plantGrouped?<Factory size={20}/>:<HardDrive size={20}/>}</div>
-      {!summary.machineCount?<div class="admin-empty"><ChartColumn size={28}/><b>No reports match the selected filters.</b><p>{valid?"Choose a different plant or machine.":"Historical factory records are not available in this offline demo. Choose today."}</p><button type="button" class="admin-outline" disabled={!!busy} onClick={reset}>Reset filters</button></div>
+      <div class="admin-panel-heading"><h3>{selectedPlant?'Machine reports':snapshot.plantGrouped?'Plant reports':'Machine reports'}</h3><span class="admin-report-result-meta"><span role="status">{summary.machineCount} {summary.machineCount===1?'machine':'machines'}</span>{!selectedPlant&&snapshot.plantGrouped?<Factory size={20}/>:<HardDrive size={20}/>}</span></div>
+      {!summary.machineCount?<div class="admin-empty"><ChartColumn size={28}/><b>No reports match the selected filters.</b><p>{!range?"Select a valid report period.":valid?"Choose a different plant or machine.":"Historical factory records are not available in this offline demo. Choose today."}</p><button type="button" class="admin-outline" disabled={!!busy} onClick={reset}>Reset filters</button></div>
         :!selectedPlant&&snapshot.plantGrouped?<div class="admin-report-group-list">{snapshot.groups.map(group=><PlantReportGroup key={group.id} group={group} onOpen={openPlant} disabled={!!busy}/>)}</div>
         :<div class="admin-report-flat-list">{snapshot.rows.map(row=><MachineReportRow key={row.plantId+'/'+row.machineId} row={row} showPlant={!selectedPlant} onOpenPlant={selectedPlant?null:openPlant} disabled={!!busy}/>)}</div>}
     </section>
