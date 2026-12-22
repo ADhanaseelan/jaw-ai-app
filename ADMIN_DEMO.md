@@ -120,3 +120,11 @@ Install from Android Studio Run after sync. Keep local Gradle files and npm lock
 ## Machine production card
 
 The machine reports card uses that selected machine's daily production and operating runtime. Example: 840 t over 06:24 runtime is shown as 840 t/6H (completed hours). The separate Runtime card still shows the precise duration. Sub-hour durations use minutes or seconds; missing runtime is marked unavailable. No extra throughput or average is shown. In the offline admin demo these remain sample readings, not live plant measurements. The maintained standalone Admin App branch is now `feature/admin-portal-review-20261218`.
+
+## Offline Reports filters and PDF
+- Reports use the same four-plant, eight-machine demo fixture as the dashboard and machine detail.
+- Filters start collapsed. Plant-wise, Machine-wise (type or individual unit), and Custom (plant-to-machine or machine-to-plant) recalculate the visible data, alert counts and totals. Changing the parent filter resets the dependent selection.
+- The illustrative snapshot is shown for the current day in Asia/Kolkata; date ranges that exclude it show no records. No historical production is generated or implied.
+- Missing tonnage stays unavailable. Summed machine tonnage is explicitly not net plant production.
+- Download PDF and Share PDF export only the filtered selection, clearly labeled offline demo data. Each download uses a timestamp with milliseconds; existing Android PdfDownload and Capacitor Share integrations are used.
+- This is an offline UI demonstration; no AWS, user app, login or factory integration changes.

@@ -24,9 +24,9 @@ async function verify() {
   }
   const javascript = files.filter(file => file.endsWith('.js'));
   const content = (await Promise.all(javascript.map(file => readFile(file, 'utf8')))).join('\n');
-  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production']) {
+  for (const label of ['Filter plants', 'All districts', 'All machine types', 'Machine reports', 'Production', 'Plant-wise', 'Machine-wise', 'Download PDF', 'Share PDF', 'Current-day sample snapshot']) {
     if (!content.includes(label)) {
-      throw new Error(`The web build is missing the Plants filter UI (${label}). Pull the latest demo branch and rebuild.`);
+      throw new Error(`The web build is missing the expected Admin UI (${label}). Pull the latest demo branch and rebuild.`);
     }
   }
   for (const file of files) {
@@ -39,7 +39,7 @@ async function verify() {
       throw new Error(`Stale Android asset: ${name}. Run npm run sync again.`);
     }
   }
-  console.log(`Verified ${files.length} Android assets against dist, including Plants filters and machine production/runtime.`);
+  console.log(`Verified ${files.length} Android assets against dist, including Plants filters, machine production/runtime and Reports filters/export.`);
   console.log('The latest web UI is ready for a clean Android APK build.');
 }
 

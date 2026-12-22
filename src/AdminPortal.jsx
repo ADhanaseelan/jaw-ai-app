@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
+import AdminReports from './AdminReports';
 import { temporaryDashboardData as adminDemoData } from './adminTemporaryData';
 import { useCameraFrame, adminListUsers, adminListPlants, adminCreateUser, adminSetUserActive } from './api';
 
@@ -119,40 +120,7 @@ function PlantsPanel({ plants, loading, error, onReload, selectedPlant, setSelec
   </>;
 }
 function ReportsPanel({ plant }) {
-  if (DEMO_MODE) {
-    const all = adminDemoData.plants;
-    const machines = all.flatMap(p=>p.machines);
-    const produced = machines.reduce((sum,m)=>sum+(Number(m.production)||0),0);
-    const operational = machines.filter(m=>m.state==='RUNNING').length;
-    return <div class="admin-demo-reports">
-      <div class="admin-section-heading"><div><span class="admin-eyebrow">FOUR-PLANT DEMO</span><h2>Plant reports</h2><p>Illustrative reporting across all four demo facilities · no AWS connection</p></div></div>
-      <div class="admin-stat-grid">
-        <SummaryCard caption="Total plants" value={all.length} sub="Temporary facilities"/>
-        <SummaryCard caption="Running machines" value={operational+' / '+machines.length} sub="Temporary machine status"/>
-        <SummaryCard caption="Sample production" value={produced.toLocaleString()+' t'} sub="Sum of demonstration values"/>
-        <SummaryCard caption="Demo alerts" value={adminDemoData.alerts.length} sub="Illustrative events"/>
-      </div>
-      <section class="admin-panel">
-        <div class="admin-panel-heading"><div><h3>Plant-by-plant summary</h3><p>All four facilities · read-only sample information</p></div><Factory size={20}/></div>
-        <div class="admin-demo-report-list">
-          {all.map(p=>{
-            const active=p.machines.filter(m=>m.state==='RUNNING').length;
-            const production=p.machines.reduce((sum,m)=>sum+(Number(m.production)||0),0);
-            const alertCount=adminDemoData.alerts.filter(a=>a.plantId===p.id).length;
-            return <article class="admin-demo-report-plant" key={p.id}>
-              <img src={p.image} alt={p.client+' logo'} loading="lazy"/>
-              <div class="admin-demo-report-copy">
-                <strong>{p.name} · {p.client || 'Demo client'}</strong>
-                <small>{p.location}</small>
-                <span>{active}/{p.machines.length} running · {production.toLocaleString()} t sample · {alertCount} alerts</span>
-              </div>
-            </article>;
-          })}
-        </div>
-      </section>
-      <div class="admin-info"><ShieldCheck size={18}/><p>All figures are temporary demo records. Production reports, historical logs and exports require a separate, authorized live integration.</p></div>
-    </div>;
-  }
+  if (DEMO_MODE) return <AdminReports fleet={adminDemoData}/>;
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>{DEMO_MODE ? 'Illustrative metrics, not actual production' : 'Available live operational summary'}</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
     <div class="admin-stat-grid">
@@ -301,3 +269,4 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
     </div>
   </div>;
 }
+

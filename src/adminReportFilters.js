@@ -1,0 +1,95 @@
+// Report rows and filters use the same offline demo dataset as the dashboard.
+import {machineProductionSummary} from "./adminMachineProduction.js";
+export const defaultReportFilters=()=>({mode:'plant',order:'plant-first',plant:'all',machine:'all'});
+export const machineUnitKey=(plantId,machineId)=>'unit:'+plantId+'/'+machineId;
+export const machineTypeKey=type=>'type:'+type;
+const pair=(plantId,machineId)=>JSON.stringify([plantId,machineId]);
+
+export function reportRows(data){
+  const counts=new Map();
+  for(const alert of data.alerts||[]){
+    const id=pair(alert.plantId,alert.machineId);
+    counts.set(id,(counts.get(id)||0)+1);
+  }
+  return (data.plants||[]).flatMap(plant=>plant.machines.map(machine=>({
+    plantId:plant.id,plantName:plant.name,client:plant.client,image:plant.image,
+    machineId:machine.id,machineName:machine.name,type:machine.type,state:machine.state,
+    mode:machine.mode,runtime:machine.runtime,downtime:machine.downtime,
+    production:typeof machine.production==='number'&&Number.isFinite(machine.production)&&machine.production>=0?machine.production:null,
+    alerts:Number.isFinite(machine.alertCount)?machine.alertCount:(counts.get(pair(plant.id,machine.id))||0),
+  })));
+}
+const machineMatches=(row,key)=>key==='all'||key===machineTypeKey(row.type)||key===machineUnitKey(row.plantId,row.machineId);
+const plantMatches=(row,key)=>key==='all'||row.plantId===key;
+
+export function updateReportFilters(current,field,value){
+  if(field==='mode')return {...defaultReportFilters(),mode:['plant','machine','custom'].includes(value)?value:'plant'};
+  if(field==='order')return {...defaultReportFilters(),mode:'custom',order:value==='machine-first'?'machine-first':'plant-first'};
+  if(field==='plant')return {...current,plant:value,...(current.mode==='custom'&&current.order==='plant-first'?{machine:'all'}:{})};
+  if(field==='machine')return {...current,machine:value,...(current.mode==='custom'&&current.order==='machine-first'?{plant:'all'}:{})};
+  return current;
+}
+export function reportFilterOptions(data,filters){
+  const rows=reportRows(data);
+  const machineRows=filters.mode==='custom'&&filters.order==='plant-first'
+    ?rows.filter(row=>plantMatches(row,filters.plant)):rows;
+  const plantRows=filters.mode==='custom'&&filters.order==='machine-first'
+    ?rows.filter(row=>machineMatches(row,filters.machine)):rows;
+  const plantIds=new Set(plantRows.map(row=>row.plantId));
+  const types=[...new Set(machineRows.map(row=>row.type))].sort();
+  return {
+    plants:data.plants.filter(plant=>plantIds.has(plant.id)).map(plant=>({key:plant.id,label:plant.name+' — '+plant.client})),
+    types:types.map(type=>({key:machineTypeKey(type),label:type})),
+    machines:machineRows.map(row=>({key:machineUnitKey(row.plantId,row.machineId),label:row.machineName+' · '+row.plantName})),
+  };
+}
+export function filteredReportRows(data,filters){
+  return reportRows(data).filter(row=>
+    (filters.mode==='machine'||plantMatches(row,filters.plant))
+    &&(filters.mode==='plant'||machineMatches(row,filters.machine)));
+}
+export function summarizeReportRows(rows){
+  const known=rows.filter(row=>row.production!==null);
+  return {
+    plantCount:new Set(rows.map(row=>row.plantId)).size,
+    machineCount:rows.length,
+    running:rows.filter(row=>row.state==='RUNNING').length,
+    production:known.length?known.reduce((sum,row)=>sum+row.production,0):null,
+    knownProductionCount:known.length,
+    alertCount:rows.reduce((sum,row)=>sum+row.alerts,0),
+  };
+}
+export function groupReportPlants(rows){
+  const groups=new Map();
+  for(const row of rows){
+    if(!groups.has(row.plantId))groups.set(row.plantId,{id:row.plantId,name:row.plantName,client:row.client,image:row.image,rows:[]});
+    groups.get(row.plantId).rows.push(row);
+  }
+  return [...groups.values()].map(group=>({...group,summary:summarizeReportRows(group.rows)}));
+}
+export function reportScopeLabel(data,filters){
+  const options=reportFilterOptions(data,{...filters,plant:'all',machine:'all'});
+  const p=options.plants.find(option=>option.key===filters.plant)?.label||(filters.plant==='all'?'All plants':'Unknown plant');
+  const m=[...options.types,...options.machines].find(option=>option.key===filters.machine)?.label||(filters.machine==='all'?'All machines':'Unknown machine');
+  if(filters.mode==='plant')return 'Plant-wise | '+p;
+  if(filters.mode==='machine')return 'Machine-wise | '+m;
+  return filters.order==='machine-first'?'Custom: Machine to plant | '+m+' | '+p:'Custom: Plant to machine | '+p+' | '+m;
+}
+export const reportProductionLabel=value=>value==null?'—':value.toLocaleString('en-IN')+' t';
+export const reportMachineProductionLabel=row=>machineProductionSummary(row);
+// The demo has one illustrative current-day snapshot, not stored historical data.
+export function demoReportDate(now=new Date()){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+}
+export function demoReportForRange(fleet,range,today){
+  const start=range?.start||today,end=range?.end||today;
+  const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+  const available=validDate(start)&&validDate(end)&&validDate(today)&&start<=today&&end===today;
+  return {...fleet,plants:available?fleet.plants:[],alerts:available?fleet.alerts:[],start,end,demoDate:available?today:null,isDemo:true};
+}
+export function makeAdminReportSnapshot(data,filters,scopeData=data){
+  const rows=filteredReportRows(data,filters);
+  return {filters:{...filters},start:data.start||null,end:data.end||null,generatedAt:data.generatedAt||null,scope:reportScopeLabel(scopeData,filters),isDemo:data.isDemo===true,demoDate:data.demoDate||null,rows,summary:summarizeReportRows(rows),groups:groupReportPlants(rows),
+    plantGrouped:filters.mode==='plant'||(filters.mode==='custom'&&filters.order==='plant-first')};
+}
