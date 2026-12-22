@@ -128,3 +128,9 @@ The machine reports card uses that selected machine's daily production and opera
 - Missing tonnage stays unavailable. Summed machine tonnage is explicitly not net plant production.
 - Download PDF and Share PDF export only the filtered selection, clearly labeled offline demo data. Each download uses a timestamp with milliseconds; existing Android PdfDownload and Capacitor Share integrations are used.
 - This is an offline UI demonstration; no AWS, user app, login or factory integration changes.
+
+## Plant report drill-down and calendar periods
+- Filters include Day-wise (one date), Month-wise (calendar month, current month to date), and Custom (inclusive start/end). They apply immediately and invalid/future dates disable export.
+- Tap any plant report card to open that plant's full report. It starts with all its machines, shows summed known machine runtime/downtime, individual production readings and matching alert records. The detail filter can narrow by machine or machine type without changing plants. All reports / Android Back returns to the overview.
+- PDF download/share uses the identical applied plant, machine and period scope, includes filtered alert records and combined machine durations. The original fleet-wide report remains available.
+- Offline demo still contains only a current-day illustrative snapshot, not stored historical readings. A month or custom range including today shows only the available sample, never generated history.

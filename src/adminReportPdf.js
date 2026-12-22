@@ -1,5 +1,6 @@
 // Minimal dependency-free ASCII PDF writer for offline demonstration reports. All content
 // is derived from the exact filtered report snapshot used in the interface.
+import { reportPeriodLabel } from './adminReportFilters.js';
 const INK='0.13 0.18 0.21', MUTED='0.36 0.42 0.46', NAVY='0.12 0.19 0.24';
 const WHITE='1 1 1', LIGHT='0.95 0.96 0.97', GOLD='1 0.78 0.13', BORDER='0.87 0.89 0.90';
 const safe=value=>String(value??'-').replace(/[^\x20-\x7e]/g,'-').replace(/[\\()]/g,'\\$&');
@@ -40,7 +41,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
     text(48,33,'Jaw AI | Plant & machine report',19,WHITE,true);
     text(48,61,'OFFLINE DEMO REPORT - NOT FACTORY DATA',9,WHITE);
     text(36,103,'Report scope',10,MUTED,true);
-    const scope=wrapText(snapshot.scope+(snapshot.start&&snapshot.end?" | "+snapshot.start+" to "+snapshot.end:""),76);
+    const scope=wrapText((snapshot.periodMode?reportPeriodLabel(snapshot.periodMode)+' | ':'')+snapshot.scope+(snapshot.start&&snapshot.end?" | "+snapshot.start+" to "+snapshot.end:""),76);
     multi(36,119,scope,10,INK,true);
     y=119+scope.length*12+10;
     if(snapshot.demoDate){text(36,y,'Sample snapshot: '+snapshot.demoDate+' (no historical readings)',9,MUTED);y+=15;}
@@ -53,7 +54,11 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
         text(x+8,y+7,label,8,MUTED,true);
         text(x+8,y+25,value,15,INK,true);
       });y+=64;
-      text(36,y,'Production is the sum of available machine readings; not net plant output. Missing intervals excluded.',8,MUTED);y+=19;
+      text(36,y,'Production sums available machine readings; not net plant output. Missing readings excluded.',8,MUTED);y+=16;
+      if(snapshot.durations){
+        const r=snapshot.durations.runtime,d=snapshot.durations.downtime;
+        text(36,y,'Combined machine runtime: '+r.value+' ('+r.known+'/'+s.machineCount+')     Downtime: '+d.value+' ('+d.known+'/'+s.machineCount+')',9,INK,true);y+=18;
+      }
     }
   };
   const columns=[
@@ -95,6 +100,20 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
       text(295,y+6,group.summary.running+'/'+group.summary.machineCount+' running',8,MUTED);
       text(393,y+6,production(group.summary.production),9,INK,true);
       text(500,y+6,group.summary.alertCount+' alerts',8,MUTED);y+=27;
+    }
+  }
+  // Alert records are drawn from the same plant/machine/date selection as the summary.
+  if(snapshot.alerts?.length){
+    if(y+60>787)header(false);
+    y+=14;text(36,y,'Filtered alerts',12,NAVY,true);y+=18;
+    for(const alert of snapshot.alerts){
+      const lines=wrapText(alert.text,94);
+      const meta=wrapText([alert.plantName,alert.machineName,alert.time,alert.severity].join(' | '),100);
+      const height=12*(lines.length+meta.length)+14;
+      if(y+height>787){header(false);text(36,y,'Filtered alerts (continued)',12,NAVY,true);y+=19;}
+      rect(36,y,523,height,LIGHT);
+      multi(43,y+4,lines,9,INK,true);
+      multi(43,y+5+12*lines.length,meta,8,MUTED);y+=height+3;
     }
   }
   pages.forEach((page,i)=>{ops=page;rect(36,804,523,1,BORDER);text(36,812,'Source: illustrative offline demo data only. Not actual factory production.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});

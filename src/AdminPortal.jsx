@@ -119,8 +119,8 @@ function PlantsPanel({ plants, loading, error, onReload, selectedPlant, setSelec
     <div class="admin-info"><ShieldCheck size={19}/><p>{loading ? 'Loading plant directory…' : DEMO_MODE ? 'Plant 1 and its machine are sample entries. Plant 2 and Plant 3 are placeholders for future onboarding.' : 'Current AWS receiver supports Plant 1 only. Plant 2/3 need secure per-plant backend onboarding.'}</p></div>
   </>;
 }
-function ReportsPanel({ plant }) {
-  if (DEMO_MODE) return <AdminReports fleet={adminDemoData}/>;
+function ReportsPanel({ plant, onRootBack }) {
+  if (DEMO_MODE) return <AdminReports fleet={adminDemoData} onRootBack={onRootBack}/>;
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">PERFORMANCE</span><h2>Plant reports</h2><p>{DEMO_MODE ? 'Illustrative metrics, not actual production' : 'Available live operational summary'}</p></div><span class="admin-live-tag">{plantLabel(plant)}</span></div>
     <div class="admin-stat-grid">
@@ -247,7 +247,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <main class="admin-main">
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard"/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='reports'&&<ReportsPanel plant={selectedPlant}/>}
+        {active==='reports'&&<ReportsPanel plant={selectedPlant} onRootBack={()=>changePage('dashboard')}/>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='settings'&&<SettingsPanel users={users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest}/>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}

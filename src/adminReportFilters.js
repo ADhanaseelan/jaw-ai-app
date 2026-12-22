@@ -1,6 +1,8 @@
 // Report rows and filters use the same offline demo dataset as the dashboard.
-import {machineProductionSummary} from "./adminMachineProduction.js";
+import {machineProductionSummary, runtimeSeconds} from "./adminMachineProduction.js";
 export const defaultReportFilters=()=>({mode:'plant',order:'plant-first',plant:'all',machine:'all'});
+// A detail report always stays inside the opened plant, even when machine filters change.
+export const plantDetailFilters=(plantId,machine='all')=>({mode:'custom',order:'plant-first',plant:plantId,machine});
 export const machineUnitKey=(plantId,machineId)=>'unit:'+plantId+'/'+machineId;
 export const machineTypeKey=type=>'type:'+type;
 const pair=(plantId,machineId)=>JSON.stringify([plantId,machineId]);
@@ -82,14 +84,47 @@ export function demoReportDate(now=new Date()){
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
   return parts.year+'-'+parts.month+'-'+parts.day;
 }
+const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+export const defaultReportPeriod=today=>({mode:'day',day:today,month:today.slice(0,7),start:today,end:today});
+export const reportPeriodLabel=mode=>mode==='month'?'Month-wise':mode==='custom'?'Custom dates':'Day-wise';
+
+// Resolve inclusive calendar dates without local/UTC conversion of the user's dates.
+export function reportPeriodRange(period,today){
+  if(!validDate(today))return null;
+  let start,end;
+  if(period.mode==='day'){start=end=period.day;}
+  else if(period.mode==='month'){
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period.month||''))return null;
+    start=period.month+'-01';
+    if(!validDate(start)||start>today)return null;
+    const last=new Date(start+'T00:00:00Z');
+    last.setUTCMonth(last.getUTCMonth()+1,0);
+    end=last.toISOString().slice(0,10);
+    if(end>today)end=today; // current month to date
+  }else if(period.mode==='custom'){start=period.start;end=period.end;}
+  else return null;
+  if(!validDate(start)||!validDate(end)||start>end||end>today)return null;
+  return {start,end};
+}
 export function demoReportForRange(fleet,range,today){
-  const start=range?.start||today,end=range?.end||today;
-  const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+  const start=range?.start??today,end=range?.end??today;
   const available=validDate(start)&&validDate(end)&&validDate(today)&&start<=today&&end===today;
   return {...fleet,plants:available?fleet.plants:[],alerts:available?fleet.alerts:[],start,end,demoDate:available?today:null,isDemo:true};
 }
+function durationSummary(rows,field){
+  const values=rows.map(row=>runtimeSeconds(row[field])).filter(value=>value!==null);
+  const total=values.reduce((sum,value)=>sum+value,0);
+  const pad=value=>String(value).padStart(2,'0');
+  return {value:values.length?pad(Math.floor(total/3600))+':'+pad(Math.floor(total/60)%60)+':'+pad(total%60):'—',known:values.length};
+}
 export function makeAdminReportSnapshot(data,filters,scopeData=data){
   const rows=filteredReportRows(data,filters);
-  return {filters:{...filters},start:data.start||null,end:data.end||null,generatedAt:data.generatedAt||null,scope:reportScopeLabel(scopeData,filters),isDemo:data.isDemo===true,demoDate:data.demoDate||null,rows,summary:summarizeReportRows(rows),groups:groupReportPlants(rows),
+  const machines=new Map(rows.map(row=>[pair(row.plantId,row.machineId),row]));
+  const alerts=(data.alerts||[]).flatMap(alert=>{
+    const machine=machines.get(pair(alert.plantId,alert.machineId));
+    return machine?[{...alert,plantName:machine.plantName,machineName:machine.machineName}]:[];
+  });
+  return {filters:{...filters},start:data.start||null,end:data.end||null,generatedAt:data.generatedAt||null,scope:reportScopeLabel(scopeData,filters),isDemo:data.isDemo===true,demoDate:data.demoDate||null,periodMode:data.periodMode||null,rows,alerts,
+    durations:{runtime:durationSummary(rows,'runtime'),downtime:durationSummary(rows,'downtime')},summary:summarizeReportRows(rows),groups:groupReportPlants(rows),
     plantGrouped:filters.mode==='plant'||(filters.mode==='custom'&&filters.order==='plant-first')};
 }

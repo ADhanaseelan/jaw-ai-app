@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {temporaryDashboardData as data} from '../src/adminTemporaryData.js';
-import {defaultReportFilters, updateReportFilters, makeAdminReportSnapshot, reportFilterOptions, machineTypeKey, machineUnitKey, demoReportDate, demoReportForRange, reportMachineProductionLabel} from '../src/adminReportFilters.js';
+import {defaultReportFilters, updateReportFilters, makeAdminReportSnapshot, reportFilterOptions, machineTypeKey, machineUnitKey, demoReportDate, demoReportForRange, reportMachineProductionLabel, defaultReportPeriod, reportPeriodRange, plantDetailFilters} from '../src/adminReportFilters.js';
 import {buildAdminReportPdf,adminReportFilename} from '../src/adminReportPdf.js';
 
 const select=(filters,...entries)=>entries.reduce((state,[field,value])=>updateReportFilters(state,field,value),filters);
@@ -99,4 +99,64 @@ test('report card matches machine dashboard production and retains exact runtime
 test('export name changes for successive downloads within the same second',()=>{
   const s=makeAdminReportSnapshot(data,initial());
   assert.notEqual(adminReportFilename(s,new Date('2026-12-22T12:00:00.001Z')),adminReportFilename(s,new Date('2026-12-22T12:00:00.002Z')));
+});
+
+test('day, month and custom period resolve inclusive dates including leap years',()=>{
+  const today='2026-12-22',p=defaultReportPeriod(today);
+  assert.deepEqual(reportPeriodRange(p,today),{start:today,end:today});
+  assert.deepEqual(reportPeriodRange({...p,mode:'day',day:'2026-12-02'},today),{start:'2026-12-02',end:'2026-12-02'});
+  assert.deepEqual(reportPeriodRange({...p,mode:'month'},today),{start:'2026-12-01',end:today});
+  assert.deepEqual(reportPeriodRange({...p,mode:'month',month:'2024-02'},today),{start:'2024-02-01',end:'2024-02-29'});
+  assert.deepEqual(reportPeriodRange({...p,mode:'month',month:'2025-02'},today),{start:'2025-02-01',end:'2025-02-28'});
+  assert.deepEqual(reportPeriodRange({...p,mode:'custom',start:'2026-11-15',end:today},today),{start:'2026-11-15',end:today});
+});
+test('period rejects invalid, inverted, blank and future dates',()=>{
+  const today='2026-12-22',p=defaultReportPeriod(today);
+  for(const change of [{day:'2026-02-30'},{day:''},{day:'2026-12-23'},{mode:'month',month:'2027-01'},{mode:'month',month:'2026-13'},{mode:'custom',start:today,end:'2026-12-01'},{mode:'custom',end:'2026-12-23'}]){
+    assert.equal(reportPeriodRange({...p,...change},today),null);
+  }
+  assert.equal(demoReportForRange(data,{start:'',end:''},today).demoDate,null);
+});
+test('opening a plant report starts with all its machines; filters cannot cross its boundary',()=>{
+  const f=plantDetailFilters('plant-001');
+  const all=makeAdminReportSnapshot(data,f);
+  assert.deepEqual(all.rows.map(row=>row.machineId),['p1-crusher','p1-feeder']);
+  assert.deepEqual(reportFilterOptions(data,f).machines.map(m=>m.key),[machineUnitKey('plant-001','p1-crusher'),machineUnitKey('plant-001','p1-feeder')]);
+  assert.equal(all.summary.alertCount,2);
+  assert.equal(all.alerts.length,2);
+  assert.equal(all.durations.runtime.value,'12:22:00');
+  assert.equal(all.durations.downtime.value,'01:30:00');
+  const detail=makeAdminReportSnapshot(data,plantDetailFilters('plant-001',machineUnitKey('plant-001','p1-crusher')));
+  assert.equal(detail.summary.production,840);
+  assert.equal(detail.durations.runtime.value,'06:24:00');
+  assert.equal(detail.alerts.length,1);
+  assert.equal(detail.alerts[0].id,'a01');
+  assert.equal(makeAdminReportSnapshot(data,plantDetailFilters('plant-001',machineUnitKey('plant-002','p2-screen'))).rows.length,0);
+  assert.equal(makeAdminReportSnapshot(data,plantDetailFilters('plant-001',machineTypeKey('Material transport'))).rows.length,0);
+});
+test('selected plant month report and PDF contain just the chosen machine and alerts',()=>{
+  const today='2026-12-22';
+  const period={...defaultReportPeriod(today),mode:'month'};
+  const scoped={...demoReportForRange(data,reportPeriodRange(period,today),today),periodMode:period.mode};
+  const s=makeAdminReportSnapshot(scoped,plantDetailFilters('plant-001',machineUnitKey('plant-001','p1-crusher')),data);
+  assert.equal(s.start,'2026-12-01');
+  assert.equal(s.end,today);
+  const pdf=buildAdminReportPdf(s);
+  assert.match(pdf,/Month-wise/);
+  assert.match(pdf,/2026-12-01 to 2026-12-22/);
+  assert.match(pdf,/Motor load above expected range/);
+  assert.match(pdf,/Combined machine runtime: 06:24:00/);
+  for(const term of ['Vibrating Feeder 01','Feeder throughput adjustment','Cone crusher stopped','NESANS'])assert.ok(!pdf.includes(term),term);
+});
+test('past-month plant report retains plant scope but fabricates no historical metrics or alerts',()=>{
+  const today='2026-12-22';
+  const period={...defaultReportPeriod(today),mode:'month',month:'2026-11'};
+  const scoped=demoReportForRange(data,reportPeriodRange(period,today),today);
+  const s=makeAdminReportSnapshot(scoped,plantDetailFilters('plant-001'),data);
+  assert.match(s.scope,/Kannan Blue Metals/);
+  assert.deepEqual(s.rows,[]);
+  assert.deepEqual(s.alerts,[]);
+  assert.equal(s.summary.production,null);
+  assert.equal(s.durations.runtime.value,'—');
+  assert.equal(scoped.demoDate,null);
 });

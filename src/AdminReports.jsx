@@ -1,9 +1,10 @@
-import { useState } from 'preact/hooks';
-import { ChartColumn, Download, Share2, SlidersHorizontal, Factory, HardDrive, Clock3, Bell } from 'lucide-preact';
-import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange } from './adminReportFilters.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { ArrowLeft, ChartColumn, Download, Share2, SlidersHorizontal, Factory, HardDrive, Clock3, Bell, ChevronRight } from 'lucide-preact';
+import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel, reportMachineProductionLabel, demoReportDate, demoReportForRange, defaultReportPeriod, reportPeriodRange, reportPeriodLabel, plantDetailFilters } from './adminReportFilters.js';
 import { downloadAdminReport, shareAdminReport } from './adminReportExport.js';
 import './admin-reports.css';
-
 
 function ReportStat({label,value,detail}){
   return <article class="admin-stat admin-report-stat"><span class="admin-stat-label">{label}</span><strong>{value}</strong>{detail&&<small class="admin-stat-sub">{detail}</small>}</article>;
@@ -11,7 +12,7 @@ function ReportStat({label,value,detail}){
 const statusClass=state=>state==='RUNNING'?'running':state==='STOPPED'?'stopped':state==='MAINTENANCE'?'maintenance':'unknown';
 const statusText=state=>state==='RUNNING'?'Running':state==='STOPPED'?'Stopped':state==='MAINTENANCE'?'Maintenance':'Unknown';
 
-function MachineReportRow({row,showPlant}){
+function MachineReportRow({row,showPlant,onOpenPlant,disabled}){
   return <article class="admin-report-machine">
     <div class="admin-report-machine-top">
       <span class="admin-report-machine-icon"><HardDrive size={19}/></span>
@@ -24,16 +25,21 @@ function MachineReportRow({row,showPlant}){
       <span><ChartColumn size={13}/><span>Production <b>{reportMachineProductionLabel(row)}</b></span></span>
       <span><Bell size={13}/><span>Alerts <b>{row.alerts}</b></span></span>
     </div>
+    {onOpenPlant&&<button type="button" disabled={disabled} class="admin-report-plant-link" onClick={()=>onOpenPlant(row.plantId)}>View plant report <ChevronRight size={15}/></button>}
   </article>;
 }
-function PlantReportGroup({group}){
-  return <article class="admin-report-group">
+function PlantReportGroup({group,onOpen,disabled}){
+  return <button class="admin-report-group admin-report-group-button" type="button" disabled={disabled} onClick={()=>onOpen(group.id)} aria-label={'View plant report: '+group.name+' '+group.client}>
     <div class="admin-report-group-head">
       <img src={group.image} class="admin-report-group-logo" alt={group.client+' logo'} loading="lazy"/>
-      <div><strong>{group.name} · {group.client}</strong><small>{group.summary.running}/{group.summary.machineCount} running · {reportProductionLabel(group.summary.production)} ({group.summary.knownProductionCount}/{group.summary.machineCount} readings) · {group.summary.alertCount} alerts</small></div>
+      <div><strong>{group.name} · {group.client}</strong><small>{group.summary.machineCount} machines · {group.summary.running} running</small></div>
+      <ChevronRight class="admin-report-card-arrow" size={19}/>
     </div>
-    <div class="admin-report-machine-list">{group.rows.map(row=><MachineReportRow key={row.plantId+'/'+row.machineId} row={row}/>)}</div>
-  </article>;
+    <div class="admin-report-plant-totals">
+      <span><small>Machine production</small><b>{reportProductionLabel(group.summary.production)}</b><small>{group.summary.knownProductionCount}/{group.summary.machineCount} readings</small></span>
+      <span><small>Alerts</small><b>{group.summary.alertCount}</b></span>
+    </div>
+  </button>;
 }
 function PlantSelect({filters,options,onChange,label='Plant'}){
   return <label>{label}<select aria-label={label} value={filters.plant} onChange={e=>onChange('plant',e.currentTarget.value)}>
@@ -47,24 +53,80 @@ function MachineSelect({filters,options,onChange,includeTypes=true}){
     {options.machines.length>0&&<optgroup label="Individual machines">{options.machines.map(item=><option value={item.key} key={item.key}>{item.label}</option>)}</optgroup>}
   </select></label>;
 }
+function PeriodFilter({period,today,onChange}){
+  return <>
+    <div class="admin-report-field-label">Report period</div>
+    <div class="admin-report-tabs" role="group" aria-label="Report period">
+      {['day','month','custom'].map(mode=><button key={mode} type="button" class={period.mode===mode?'selected':''} aria-pressed={period.mode===mode} onClick={()=>onChange('mode',mode)}>{mode==='day'?'Day-wise':mode==='month'?'Month-wise':'Custom'}</button>)}
+    </div>
+    <div class={'admin-report-selects'+(period.mode==='custom'?' custom':'')}>
+      {period.mode==='day'?<label>Date<input type="date" aria-label="Report day" value={period.day} max={today} onInput={e=>onChange('day',e.currentTarget.value)}/></label>
+        :period.mode==='month'?<label>Month<input type="month" aria-label="Report month" value={period.month} max={today.slice(0,7)} onInput={e=>onChange('month',e.currentTarget.value)}/></label>
+        :<><label>From date<input type="date" aria-label="Report start date" value={period.start} max={today} onInput={e=>onChange('start',e.currentTarget.value)}/></label>
+        <label>To date<input type="date" aria-label="Report end date" value={period.end} min={period.start} max={today} onInput={e=>onChange('end',e.currentTarget.value)}/></label></>}
+    </div>
+  </>;
+}
+function PlantAlerts({alerts}){
+  return <section class="admin-panel admin-report-results">
+    <div class="admin-panel-heading"><h3>Plant alerts</h3><Bell size={19}/></div>
+    {alerts.length?<div class="admin-report-alert-list">{alerts.map((a,i)=><article key={a.id||i} class="admin-report-alert">
+      <div><strong>{a.text}</strong><small>{a.machineName} · {a.time}</small></div><span>{a.severity}</span>
+    </article>)}</div>:<p class="admin-muted">No alerts for this selection.</p>}
+  </section>;
+}
 
-export default function AdminReports({fleet}){
+export default function AdminReports({fleet,onRootBack}){
   const today=demoReportDate();
-  const [range,setRange]=useState(null);
-  const [start,setStart]=useState(today);
-  const [end,setEnd]=useState(today);
-  const data=demoReportForRange(fleet,range,today);
-  const valid=Boolean(data.demoDate);
-
+  const [period,setPeriod]=useState(()=>defaultReportPeriod(today));
   const [filters,setFilters]=useState(defaultReportFilters);
+  const [detailPlantId,setDetailPlantId]=useState(null);
+  const [detailMachine,setDetailMachine]=useState('all');
   const [expanded,setExpanded]=useState(false);
   const [busy,setBusy]=useState('');
   const [notice,setNotice]=useState(null);
-  const options=reportFilterOptions(fleet,filters);
-  const snapshot=makeAdminReportSnapshot(data,filters,fleet);
+  const rootRef=useRef(null);
+  const previousScroll=useRef(0);
+  const selectedPlant=fleet.plants.find(plant=>plant.id===detailPlantId);
+  const effectiveFilters=selectedPlant?plantDetailFilters(selectedPlant.id,detailMachine):filters;
+  const range=reportPeriodRange(period,today);
+  const data={...(range?demoReportForRange(fleet,range,today):demoReportForRange(fleet,{start:'',end:''},today)),periodMode:period.mode};
+  const valid=Boolean(range&&data.demoDate);
+  const options=reportFilterOptions(fleet,effectiveFilters);
+  const snapshot=makeAdminReportSnapshot(data,effectiveFilters,fleet);
   const summary=snapshot.summary;
   const change=(field,value)=>{setFilters(current=>updateReportFilters(current,field,value));setNotice(null);};
-  const reset=()=>{setFilters(defaultReportFilters());setRange(null);setStart(today);setEnd(today);setNotice(null);};
+  const changePeriod=(field,value)=>{setPeriod(current=>({...current,[field]:value}));setNotice(null);};
+  const changeMachine=(_,value)=>{setDetailMachine(value);setNotice(null);};
+  const reset=()=>{if(selectedPlant)setDetailMachine('all');else setFilters(defaultReportFilters());setPeriod(defaultReportPeriod(today));setNotice(null);};
+  const openPlant=id=>{
+    if(busy||!fleet.plants.some(plant=>plant.id===id))return;
+    previousScroll.current=rootRef.current?.closest('.admin-main')?.scrollTop||0;
+    setDetailMachine('all');setDetailPlantId(id);setExpanded(false);setNotice(null);
+  };
+  const closePlant=()=>{
+    if(busy)return;
+    setDetailPlantId(null);setDetailMachine('all');setExpanded(false);setNotice(null);
+  };
+  useEffect(()=>{
+    const scroller=rootRef.current?.closest('.admin-main');
+    if(scroller)scroller.scrollTop=detailPlantId?0:previousScroll.current;
+  },[detailPlantId]);
+  const nativeBack=useRef(null);
+  nativeBack.current=()=>{
+    if(busy)return;
+    if(expanded){setExpanded(false);return;}
+    if(selectedPlant){closePlant();return;}
+    onRootBack?.();
+  };
+  useEffect(()=>{
+    if(!Capacitor.isNativePlatform())return;
+    let disposed=false,listener;
+    NativeApp.addListener('backButton',()=>nativeBack.current?.()).then(handle=>{
+      if(disposed)handle.remove();else listener=handle;
+    }).catch(error=>console.warn('Reports Back handler unavailable',error));
+    return()=>{disposed=true;listener?.remove();};
+  },[]);
   const exportReport=async kind=>{
     if(busy||!valid||!snapshot.rows.length)return;
     setBusy(kind);setNotice(null);
@@ -75,11 +137,16 @@ export default function AdminReports({fleet}){
       setNotice({ok:false,text:error?.name==='AbortError'?'Share cancelled.':error.message||'Could not export the PDF. Try again.'});
     }finally{setBusy('');}
   };
-  return <div class="admin-demo-reports admin-report-page">
+  return <div class="admin-demo-reports admin-report-page" ref={rootRef}>
+    {selectedPlant&&<button type="button" disabled={!!busy} class="admin-report-back" onClick={closePlant}><ArrowLeft size={18}/> All reports</button>}
     <div class="admin-section-heading admin-report-heading">
-      <div><h2>Reports</h2><p>Offline sample data · not factory readings</p></div>
+      <div><h2>{selectedPlant?selectedPlant.name+' report':'Reports'}</h2><p>Offline sample data · not factory readings</p></div>
       <button type="button" class="admin-action admin-report-filter-toggle" aria-expanded={expanded} aria-controls="report-filter-controls" onClick={()=>setExpanded(value=>!value)}><SlidersHorizontal size={18}/> Filters</button>
     </div>
+    {selectedPlant&&<section class="admin-panel admin-report-plant-identity">
+      <img src={selectedPlant.image} class="admin-report-group-logo" alt={selectedPlant.client+' logo'}/>
+      <div><strong>{selectedPlant.client}</strong><small>{selectedPlant.name} · {selectedPlant.district}</small><small>{selectedPlant.location}</small></div>
+    </section>}
     <div class="admin-report-actions">
       <button type="button" class="admin-action" disabled={!!busy||!valid||!summary.machineCount} onClick={()=>exportReport('download')}><Download size={17}/>{busy==='download'?'Downloading…':'Download PDF'}</button>
       <button type="button" class="admin-outline" disabled={!!busy||!valid||!summary.machineCount} onClick={()=>exportReport('share')}><Share2 size={17}/>{busy==='share'?'Sharing…':'Share PDF'}</button>
@@ -88,40 +155,45 @@ export default function AdminReports({fleet}){
     {expanded&&<section id="report-filter-controls" class="admin-panel admin-report-filters" aria-label="Report filters">
       <div class="admin-panel-heading"><h3><SlidersHorizontal size={18}/> Report filters</h3><button type="button" class="admin-outline" disabled={!!busy} onClick={reset}>Reset</button></div>
       <fieldset disabled={!!busy} class="admin-report-filter-fields">
-        <div class="admin-report-selects custom">
-          <label>From date<input aria-label="Report start date" type="date" value={start} max={today} onInput={e=>setStart(e.currentTarget.value)}/></label>
-          <label>To date<input aria-label="Report end date" type="date" value={end} min={start} max={today} onInput={e=>setEnd(e.currentTarget.value)}/></label>
-        </div>
-        <button type="button" class="admin-outline" disabled={!start||!end||end<start||end>today} onClick={()=>{setNotice(null);setRange({start,end});}}>Apply date range</button>
-        <div class="admin-report-tabs" role="group" aria-label="Report filter mode">
-          {[[ 'plant','Plant-wise'],['machine','Machine-wise'],['custom','Custom']].map(([key,label])=><button key={key} type="button" class={filters.mode===key?'selected':''} aria-pressed={filters.mode===key} onClick={()=>change('mode',key)}>{label}</button>)}
-        </div>
-        {filters.mode==='custom'&&<div class="admin-report-order" role="group" aria-label="Custom filter order">
-          <button type="button" class={filters.order==='plant-first'?'selected':''} aria-pressed={filters.order==='plant-first'} onClick={()=>change('order','plant-first')}>Plant → Machine</button>
-          <button type="button" class={filters.order==='machine-first'?'selected':''} aria-pressed={filters.order==='machine-first'} onClick={()=>change('order','machine-first')}>Machine → Plant</button>
-        </div>}
-        <div class={'admin-report-selects'+(filters.mode==='custom'?' custom':'')}>
-          {filters.mode==='plant'?<PlantSelect filters={filters} options={options} onChange={change}/>
-            :filters.mode==='machine'?<MachineSelect filters={filters} options={options} onChange={change}/>
-            :filters.order==='plant-first'?<><PlantSelect filters={filters} options={options} onChange={change}/><MachineSelect filters={filters} options={options} onChange={change} includeTypes={false}/></>
-            :<><MachineSelect filters={filters} options={options} onChange={change}/><PlantSelect filters={filters} options={options} onChange={change}/></>}
-        </div>
+        <PeriodFilter period={period} today={today} onChange={changePeriod}/>
+        {!range&&<p class="admin-error" role="alert">Choose a valid date or date range up to today.</p>}
+        {selectedPlant?<div class="admin-report-selects"><MachineSelect filters={effectiveFilters} options={options} onChange={changeMachine}/></div>:<>
+          <div class="admin-report-field-label">Report scope</div>
+          <div class="admin-report-tabs" role="group" aria-label="Report filter mode">
+            {[[ 'plant','Plant-wise'],['machine','Machine-wise'],['custom','Custom']].map(([key,label])=><button key={key} type="button" class={filters.mode===key?'selected':''} aria-pressed={filters.mode===key} onClick={()=>change('mode',key)}>{label}</button>)}
+          </div>
+          {filters.mode==='custom'&&<div class="admin-report-order" role="group" aria-label="Custom filter order">
+            <button type="button" class={filters.order==='plant-first'?'selected':''} aria-pressed={filters.order==='plant-first'} onClick={()=>change('order','plant-first')}>Plant → Machine</button>
+            <button type="button" class={filters.order==='machine-first'?'selected':''} aria-pressed={filters.order==='machine-first'} onClick={()=>change('order','machine-first')}>Machine → Plant</button>
+          </div>}
+          <div class={'admin-report-selects'+(filters.mode==='custom'?' custom':'')}>
+            {filters.mode==='plant'?<PlantSelect filters={filters} options={options} onChange={change}/>
+              :filters.mode==='machine'?<MachineSelect filters={filters} options={options} onChange={change}/>
+              :filters.order==='plant-first'?<><PlantSelect filters={filters} options={options} onChange={change}/><MachineSelect filters={filters} options={options} onChange={change} includeTypes={false}/></>
+              :<><MachineSelect filters={filters} options={options} onChange={change}/><PlantSelect filters={filters} options={options} onChange={change}/></>}
+          </div>
+        </>}
       </fieldset>
     </section>}
-    <p class="admin-muted" role="status">{valid?'Current-day sample snapshot: '+today+'. No historical records are stored in the demo.':'No sample report exists for the selected date range.'}</p>
-    <div class="admin-report-scope" role="status"><span>{snapshot.scope.replaceAll(' | ',' · ')} · {range?range.start+' to '+range.end:today}</span><b>{summary.machineCount} machines</b></div>
+    <div class="admin-report-scope" role="status"><span>{reportPeriodLabel(period.mode)} · {range?(range.start===range.end?range.start:range.start+' to '+range.end):'Invalid date selection'}<br/>{snapshot.scope.replaceAll(' | ',' · ')}</span><b>{summary.machineCount} machines</b></div>
+    <p class="admin-muted" role="status">{valid?'Current-day sample snapshot: '+today+'. No historical records are stored in the demo.':range?'No sample report exists for the selected date range.':'Select a valid report period.'}</p>
     <div class="admin-stat-grid admin-report-stats">
-      <ReportStat label="Plants" value={valid?summary.plantCount:"—"}/>
+      <ReportStat label={selectedPlant?'Machines':'Plants'} value={valid?(selectedPlant?summary.machineCount:summary.plantCount):"—"}/>
       <ReportStat label="Running machines" value={valid?summary.running+' / '+summary.machineCount:"—"}/>
       <ReportStat label="Recorded machine tonnes" value={reportProductionLabel(summary.production)} detail={valid?summary.knownProductionCount+'/'+summary.machineCount+' readings':null}/>
       <ReportStat label="Alerts" value={valid?summary.alertCount:"—"}/>
+      {selectedPlant&&<>
+        <ReportStat label="Combined machine runtime" value={snapshot.durations.runtime.value} detail={valid?snapshot.durations.runtime.known+'/'+summary.machineCount+' readings':null}/>
+        <ReportStat label="Combined machine downtime" value={snapshot.durations.downtime.value} detail={valid?snapshot.durations.downtime.known+'/'+summary.machineCount+' readings':null}/>
+      </>}
     </div>
     {valid&&<p class="admin-muted">Production totals sum available machine readings, not net plant output.</p>}
     <section class="admin-panel admin-report-results">
-      <div class="admin-panel-heading"><h3>{snapshot.plantGrouped?'Plant reports':'Machine reports'}</h3>{snapshot.plantGrouped?<Factory size={20}/>:<HardDrive size={20}/>}</div>
-      {!summary.machineCount?<div class="admin-empty"><ChartColumn size={28}/><b>No reports match the selected filters.</b><p>{valid?"Choose a different plant or machine.":"Historical factory records are not available in this offline demo. Choose today."}</p><button type="button" class="admin-outline" onClick={reset}>Reset filters</button></div>
-        :snapshot.plantGrouped?<div class="admin-report-group-list">{snapshot.groups.map(group=><PlantReportGroup key={group.id} group={group}/>)}</div>
-        :<div class="admin-report-flat-list">{snapshot.rows.map(row=><MachineReportRow key={row.plantId+'/'+row.machineId} row={row} showPlant/>)}</div>}
+      <div class="admin-panel-heading"><h3>{selectedPlant?'Machine reports':snapshot.plantGrouped?'Plant reports':'Machine reports'}</h3>{!selectedPlant&&snapshot.plantGrouped?<Factory size={20}/>:<HardDrive size={20}/>}</div>
+      {!summary.machineCount?<div class="admin-empty"><ChartColumn size={28}/><b>No reports match the selected filters.</b><p>{valid?"Choose a different plant or machine.":"Historical factory records are not available in this offline demo. Choose today."}</p><button type="button" class="admin-outline" disabled={!!busy} onClick={reset}>Reset filters</button></div>
+        :!selectedPlant&&snapshot.plantGrouped?<div class="admin-report-group-list">{snapshot.groups.map(group=><PlantReportGroup key={group.id} group={group} onOpen={openPlant} disabled={!!busy}/>)}</div>
+        :<div class="admin-report-flat-list">{snapshot.rows.map(row=><MachineReportRow key={row.plantId+'/'+row.machineId} row={row} showPlant={!selectedPlant} onOpenPlant={selectedPlant?null:openPlant} disabled={!!busy}/>)}</div>}
     </section>
+    {selectedPlant&&valid&&<PlantAlerts alerts={snapshot.alerts}/>}
   </div>;
 }
