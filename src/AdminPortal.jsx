@@ -122,7 +122,7 @@ function SettingsPanel({account,fleet,createRequest}){
       <button type="button" class={theme==='light'?'selected':''} aria-pressed={theme==='light'} onClick={()=>chooseTheme('light')}><Sun size={19}/> Light mode</button>
       <button type="button" class={theme==='dark'?'selected':''} aria-pressed={theme==='dark'} onClick={()=>chooseTheme('dark')}><Moon size={19}/> Dark mode</button></div></section>
     <ExportRequests account={account}/>
-    {canManage&&<><Registry plants={fleet.plants} connected={fleet.connected}/>
+    {canManage&&<>
     <section class="admin-panel">
       <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
       {expanded&&<form class="admin-user-form" onSubmit={create}>
@@ -195,7 +195,7 @@ export default function AdminPortal({account,onLogout}){
           <button type="button" class="admin-outline admin-profile-signout" onClick={onLogout}><LogOut size={17}/> Sign out</button></section>}
         {error&&<p class="admin-error" role="status">{error}</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><>{canManage&&<Registry plants={fleet.plants} connected={fleet.connected}/>}<AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></></DashboardRecovery>}
         {active==='reports'&&<DashboardRecovery><AdminReports fleet={fleet}/></DashboardRecovery>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} createRequest={createRequest}/></DashboardRecovery>}
