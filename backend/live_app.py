@@ -131,13 +131,15 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"]!="http" or scope.get("method") not in ("POST","PUT","PATCH"):
             await self.app(scope,receive,send);return
+        # Raise upload limit only for approved PDF uploads, not other endpoints.
+        request_limit = 1400000 if scope.get("path", "").startswith("/api/export-requests/") and scope.get("path", "").endswith("/approve") else self.limit
         chunks=[];size=0
         while True:
             message=await receive()
             if message["type"]=="http.disconnect":return
             chunk=message.get("body",b"")
             size+=len(chunk)
-            if size>self.limit:
+            if size>request_limit:
                 await Response('{"detail":"Request body too large"}',status_code=413,media_type="application/json",headers={"Cache-Control":"no-store"})(scope,receive,send)
                 return
             chunks.append(chunk)

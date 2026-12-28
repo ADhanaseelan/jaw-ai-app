@@ -7,7 +7,8 @@ import base64
 import binascii
 import secrets
 import time
-from datetime import datetime, timedelta\nfrom zoneinfo import ZoneInfo
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
