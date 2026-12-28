@@ -45,6 +45,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
       text(42,y+6,label,9,INK,true);multi(142,y+6,lines,9,INK);y+=height;};
     meta('Report scope',scope);
     meta('Date range',[snapshot.start&&snapshot.end?snapshot.start+' to '+snapshot.end:'Latest available live readings']);
+    meta('Snapshot',['Authorized telemetry · no illustrative factory readings']);
     meta('Generated',[date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST']);
     if(first){
       const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Reported running',s.running+' / '+s.machineCount],['Machine tonnes',production(s.production)],['Matched alerts',String(s.alertCount)]];
@@ -87,7 +88,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
     [row.plantName,row.client],[row.machineName,row.type],[format(row.state)],
     [format(row.runtime),format(row.downtime)],[production(row.production)],[String(row.alerts)],
   ],i));
-  if(snapshot.plantGrouped&&snapshot.groups.length){
+  if(snapshot.groups.length){
     if(y+35+snapshot.groups.length*25>787){header(false);}
     y+=14;text(36,y,'Plant summary',12,NAVY,true);y+=20;
     for(const group of snapshot.groups){
@@ -97,6 +98,28 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
       text(295,y+6,group.summary.running+'/'+group.summary.machineCount+' running',8,MUTED);
       text(393,y+6,production(group.summary.production),9,INK,true);
       text(500,y+6,group.summary.alertCount+' alerts',8,MUTED);y+=27;
+    }
+  }
+  // Only actual alert records from the filtered snapshot are shown. Never
+  // synthesize alerts from a numerical count.
+  if(snapshot.alerts?.length){
+    const alertCols=[{w:218,limit:41},{w:182,limit:34},{w:51,limit:10},{w:72,limit:13}];
+    const alertHeader=continued=>{
+      if(y+65>787)header(false);
+      y+=14;text(36,y,'Filtered alerts'+(continued?' (continued)':''),12,NAVY,true);y+=20;
+      let x=36;rect(36,y,523,24,LIGHT);
+      ['Alert description','Machine & details','Time','Category'].forEach((label,i)=>{
+        border(x,y,alertCols[i].w,24);text(x+5,y+5,label,8,INK,true);x+=alertCols[i].w;
+      });y+=24;
+    };
+    alertHeader(false);
+    for(const alert of snapshot.alerts){
+      const cells=[alert.text,alert.plantName+' | '+alert.machineName,alert.time,alert.severity];
+      const lines=cells.map((cell,i)=>wrapText(cell,alertCols[i].limit));
+      const height=Math.max(24,Math.max(...lines.map(parts=>parts.length))*12+9);
+      if(y+height>787){header(false);alertHeader(true);}
+      let x=36;lines.forEach((parts,i)=>{border(x,y,alertCols[i].w,height);multi(x+5,y+4,parts,8,INK,i===0);x+=alertCols[i].w;});
+      y+=height;
     }
   }
   pages.forEach((page,i)=>{ops=page;rect(36,804,523,1,BORDER);text(36,812,'Source: authorized plant readings. Verify coverage and missing measurements.',8,MUTED);text(499,812,'Page '+(i+1)+' / '+pages.length,8,MUTED);});
