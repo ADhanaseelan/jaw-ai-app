@@ -125,7 +125,7 @@ function SettingsPanel({account,fleet,createRequest}){
       <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
       {expanded&&<form class="admin-user-form" onSubmit={create}>
         <label>Username<input required minLength={3} maxLength={40} value={name} onInput={e=>setName(e.currentTarget.value)} autoComplete="off"/></label>
-        <label>Password<input required type="password" minLength={12} maxLength={128} value={password} onInput={e=>setPassword(e.currentTarget.value)} autoComplete="new-password"/></label>
+        <label>Password<input required type="password" minLength={8} maxLength={128} value={password} onInput={e=>setPassword(e.currentTarget.value)} autoComplete="new-password"/></label>
         <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
         {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option value={p.id} key={p.id}>{p.name} · {p.client}</option>)}</select></label>}
         <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setExpanded(false);setPassword('');}}>Cancel</button><button class="admin-action" disabled={busy||!fleet.connected}>Create account</button></div>

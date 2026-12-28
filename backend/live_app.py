@@ -36,7 +36,7 @@ class Login(StrictModel):
 
 class UserCreate(StrictModel):
     username: Username
-    password: Annotated[str,Field(min_length=12,max_length=128)]
+    password: Annotated[str,Field(min_length=8,max_length=128)]
     role: Literal["admin","operator"]="operator"
     plant_id: ID | None=None
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=False)

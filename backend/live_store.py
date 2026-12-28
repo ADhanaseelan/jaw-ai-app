@@ -159,8 +159,8 @@ class Store:
         # Never seed fake plants or reset an existing administrator's password.
         with self.db(True) as db:
             if not db.execute("SELECT 1 FROM users WHERE role='admin' AND active=1").fetchone():
-                if not admin_user or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{2,39}",admin_user) or not admin_password or not 12<=len(admin_password)<=128:
-                    raise RuntimeError("First start requires LIVE_ADMIN_USER and LIVE_ADMIN_PASSWORD (12+ characters)")
+                if not admin_user or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{2,39}",admin_user) or not admin_password or not 8<=len(admin_password)<=128:
+                    raise RuntimeError("First start requires LIVE_ADMIN_USER and LIVE_ADMIN_PASSWORD (8+ characters)")
                 salt = secrets.token_hex(16)
                 db.execute("INSERT INTO users VALUES(?,?,?,?,NULL,1,0)",
                            (admin_user, salt, password_hash(admin_password, salt), "admin"))
