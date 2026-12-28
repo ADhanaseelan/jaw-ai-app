@@ -70,14 +70,9 @@ function Registry({plants,connected}){
     </div>)}
   </section>;
 }
-function SettingsPanel({account,fleet,createRequest}){
+function SettingsPanel({account,fleet,usersRefreshKey}){
   const canManage=account.role==='admin';
   const [theme,setTheme]=useState(()=>document.documentElement.dataset.theme==='dark'?'dark':'light');
-  const [expanded,setExpanded]=useState(createRequest>0);
-  const [name,setName]=useState('');
-  const [password,setPassword]=useState('');
-  const [role,setRole]=useState('operator');
-  const [staffPlant,setStaffPlant]=useState('');
   const [users,setUsers]=useState([]);
   const [userMenu,setUserMenu]=useState('');
   const [deleteConfirm,setDeleteConfirm]=useState('');
@@ -94,13 +89,7 @@ function SettingsPanel({account,fleet,createRequest}){
   const chooseTheme=value=>{setTheme(value);document.documentElement.dataset.theme=value;try{localStorage.setItem('theme',value);}catch{}};
   const loadUsers=async()=>{if(!canManage)return;setLoading(true);
     try{const r=await adminListUsers();setUsers(r.users||[]);}catch(e){setNotice({ok:false,message:e.message});}finally{setLoading(false);}};
-  useEffect(()=>{if(canManage&&fleet.connected)loadUsers();},[fleet.connected,canManage]);
-  useEffect(()=>{if(createRequest>0)setExpanded(true);},[createRequest]);
-  const create=async e=>{e.preventDefault();setBusy(true);setNotice(null);
-    try{await adminRequestUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
-      setName('');setPassword('');setExpanded(false);setNotice({ok:true,message:'Account submitted for approval.'});await loadUsers();await loadApprovals();
-    }catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
-  };
+  useEffect(()=>{if(canManage&&fleet.connected)loadUsers();},[fleet.connected,canManage,usersRefreshKey]);
   const toggle=async u=>{setBusy(true);setNotice(null);
     try{await adminSetUserActive(u.username,!u.active);await loadUsers();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
   };
@@ -124,14 +113,7 @@ function SettingsPanel({account,fleet,createRequest}){
     <ExportRequests account={account}/>
     {canManage&&<>
     <section class="admin-panel">
-      <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>
-      {expanded&&<form class="admin-user-form" onSubmit={create}>
-        <label>Username<input required minLength={3} maxLength={40} value={name} onInput={e=>setName(e.currentTarget.value)} autoComplete="off"/></label>
-        <label>Password<input required type="password" minLength={8} maxLength={128} value={password} onInput={e=>setPassword(e.currentTarget.value)} autoComplete="new-password"/></label>
-        <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
-        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option value={p.id} key={p.id}>{p.name} · {p.client}</option>)}</select></label>}
-        <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setExpanded(false);setPassword('');}}>Cancel</button><button class="admin-action" disabled={busy||!fleet.connected}>Create account</button></div>
-      </form>}
+      <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><UsersRound size={19}/></div>
       {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
       <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={loadUsers} disabled={loading||busy||!fleet.connected}><RefreshCw size={15}/> Refresh</button></div>
       {loading?<p class="admin-muted">Loading accounts…</p>:!fleet.connected?<p class="admin-muted">Account list requires a server connection.</p>:users.length?<div class="admin-users-list">{users.map(u=><div class="admin-user-row" key={u.username}>
@@ -158,6 +140,47 @@ function SettingsPanel({account,fleet,createRequest}){
     <div class="admin-activity-list">{activity.length?activity.map(e=><div class="admin-activity-entry" key={e.id}><b>{e.action.startsWith('approval.')?e.action.replace('approval.','Approval '):e.action}</b><span>{e.target} · by {e.actor}</span><small>{e.timestamp?new Date(e.timestamp).toLocaleString('en-IN'):'Time unavailable'}</small></div>):!activityError&&<p class="admin-muted">No recorded admin activity.</p>}</div></>}</section></>}
   </>;
 }
+function AddUserDialog({fleet,onClose,onCreated}){
+  const [name,setName]=useState('');
+  const [password,setPassword]=useState('');
+  const [role,setRole]=useState('operator');
+  const [staffPlant,setStaffPlant]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    const onKey=e=>{if(e.key==='Escape'&&!busy)onClose();};
+    document.addEventListener('keydown',onKey);
+    return ()=>document.removeEventListener('keydown',onKey);
+  },[busy,onClose]);
+  const submit=async e=>{
+    e.preventDefault();
+    if(busy)return;
+    setBusy(true);setError('');
+    try{
+      await adminRequestUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
+      onCreated();
+    }catch(e){setError(e?.message||'Could not submit account request.');}
+    finally{setBusy(false);}
+  };
+  return <div class="admin-modal-backdrop" onClick={()=>{if(!busy)onClose();}}>
+    <section class="admin-modal admin-add-user-modal" role="dialog" aria-modal="true" aria-labelledby="admin-add-user-title" onClick={e=>e.stopPropagation()}>
+      <div class="admin-panel-heading"><h3 id="admin-add-user-title">Add user</h3>
+        <button type="button" class="admin-header-action" aria-label="Close add user" disabled={busy} onClick={onClose}><X size={19}/></button>
+      </div>
+      <p class="admin-muted">Create an account request for an employee or administrator.</p>
+      {error&&<p class="admin-error" role="alert">{error}</p>}
+      <form class="admin-user-form" onSubmit={submit}>
+        <label>Username<input required minLength={3} maxLength={40} autoComplete="off" value={name} onInput={e=>setName(e.currentTarget.value)}/></label>
+        <label>Password<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={password} onInput={e=>setPassword(e.currentTarget.value)}/></label>
+        <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
+        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>}
+        <div class="admin-form-actions"><button type="button" class="admin-outline" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="submit" class="admin-action" disabled={busy||!fleet.connected}>{busy?'Submitting…':'Create account'}</button>
+        </div>
+      </form>
+    </section>
+  </div>;
+}
 export default function AdminPortal({account,onLogout}){
   const {fleet,error}=useLiveFleet();
   const canManage=account.role==='admin';
@@ -177,15 +200,17 @@ export default function AdminPortal({account,onLogout}){
     catch(e){setProfileError(e.message);}
     finally{setProfileBusy(false);}
   };
-  const [createRequest,setCreateRequest]=useState(0);
+  const [showAddUser,setShowAddUser]=useState(false);
+  const [usersRefreshKey,setUsersRefreshKey]=useState(0);
+  const [accountNotice,setAccountNotice]=useState('');
   const changePage=id=>{setActive(id);setQuickOpen(false);setProfile(false);};
-  const startAddUser=()=>{if(canManage){setCreateRequest(v=>v+1);changePage('settings');}};
+  const startAddUser=()=>{if(canManage){setQuickOpen(false);setShowAddUser(true);setAccountNotice('');}};
   return <div class="admin-root">
     <aside class="admin-sidebar">
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>{canManage?"ADMIN CONSOLE":"PLANT WORKSPACE"}</span></div>
       <p class="admin-menu-label">WORKSPACE</p>
       <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
-      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span></div>
+      <div class="admin-sidebar-bottom">{canManage&&<button type="button" class="admin-outline admin-desktop-add-user" onClick={startAddUser}><Plus size={16}/> Add user</button>}<span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span></div>
     </aside>
     <div class="admin-body">
       <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button admin-profile-edit-entry" aria-label="Open account profile" aria-expanded={profile} onClick={openProfile}><CircleUserRound size={28}/><span class="admin-profile-edit-badge" aria-hidden="true"><Pencil size={10}/></span></button></div></header>
@@ -194,13 +219,15 @@ export default function AdminPortal({account,onLogout}){
           {profileEdit?<form class="admin-user-form" onSubmit={saveProfile}><label>Full name<input maxLength={80} value={profileData.name||''} onInput={e=>setProfileData(x=>({...x,name:e.currentTarget.value}))}/></label><label>Email<input type="email" maxLength={100} value={profileData.email||''} onInput={e=>setProfileData(x=>({...x,email:e.currentTarget.value}))}/></label><label>Phone<input type="tel" maxLength={25} value={profileData.phone||''} onInput={e=>setProfileData(x=>({...x,phone:e.currentTarget.value}))}/></label><div class="admin-form-actions"><button class="admin-outline" type="button" onClick={()=>setProfileEdit(false)}>Cancel</button><button class="admin-action" disabled={profileBusy}>{profileBusy?'Saving…':'Save changes'}</button></div></form>:<><p>{profileData.name||account.username}</p><p class="admin-muted">{profileData.email||'No email'} · {profileData.phone||'No phone'}</p><button class="admin-outline" type="button" onClick={()=>setProfileEdit(true)}><Pencil size={15}/> Edit profile</button></>}
           <button type="button" class="admin-outline admin-profile-signout" onClick={onLogout}><LogOut size={17}/> Sign out</button></section>}
         {error&&<p class="admin-error" role="status">{error}</p>}
+        {accountNotice&&<p class="admin-success" role="status">{accountNotice}</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><>{canManage&&<Registry plants={fleet.plants} connected={fleet.connected}/>}<AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></></DashboardRecovery>}
         {active==='reports'&&<DashboardRecovery><AdminReports fleet={fleet}/></DashboardRecovery>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} createRequest={createRequest}/></DashboardRecovery>}
+        {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} usersRefreshKey={usersRefreshKey}/></DashboardRecovery>}
       </main>
     </div>
+    {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account submitted for approval.');}}/>}
     <div class="admin-mobile-dock">
       {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
         {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
