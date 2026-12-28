@@ -15,9 +15,26 @@ const run = cmd => {
   execSync(cmd, { cwd: root, stdio: 'inherit', env: process.env });
 };
 try {
-  if (!process.env.VITE_API_URL && !(await readFile(join(root, '.env.local'), 'utf8').catch(()=>'')).includes('VITE_API_URL=')) {
-    throw Error('Set VITE_API_URL to the authorized HTTPS backend in .env.local before building Admin APK.');
+  // Use the project's explicitly configured backend; do not allow a stale
+  // machine/user environment variable to silently redirect the Admin APK.
+  const envFile = await readFile(join(root, '.env.local'), 'utf8').catch(() => '');
+  const envLine = envFile.split(/\r?\n/).find(line => /^\s*VITE_API_URL\s*=/.test(line));
+  const fromFile = envLine?.split('=').slice(1).join('=').trim().replace(/^["']|["']$/g, '') || '';
+  if (!fromFile) throw Error('Set VITE_API_URL in .env.local before building the Admin APK.');
+  const rawUrl = fromFile;
+  let apiOrigin;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash) throw Error('invalid origin');
+    apiOrigin = u.origin;
+  } catch {
+    throw Error('VITE_API_URL must be an HTTPS origin without a path or query string.');
   }
+  if (process.env.VITE_API_URL && process.env.VITE_API_URL.trim() !== apiOrigin) {
+    console.warn('Overriding stale shell VITE_API_URL with the URL in .env.local.');
+  }
+  process.env.VITE_API_URL = apiOrigin;
+  console.log('Admin API URL:', apiOrigin);
   for (const path of files) backup.set(path, await readFile(path));
   const config = JSON.parse(backup.get(configPath).toString());
   if (config.appId !== 'com.jawai.monitor') throw Error('Unexpected original package ID: refusing to modify the User App configuration.');
@@ -41,6 +58,16 @@ try {
   await rename(join(root, 'dist/index-admin.html'), join(root, 'dist/index.html'));
   const assets=(await readFile(join(root, 'dist/index.html'),'utf8'));
   if (!assets.includes('Jaw AI Admin')) throw Error('Wrong build entry; refusing to package APK.');
+  // Assert the actual compiled Admin assets point to the intended API server.
+  // This catches stale VITE_API_URL values before producing an installable APK.
+  const { readdir } = await import('node:fs/promises');
+  const assetFiles = await readdir(join(root, 'dist/assets'));
+  const scripts = assetFiles.filter(name => /^index-admin-.*\.js$/.test(name));
+  if (scripts.length !== 1) throw Error('Expected exactly one compiled Admin JavaScript bundle.');
+  const script = await readFile(join(root, 'dist/assets', scripts[0]), 'utf8');
+  if (!script.includes(apiOrigin)) throw Error('Compiled Admin bundle does not contain expected API URL: ' + apiOrigin);
+  if (!assets.includes(apiOrigin)) throw Error('Admin page CSP does not contain expected API URL: ' + apiOrigin);
+  console.log('Verified compiled Admin API endpoint:', apiOrigin);
   run('npx cap sync android');
 
   const nativeConfig = JSON.parse(await readFile(join(root,'android/app/src/main/assets/capacitor.config.json'),'utf8'));
