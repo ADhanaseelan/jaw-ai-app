@@ -890,3 +890,82 @@
 .admin-activity-entry{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--admin-border)}
 .admin-activity-entry b{font-size:12px}.admin-activity-entry span,.admin-activity-entry small{color:var(--admin-muted);font-size:11px}
 .admin-account-profile .admin-user-form{max-width:560px}
+
+/* Admin mobile users: keep names readable and actions off the text column.
+   The legacy flex row squeezed long usernames into single-letter columns. */
+@media (max-width: 760px) {
+  .admin-root .admin-users-list,
+  .admin-root .admin-user-row { min-width: 0; width: 100%; }
+  .admin-root .admin-user-row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 10px;
+    align-items: center;
+    padding: 14px 0;
+  }
+  .admin-root .admin-user-avatar {
+    grid-column: 1;
+    grid-row: 1;
+    width: 36px;
+    height: 36px;
+    flex: none;
+  }
+  .admin-root .admin-user-meta {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    width: 100%;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .admin-root .admin-user-meta b,
+  .admin-root .admin-user-meta span {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: normal;
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .admin-root .admin-user-meta b { font-size: 14px; }
+  .admin-root .admin-user-meta span { font-size: 12px; }
+  .admin-root .admin-user-status {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    justify-self: end;
+    white-space: nowrap;
+  }
+  .admin-root .admin-user-action-group {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+  }
+  .admin-root .admin-user-action-group .admin-small-btn,
+  .admin-root .admin-user-action-group .admin-header-action {
+    min-height: 38px;
+    flex-shrink: 0;
+  }
+  .admin-root .admin-user-action-group .admin-user-remove {
+    flex-basis: 100%;
+    width: fit-content;
+    max-width: 100%;
+    justify-content: center;
+    overflow-wrap: break-word;
+  }
+  .admin-root .admin-user-row > small {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    color: var(--admin-muted);
+  }
+}
+@media (max-width: 360px) {
+  .admin-root .admin-user-row { grid-template-columns: 32px minmax(0,1fr) auto; column-gap: 8px; }
+  .admin-root .admin-user-avatar { width: 32px; height: 32px; }
+  .admin-root .admin-user-status { padding: 4px 7px; font-size: 10px; }
+}
