@@ -157,7 +157,7 @@ function AddUserDialog({fleet,onClose,onCreated}){
     if(busy)return;
     setBusy(true);setError('');
     try{
-      await adminRequestUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
+      await adminCreateUser({username:name.trim(),password,role,plant_id:role==='operator'?staffPlant:null});
       onCreated();
     }catch(e){setError(e?.message||'Could not submit account request.');}
     finally{setBusy(false);}
@@ -227,7 +227,7 @@ export default function AdminPortal({account,onLogout}){
         {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} usersRefreshKey={usersRefreshKey}/></DashboardRecovery>}
       </main>
     </div>
-    {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account submitted for approval.');}}/>}
+    {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account created successfully.');}}/>}
     <div class="admin-mobile-dock">
       {!canManage&&quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
         {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
