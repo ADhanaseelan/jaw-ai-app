@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 MAX_PDF = 1024 * 1024
 EXPIRES = 7 * 86400
+PDF_RETENTION = 7 * 86400
 
 class NewRequest(BaseModel):
     username: str = Field(min_length=3, max_length=40)
@@ -35,6 +36,12 @@ def register_export_routes(app, store, current, admin):
 
     init_table()
 
+    def expire_downloads(db):
+        # Retain the audit metadata but discard historical PDF bytes.
+        db.execute("""UPDATE export_requests SET pdf=NULL
+                      WHERE status='fulfilled' AND reviewed < ? AND pdf IS NOT NULL""",
+                   (time.time()-PDF_RETENTION,))
+
     def find(request_id, actor, role):
         with store.db() as db:
             row = db.execute("SELECT * FROM export_requests WHERE id=?", (request_id,)).fetchone()
@@ -52,6 +59,7 @@ def register_export_routes(app, store, current, admin):
     @app.post("/api/export-requests", status_code=201)
     def create_export_request(body: NewRequest, actor=Depends(admin)):
         with store.db(True) as db:
+            expire_downloads(db)
             target = db.execute("SELECT username,role,active FROM users WHERE username=?", (body.username,)).fetchone()
             if not target or target["role"] != "operator" or not target["active"]:
                 raise HTTPException(404, "Active registered operator not found")
@@ -119,7 +127,8 @@ def register_export_routes(app, store, current, admin):
     @app.get("/api/export-requests/{request_id}/pdf")
     def download_export_request(request_id: str, user=Depends(admin)):
         row = find(request_id,user["username"],"admin")
-        if row["status"] != "fulfilled" or not row["pdf"]:
+        if (row["status"] != "fulfilled" or not row["pdf"] or
+                row["reviewed"] is None or row["reviewed"] < time.time()-PDF_RETENTION):
             raise HTTPException(404,"Approved report not available")
         return Response(row["pdf"], media_type="application/pdf",
                         headers={"Content-Disposition":'attachment; filename="jaw-ai-approved-report.pdf"',
