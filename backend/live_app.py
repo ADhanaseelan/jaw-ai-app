@@ -172,6 +172,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
     async def lifespan(_app):
         await asyncio.to_thread(store.init,admin_user or os.environ.get("LIVE_ADMIN_USER"),
                                admin_password or os.environ.get("LIVE_ADMIN_PASSWORD"))
+        await asyncio.to_thread(init_export_requests)
         async def housekeeping():
             while True:
                 await asyncio.to_thread(store.prune_transient)
@@ -216,7 +217,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
         if user["role"]!="admin": raise HTTPException(403,"Administrator access required")
         return user
 
-    register_export_routes(app,store,current,admin)
+    init_export_requests = register_export_routes(app,store,current,admin)
 
     @app.get("/health")
     def health():

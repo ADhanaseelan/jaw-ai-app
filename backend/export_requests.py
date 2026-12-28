@@ -34,8 +34,6 @@ def register_export_routes(app, store, current, admin):
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS export_requests_recipient ON export_requests(recipient, created DESC)")
 
-    init_table()
-
     def expire_downloads(db):
         # Retain the audit metadata but discard historical PDF bytes.
         db.execute("""UPDATE export_requests SET pdf=NULL
@@ -133,3 +131,5 @@ def register_export_routes(app, store, current, admin):
         return Response(row["pdf"], media_type="application/pdf",
                         headers={"Content-Disposition":'attachment; filename="jaw-ai-approved-report.pdf"',
                                  "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+    return init_table
