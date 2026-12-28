@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "sync": "npm run build && cap sync android && npm run verify:android",
-    "verify:android": "node scripts/verify-user-android-assets.mjs"
+    "verify:android": "node scripts/verify-user-android-assets.mjs",
+    "build:admin-apk": "node scripts/build-admin-apk.mjs"
   },
   "keywords": [],
   "author": "",
