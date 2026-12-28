@@ -66,6 +66,18 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(events.status_code,200)
         self.assertTrue(any(e["action"]=="user.delete" and e["target"]=="operator1" for e in events.json()["events"]))
 
+    def test_user_password_boundary_eight_characters(self):
+        self.add_plant("passwordplant")
+        valid = self.client.post("/api/admin/users", headers=self.auth, json={
+            "username": "eightpass", "password": "abcdefgh",
+            "role": "operator", "plant_id": "passwordplant"})
+        self.assertEqual(valid.status_code, 201, valid.text)
+        invalid = self.client.post("/api/admin/users", headers=self.auth, json={
+            "username": "sevenpass", "password": "abcdefg",
+            "role": "operator", "plant_id": "passwordplant"})
+        self.assertEqual(invalid.status_code, 422, invalid.text)
+        self.login("eightpass", "abcdefgh")
+
     def test_empty_registry_requires_auth_no_demo_seed(self):
         self.assertEqual(self.client.get("/api/live").status_code,401)
         self.assertEqual(self.client.post("/api/auth/login",content="x"*262145).status_code,413)
