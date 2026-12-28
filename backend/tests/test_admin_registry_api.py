@@ -44,6 +44,32 @@ class RegistryTests(unittest.TestCase):
             "company_id": self.company, "plant_ids": plants, "role": role,
         })
 
+    def test_permanent_delete_revokes_access_and_preserves_audit(self):
+        item = self.staff("deletable", [self.plant_a])
+        self.decide(item)
+        old_session = self.auth(self.login("deletable", "employee-passphrase-44").json())
+        endpoint = "/api/admin/users/deletable"
+        self.assertEqual(self.client.delete(endpoint, headers=old_session).status_code, 403)
+        response = self.client.delete(endpoint, headers=self.root)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIsNone(self.store.get("USER", item["id"]))
+        self.assertIsNone(self.store.get("USERNAME", "deletable"))
+        self.assertEqual(self.client.get("/api/auth/session", headers=old_session).status_code, 401)
+        self.assertEqual(self.login("deletable", "employee-passphrase-44").status_code, 401)
+        self.assertEqual(self.client.delete(endpoint, headers=self.root).status_code, 404)
+        events = self.client.get("/api/admin/audit", headers=self.root).json()["events"]
+        found = [event for event in events if event["action"] == "user_permanently_deleted"]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["actor_id"], self.client.get("/api/me", headers=self.root).json()["id"])
+        self.assertEqual(found[0]["target_username"], "deletable")
+        self.assertTrue(found[0]["timestamp"])
+
+    def test_permanent_delete_protects_root_and_pending_accounts(self):
+        self.assertEqual(self.client.delete("/api/admin/users/rootadmin", headers=self.root).status_code, 403)
+        item = self.staff("pendingdelete", [self.plant_a])
+        self.assertEqual(self.client.delete("/api/admin/users/pendingdelete", headers=self.root).status_code, 409)
+        self.assertIsNotNone(self.store.get("USER", item["id"]))
+
     def test_approve_login_multiple_plants_and_no_secrets(self):
         item = self.staff("OperatorOne", [self.plant_a, self.plant_b])
         self.assertNotIn("password_hash", item)

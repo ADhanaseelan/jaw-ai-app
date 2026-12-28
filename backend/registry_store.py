@@ -23,7 +23,7 @@ class MemoryRegistry:
             return [deepcopy(v) for (p, _), v in self._items.items() if p == pk]
 
     def commit(self, changes):
-        """Atomically write (item, expected_revision); None means must not exist."""
+        """Atomically put/delete (item, expected_revision). Delete uses __delete__ marker."""
         with self._lock:
             keys = set()
             for item, expected in changes:
@@ -37,7 +37,11 @@ class MemoryRegistry:
                 ):
                     raise Conflict()
             for item, _ in changes:
-                self._items[item["PK"], item["SK"]] = deepcopy(item)
+                key = (item["PK"], item["SK"])
+                if item.get("__delete__") is True:
+                    self._items.pop(key, None)
+                else:
+                    self._items[key] = deepcopy(item)
 
 
 class DynamoRegistry:
@@ -81,7 +85,11 @@ class DynamoRegistry:
         from botocore.exceptions import ClientError
         puts = []
         for item, expected in changes:
-            put = dict(TableName=self._table, Item=self._encode(item))
+            deleting = item.get("__delete__") is True
+            if deleting and expected is None:
+                raise ValueError("Deletion requires an expected revision")
+            put = (dict(TableName=self._table, Key=self._encode({"PK":item["PK"],"SK":item["SK"]}))
+                   if deleting else dict(TableName=self._table, Item=self._encode(item)))
             if expected is None:
                 put.update(ConditionExpression="attribute_not_exists(#p)",
                            ExpressionAttributeNames={"#p": "PK"})
@@ -89,7 +97,7 @@ class DynamoRegistry:
                 put.update(ConditionExpression="#r = :r",
                            ExpressionAttributeNames={"#r": "revision"},
                            ExpressionAttributeValues={":r": self._ser.serialize(expected)})
-            puts.append({"Put": put})
+            puts.append({"Delete" if deleting else "Put": put})
         try:
             self._client.transact_write_items(TransactItems=puts)
         except ClientError as exc:

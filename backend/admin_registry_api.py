@@ -455,6 +455,31 @@ def create_app(store, bootstrap_username=None, bootstrap_password=None):
             rows.append(public(item))
         return {"users": rows}
 
+    @app.delete("/api/admin/users/{username}")
+    def delete_user(username: str, actor=Depends(super_admin)):
+        # Require super-admin authorization. Never delete the active account,
+        # root identities or any unapproved request without explicit resolution.
+        key = normalized(username)
+        idx = get("USERNAME", key)
+        target = get("USER", idx["user_id"])
+        if target["username"] != key:
+            raise HTTPException(409, "Username index mismatch")
+        if target["id"] == actor["id"] or target["role"] == "super_admin":
+            raise HTTPException(403, "Protected account cannot be deleted")
+        if target.get("status") == "pending":
+            raise HTTPException(409, "Decide pending approval before deletion")
+        # Delete both identity and username index in the SAME DynamoDB
+        # transaction as an immutable audit entry. Sessions are rejected because
+        # session() requires the USER record to exist; auth_version and status
+        # checks prevent a previously issued token from being reused.
+        deletion = {"PK":"USER","SK":target["id"],"__delete__":True}
+        index_deletion = {"PK":"USERNAME","SK":key,"__delete__":True}
+        event = audit(actor, "user_permanently_deleted", target)
+        event["target_username"] = target["username"]
+        commit((deletion, target["revision"]), (index_deletion, idx["revision"]),
+               (event, None))
+        return {"ok":True}
+
     @app.patch("/api/admin/users/{user_id}/status")
     def user_status(user_id: str, body: Status, actor=Depends(admin)):
         old = get("USER", user_id)
