@@ -61,6 +61,30 @@ export const rotateMachineKey=(pid,mid)=>request('/api/admin/plants/'+encodeURIC
 export const savePlantLocation=(pid,location)=>request('/api/admin/plants/'+encodeURIComponent(pid)+'/location',{method:'PUT',body:{location}});
 export const fetchReport=(start,end,signal)=>request('/api/reports?'+new URLSearchParams({start,end}),{signal});
 
+// Export requests use the same authenticated Admin/Operator session.
+// HTTP errors are surfaced; PDF bytes are never placed in localStorage.
+export async function exportRequest(path,{method='GET',body,binary=false}={}) {
+  if (!API_URL || !token) throw Error('Sign in to use export requests.');
+  const sessionToken=token;
+  let response;
+  try {
+    response=await fetch(API_URL+path,{method,
+      headers:{Authorization:'Bearer '+sessionToken,Accept:binary?'application/pdf':'application/json',
+        ...(body===undefined?{}:{'Content-Type':'application/json'})},
+      body:body===undefined?undefined:JSON.stringify(body),
+      signal:AbortSignal.timeout(15000),cache:'no-store',redirect:'error'});
+  } catch {throw Error('Cannot reach the export-request server.');}
+  if(response.status===401 && token===sessionToken)expire();
+  if(!response.ok) {
+    const data=await response.json().catch(()=>null);
+    throw Error(response.status===404
+      ? 'Export request service is not deployed on this backend yet.'
+      : typeof data?.detail==='string'?data.detail:'Request failed ('+response.status+').');
+  }
+  return binary?response:response.json();
+}
+
+
 // Retain the registry only during an offline connection. Clear all telemetry so
 // old states are never treated as live. Nothing is persisted across sign-out.
 export function disconnectedFleet(previous){

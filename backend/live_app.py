@@ -181,6 +181,8 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
             await asyncio.gather(task,return_exceptions=True)
     app=FastAPI(title="Jaw AI live multi-plant API",version="1.0.0",lifespan=lifespan)
     app.state.store=store
+    # Consent-based operator-approved data export requests (staging SQLite only).
+    from export_requests import register_export_routes
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(CORSMiddleware,allow_origins=origins,
                        allow_methods=["GET","POST","PUT","PATCH","OPTIONS"],allow_headers=["Authorization","Content-Type"])
@@ -211,6 +213,8 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
     def admin(user=Depends(current)):
         if user["role"]!="admin": raise HTTPException(403,"Administrator access required")
         return user
+
+    register_export_routes(app,store,current,admin)
 
     @app.get("/health")
     def health():

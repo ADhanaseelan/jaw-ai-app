@@ -7,7 +7,7 @@ import base64
 import binascii
 import secrets
 import time
-from datetime import date, timedelta
+from datetime import datetime, timedelta\nfrom zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
@@ -55,7 +55,7 @@ def register_export_routes(app, store, current, admin):
             if not target or target["role"] != "operator" or not target["active"]:
                 raise HTTPException(404, "Active registered operator not found")
             now = time.time()
-            today = date.today()
+            today = datetime.now(ZoneInfo('Asia/Kolkata')).date()
             start = today - timedelta(days=29)
             request_id = secrets.token_urlsafe(18)
             db.execute("""INSERT INTO export_requests(id,requester,recipient,created,expires,
@@ -104,7 +104,7 @@ def register_export_routes(app, store, current, admin):
             content = base64.b64decode(body.pdf_base64, validate=True)
         except (ValueError,binascii.Error) as exc:
             raise HTTPException(400,"Invalid PDF encoding") from exc
-        if not content.startswith(b"%PDF-") or len(content)>MAX_PDF or len(content)<30:
+        if not content.startswith(b"%PDF-") or not content.rstrip().endswith(b"%%EOF") or len(content)>MAX_PDF or len(content)<30:
             raise HTTPException(400,"A valid PDF under 1 MB is required")
         with store.db(True) as db:
             changed = db.execute("""UPDATE export_requests SET status='fulfilled',reviewed=?,pdf=?

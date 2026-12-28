@@ -7,13 +7,13 @@ export function reportFromUserFile(data, request) {
   if (!data || !Array.isArray(data.records)) throw Error('Select a Jaw AI JSON export containing records.');
   if (data.records.length > 1000) throw Error('Maximum 1000 local records per request.');
   const rows = data.records.filter(row => {
-    const day = String(row.date||'').slice(0,10);
+    const day = String(row.date||'');
     return dayRe.test(day) && day >= request.start_date && day <= request.end_date;
   }).map(row => {
     const safe = key => row[key] == null ? null : Number(row[key]);
     const tonnes=safe('production'),run=safe('runtime'),down=safe('downtime');
     if ([tonnes,run,down].some(v=>v!==null&&(!Number.isFinite(v)||v<0))) throw Error('Invalid machine measurements.');
-    return {key:String(row.date).slice(0,10), tonnes,run,down,target:null};
+    return {key:String(row.date).slice(0,10), label:String(row.date).slice(5,10), tonnes,run,down,target:null};
   }).sort((a,b)=>a.key.localeCompare(b.key));
   if (!rows.length) throw Error('No local machine readings found within the requested 30 days.');
   const totals = key => {
