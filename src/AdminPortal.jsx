@@ -3,6 +3,7 @@ import { useEffect,useState } from 'preact/hooks';
 import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Pencil, MoreVertical, Trash2, ClipboardCheck, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminReports from './AdminReports.jsx';
+import ExportRequests from './ExportRequests.jsx';
 import {useLiveFleet,adminListUsers,adminCreateUser,adminRequestUser,adminListApprovals,adminDecideApproval,adminSetUserActive,adminDeleteUser,adminListActivity,getMyProfile,updateMyProfile,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
 
 class DashboardRecovery extends Component {
@@ -120,6 +121,7 @@ function SettingsPanel({account,fleet,createRequest}){
       <div class="admin-theme-options" role="group" aria-label="Application appearance">
       <button type="button" class={theme==='light'?'selected':''} aria-pressed={theme==='light'} onClick={()=>chooseTheme('light')}><Sun size={19}/> Light mode</button>
       <button type="button" class={theme==='dark'?'selected':''} aria-pressed={theme==='dark'} onClick={()=>chooseTheme('dark')}><Moon size={19}/> Dark mode</button></div></section>
+    <ExportRequests account={account}/>
     {canManage&&<><Registry plants={fleet.plants} connected={fleet.connected}/>
     <section class="admin-panel">
       <div class="admin-panel-heading"><h3>Employee & admin accounts</h3><button class="admin-action" type="button" disabled={!fleet.connected} onClick={()=>setExpanded(!expanded)}><Plus size={17}/> Add user</button></div>

@@ -1,0 +1,18 @@
+.export-request-panel .admin-panel-heading h3{display:flex;align-items:center;gap:8px}
+.export-request-panel button{display:inline-flex;gap:7px;align-items:center;justify-content:center}
+.export-request-create{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.export-request-create label{flex:1 1 210px}
+.export-request-panel label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650}
+.export-request-panel select,.export-request-panel input[type=file]{width:100%;min-height:42px;padding:10px;border:1px solid var(--admin-border);border-radius:10px;background:var(--admin-panel);color:var(--admin-text)}
+.export-request-list{display:grid;gap:10px;min-width:0}
+.export-request-card{border:1px solid var(--admin-border);border-radius:12px;padding:14px;display:grid;gap:10px;min-width:0}
+.export-request-card small{color:var(--admin-muted);overflow-wrap:break-word}
+.export-request-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.export-request-top strong{min-width:0;overflow-wrap:anywhere}
+.export-request-status{display:inline-block;flex:none;padding:4px 9px;border-radius:999px;background:var(--admin-bg);color:var(--admin-text);font-size:11px;text-transform:capitalize}
+.export-request-status.status-fulfilled{color:#188457;background:#e7f8ef}
+.export-request-status.status-rejected,.export-request-status.status-expired{color:#a63c3c;background:#f9eceb}
+.export-request-controls{display:grid;gap:10px}
+.export-request-controls p{font-size:12px;margin:0}
+.export-request-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:760px){.export-request-create{display:grid}.export-request-create label{min-width:0}.export-request-actions button{flex:1 1 140px}}
