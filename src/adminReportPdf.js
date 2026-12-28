@@ -31,28 +31,31 @@ export function adminReportFilename(snapshot,date=new Date()){
 export function buildAdminReportPdf(snapshot,date=new Date()){
   const pages=[];let ops,y;
   const rect=(x,top,w,h,color)=>ops.push(color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f');
+  const border=(x,top,w,h)=>ops.push('0.38 0.38 0.38 RG 0.5 w '+x+' '+(842-top-h)+' '+w+' '+h+' re S');
   const text=(x,top,value,size=10,color=INK,bold=false)=>ops.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf '+color+' rg '+x+' '+(842-top-size)+' Td ('+safe(value)+') Tj ET');
   const multi=(x,top,lines,size=9,color=INK,bold=false)=>lines.forEach((line,i)=>text(x,top+i*12,line,size,color,bold));
   const header=first=>{
     ops=[];pages.push(ops);
-    rect(0,0,595,87,NAVY);rect(32,20,5,43,GOLD);
-    text(48,17,'NITHIL INNOVATIONS',10,GOLD,true);
-    text(48,33,'Jaw AI | Plant & machine report',19,WHITE,true);
-    text(48,61,'AUTHORIZED TELEMETRY REPORT',9,WHITE);
-    text(36,103,'Report scope',10,MUTED,true);
-    const scope=wrapText(snapshot.scope+(snapshot.start&&snapshot.end?" | "+snapshot.start+" to "+snapshot.end:""),76);
-    multi(36,119,scope,10,INK,true);
-    y=119+scope.length*12+10;
-    text(36,y,'Generated: '+date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST',9,MUTED);y+=22;
+    text(36,30,'JAW AI | PLANT & MACHINE REPORT',15,INK,true);
+    border(372,30,187,18);text(378,35,'AUTHORIZED TELEMETRY REPORT',8,INK,true);
+    rect(36,61,523,1,INK);y=79;
+    const scope=wrapText(snapshot.scope,80);
+    const meta=(label,lines)=>{const height=Math.max(24,lines.length*12+10);
+      rect(36,y,100,height,LIGHT);border(36,y,100,height);border(136,y,423,height);
+      text(42,y+6,label,9,INK,true);multi(142,y+6,lines,9,INK);y+=height;};
+    meta('Report scope',scope);
+    meta('Date range',[snapshot.start&&snapshot.end?snapshot.start+' to '+snapshot.end:'Latest available live readings']);
+    meta('Generated',[date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST']);
     if(first){
-      const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Reported running',s.running+' / '+s.machineCount],['Machine production',production(s.production)],['Matched alerts',String(s.alertCount)]];
+      const s=snapshot.summary,stats=[['Plants',String(s.plantCount)],['Reported running',s.running+' / '+s.machineCount],['Machine tonnes',production(s.production)],['Matched alerts',String(s.alertCount)]];
+      y+=15;
       stats.forEach(([label,value],i)=>{
-        const x=36+i*132;
-        rect(x,y,125,56,LIGHT);
-        text(x+8,y+7,label,8,MUTED,true);
-        text(x+8,y+25,value,15,INK,true);
-      });y+=64;
-      text(36,y,'Production is the sum of available machine readings; not net plant output. Missing intervals excluded.',8,MUTED);y+=19;
+        const x=36+i*130.75;
+        rect(x,y,130.75,49,LIGHT);border(x,y,130.75,49);
+        text(x+7,y+6,label,8,INK,true);
+        text(x+7,y+23,value,15,INK,true);
+      });y+=55;
+      text(36,y,'Machine production sums available readings; not net site output. Missing readings excluded.',8,MUTED);y+=22;
     }
   };
   const columns=[
@@ -65,7 +68,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
   ];
   let at=36;columns.forEach(c=>{c.x=at;at+=c.w;});
   const tableHead=()=>{
-    rect(36,y,523,21,NAVY);
+    rect(36,y,523,22,'0.19 0.19 0.19');
     columns.forEach(c=>text(c.x+6,y+5,c.label,8,WHITE,true));
     y+=21;
   };
@@ -74,8 +77,8 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
     const height=Math.max(36,Math.max(...wrapped.map(lines=>lines.length))*12+12);
     if(y+height>787){header(false);text(36,y,'Filtered machine details (continued)',12,NAVY,true);y+=19;tableHead();}
     rect(36,y,523,height,index%2?LIGHT:WHITE);
-    wrapped.forEach((lines,i)=>multi(columns[i].x+6,y+5,lines,9,i===2?NAVY:INK,i===2));
-    rect(36,y+height-1,523,1,BORDER);y+=height;
+    wrapped.forEach((lines,i)=>{border(columns[i].x,y,columns[i].w,height);multi(columns[i].x+6,y+5,lines,9,INK,i===2);});
+    y+=height;
   };
   header(true);
   text(36,y,'Filtered machine details',12,NAVY,true);y+=19;tableHead();
@@ -89,7 +92,7 @@ export function buildAdminReportPdf(snapshot,date=new Date()){
     y+=14;text(36,y,'Plant summary',12,NAVY,true);y+=20;
     for(const group of snapshot.groups){
       if(y+26>787){header(false);text(36,y,'Plant summary (continued)',12,NAVY,true);y+=20;}
-      rect(36,y,523,23,LIGHT);
+      rect(36,y,523,23,LIGHT);border(36,y,523,23);
       text(43,y+6,plain(group.name+' | '+group.client).slice(0,44),9,INK,true);
       text(295,y+6,group.summary.running+'/'+group.summary.machineCount+' running',8,MUTED);
       text(393,y+6,production(group.summary.production),9,INK,true);

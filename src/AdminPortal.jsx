@@ -1,6 +1,6 @@
 import { Component } from 'preact';
 import { useEffect,useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Pencil, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminReports from './AdminReports.jsx';
 import {useLiveFleet,adminListUsers,adminCreateUser,adminSetUserActive,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
@@ -134,12 +134,12 @@ export default function AdminPortal({account,onLogout}){
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>{canManage?"ADMIN CONSOLE":"PLANT WORKSPACE"}</span></div>
       <p class="admin-menu-label">WORKSPACE</p>
       <nav class="admin-menu" aria-label="Admin navigation">{MENU.map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} onClick={()=>changePage(item.id)}><Icon size={19}/><span>{item.label}</span>{active===item.id&&<ChevronRight size={15}/>}</button>;})}</nav>
-      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span><button type="button" class="admin-exit" onClick={onLogout}><LogOut size={18}/> Sign out</button></div>
+      <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button" aria-label="Account details" onClick={()=>setProfile(open=>!open)}><CircleUserRound size={28}/></button><button type="button" class="admin-mobile-signout" onClick={onLogout} aria-label="Sign out"><LogOut size={18}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button admin-profile-edit-entry" aria-label="Open account profile" aria-expanded={profile} onClick={()=>setProfile(open=>!open)}><CircleUserRound size={28}/><span class="admin-profile-edit-badge" aria-hidden="true"><Pencil size={10}/></span></button></div></header>
       <main class="admin-main">
-        {profile&&<section class="admin-panel"><h3>{account.username}</h3><p>{canManage?"Administrator": "Operator · "+(fleet.plants[0]?.name||account.plant_id)}</p><button type="button" class="admin-outline" onClick={()=>setProfile(false)}>Close</button></section>}
+        {profile&&<section class="admin-panel admin-account-profile"><div class="admin-panel-heading"><h3>My profile</h3><button type="button" class="admin-header-action" aria-label="Close profile" onClick={()=>setProfile(false)}><X size={18}/></button></div><p><b>{account.username}</b> · {canManage?"Administrator":"Operator · "+(fleet.plants.find(p=>p.id===account.plant_id)?.name||account.plant_id||'Assigned plant')}</p><p class="admin-muted">Account details are managed securely by the server. Profile editing is not available until the backend supports it.</p><button type="button" class="admin-outline admin-profile-signout" onClick={onLogout}><LogOut size={17}/> Sign out</button></section>
         {error&&<p class="admin-error" role="status">{error}</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}

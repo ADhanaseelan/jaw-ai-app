@@ -873,3 +873,11 @@
 .admin-root .admin-registry-machine>div{flex:1;min-width:0;display:flex;flex-direction:column;}
 .admin-root .admin-gateway-secret{padding:12px;border:1px solid var(--admin-border);background:var(--admin-bg);border-radius:10px;display:flex;flex-direction:column;gap:8px;}
 .admin-root .admin-gateway-secret textarea{font:12px monospace;resize:vertical;width:100%;background:var(--admin-panel);color:var(--admin-text);padding:8px;border:1px solid var(--admin-border);border-radius:8px;}
+
+/* Live Admin profile: single edit affordance and sign-out inside the profile. */
+.admin-profile-edit-entry{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+.admin-profile-edit-badge{position:absolute;right:0;bottom:1px;width:17px;height:17px;display:flex;align-items:center;justify-content:center;border:2px solid var(--admin-panel);border-radius:100%;background:#ffc212;color:#1d2428}
+.admin-account-profile{display:flex;flex-direction:column;gap:12px}
+.admin-account-profile p{margin:0;font-size:13px;line-height:1.55}
+.admin-account-profile .admin-panel-heading{align-items:center}
+.admin-profile-signout{display:inline-flex;align-items:center;justify-content:center;gap:9px;align-self:flex-start;min-height:42px}
