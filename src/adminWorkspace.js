@@ -69,7 +69,7 @@ export function submitRequest(base,state,kind,values,id=idFor('request')){
   }else throw Error('Unknown approval type.');
   return {...state,requests:[...state.requests,{id,kind,data,createdAt:new Date().toISOString()}]};
 }
-export function decideRequest(base,state,id,accept){
+export function decideRequest(base,state,id,accept,actor='Administrator'){
   const request=state.requests.find(r=>r.id===id);
   if(!request)throw Error('This request is no longer pending.');
   let next={...state};
@@ -84,7 +84,7 @@ export function decideRequest(base,state,id,accept){
       next.users=[...state.users,request.data];
     }
   }
-  return {...next,requests:state.requests.filter(r=>r.id!==id),decisions:[{id,kind:request.kind,label:request.data.name||request.data.username,status:accept?'Approved':'Denied',at:new Date().toISOString()},...state.decisions].slice(0,30)};
+  return {...next,requests:state.requests.filter(r=>r.id!==id),decisions:[{id,kind:request.kind,label:request.data.name||request.data.username,status:accept?'Approved':'Rejected',actor:val(actor,'reviewer',80,true),at:new Date().toISOString()},...state.decisions].slice(0,100)};
 }
 export function savePlant(base,state,id,values){
   const fleet=workspaceFleet(base,state);if(!fleet.plants.some(p=>p.id===id))throw Error('Plant no longer exists.');
@@ -109,3 +109,12 @@ export function deleteRecord(base,state,kind,id,plantId){
   return {...state,machines:state.machines.filter(m=>m.id!==id),removedMachines:[...new Set([...state.removedMachines,id])]};
 }
 export function saveProfile(state,values){return {...state,profile:{name:val(values.name,'name',80,true),email:email(values.email),phone:phone(values.phone)}};}
+
+// Only the offline demonstration user registry is mutable here. Live account
+// removal must be implemented by a separately authorized backend endpoint.
+export function permanentlyDeleteDemoUser(state,username){
+  const entry=state.users.find(u=>u.username===username);
+  if(!entry)throw Error('Only locally created demo users can be deleted.');
+  if(state.requests.some(r=>r.kind==='user'&&r.data.username===username))throw Error('Resolve this user\'s pending request first.');
+  return {...state,users:state.users.filter(u=>u.username!==username)};
+}

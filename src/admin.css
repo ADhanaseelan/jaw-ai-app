@@ -937,3 +937,19 @@
 :root[data-theme="dark"] .admin-root .admin-approval-trigger,:root[data-theme="dark"] .admin-root .admin-quick-actions button svg{color:#ffc212;}
 :root[data-theme="dark"] .admin-root :is(.admin-logout-action,.admin-danger-button){color:#ff8b8b;border-color:#b94242;}
 @media(max-width:600px){.admin-root .admin-identity{gap:4px!important;}.admin-root .admin-header-action{min-width:34px;min-height:36px;padding:4px;}.admin-root .admin-modal{padding:16px;}.admin-root .admin-modal .admin-create-buttons button{flex:1;}}
+
+/* Focused admin refinements: compact profile affordance and user actions. */
+.admin-profile-entry{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:43px;min-height:43px}
+.admin-profile-pencil{position:absolute;right:0;bottom:1px;display:flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:99px;background:var(--admin-accent);color:#202326;border:2px solid var(--admin-panel)}
+.admin-user-more{position:relative;display:inline-flex;align-items:center}
+.admin-user-more>.admin-header-action{min-width:36px;min-height:36px}
+.admin-user-remove{position:absolute;z-index:12;right:0;top:100%;min-width:175px;padding:10px 12px;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-panel);color:#b33131;text-align:left;white-space:nowrap;box-shadow:0 8px 24px #0002}
+.admin-compact-confirm{max-width:min(420px,calc(100vw - 32px));padding:22px;gap:14px}
+.admin-compact-confirm p{font-size:13px;color:var(--admin-muted);line-height:1.55}
+.admin-history-toggle{width:100%;background:transparent;border:0;color:var(--admin-text);text-align:left;font-weight:750;min-height:40px}
+.admin-decision-entry{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-decision-entry span{display:flex;flex-direction:column;min-width:0;gap:3px}
+.admin-decision-entry small{font-size:11px;color:var(--admin-muted);overflow-wrap:anywhere}
+.admin-decision-approved{color:#16804e}
+.admin-decision-rejected{color:#a83737}
+@media(max-width:420px){.admin-user-row{gap:7px}.admin-user-more{margin-left:auto}.admin-decision-entry{align-items:flex-start}.admin-decision-entry strong{font-size:11px}}

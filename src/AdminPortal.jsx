@@ -1,11 +1,11 @@
 import { Component } from 'preact';
 import AdminCreation from './AdminCreation';
 import AdminManagement,{ApprovalPopup,ProfilePopup} from './AdminManagement';
-import {emptyWorkspace,loadWorkspace,saveWorkspace,workspaceFleet,submitRequest,decideRequest,savePlant,saveMachine,deleteRecord,saveProfile} from './adminWorkspace.js';
+import {emptyWorkspace,loadWorkspace,saveWorkspace,workspaceFleet,submitRequest,decideRequest,savePlant,saveMachine,deleteRecord,saveProfile,permanentlyDeleteDemoUser} from './adminWorkspace.js';
 import {Capacitor} from '@capacitor/core';
 import {App as NativeApp} from '@capacitor/app';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X, ClipboardCheck, HardDrive, Pencil } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, MoreVertical, ChevronRight, Camera, Activity, CircleUserRound, Plus, RefreshCw, LockKeyhole, AlertCircle, Sun, Moon, X, ClipboardCheck, HardDrive, Pencil } from 'lucide-preact';
 import { live, machine, status, alerts } from './data';
 import AdminDashboard from './AdminDashboard';
 import AdminReports from './AdminReports';
@@ -127,7 +127,7 @@ function ReportsPanel({ plant, fleet=adminDemoData, onRootBack, modalOpen }) {
     <section class="admin-panel"><div class="admin-panel-heading"><div><h3>Historical plant reports</h3><p>Administrator reporting workspace</p></div><ChartColumn size={21}/></div><div class="admin-empty"><ChartColumn size={30}/><b>Plant-specific report history not connected yet</b><p>The existing /api/reports endpoint is not plant-filtered. Multi-plant daily/monthly PDF reporting needs an authorized plant-scoped backend before production use.</p></div></section>
   </>;
 }
-function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, busy, user, createRequest = 0, fleet=adminDemoData, onAddUser, onManage }) {
+function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, onDeleteUser, busy, user, createRequest = 0, fleet=adminDemoData, onAddUser, onManage }) {
   const [expanded,setExpanded] = useState(false);
   useEffect(()=>{ if (createRequest > 0) setExpanded(true); },[createRequest]);
   const [name,setName] = useState('');
@@ -145,6 +145,13 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
     event.preventDefault();setNotice('');
     try { await onCreate({username:name.trim(),password,role,plant_id:DEMO_MODE ? staffPlant : 'plant-001'});setName('');setPassword('');setRole('operator');setStaffPlant('plant-001');setExpanded(false);setNotice('Account created.');}
     catch(e){setNotice(e.message);}
+  };
+  const [userMenu,setUserMenu]=useState(null);
+  const [deleteConfirm,setDeleteConfirm]=useState(null);
+  const deleteLocal=()=>{
+    if(!deleteConfirm||busy)return;
+    try{onDeleteUser(deleteConfirm);setDeleteConfirm(null);setUserMenu(null);}
+    catch(error){setNotice(error.message);}
   };
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">ADMIN CONTROL</span><h2>Settings & access</h2><p>{DEMO_MODE ? 'Local demo · employee creation and user details' : 'Server-authorized employee account management'}</p></div><ShieldCheck size={23}/></div>
@@ -168,8 +175,10 @@ function SettingsPanel({ users, loading, error, onRefresh, onCreate, onToggle, b
       {loading ? <p class="admin-muted">Loading accounts…</p> : users.length ? <div class="admin-users-list">{users.map(entry=><div class="admin-user-row" key={entry.username}>
         <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{entry.username}</b><span>{entry.role === 'admin' ? 'Administrator' : 'Employee'} · {fleet.plants.find(p=>p.id===entry.plant_id)?.name || entry.plant_id}{DEMO_MODE && fleet.plants.some(p=>p.id===entry.plant_id) ? ' · '+fleet.plants.find(p=>p.id===entry.plant_id)?.client : ''}</span></div><span class={'admin-user-status ' + (entry.active ? 'on':'off')}>{entry.active ? 'Active' : 'Disabled'}</span>
         {entry.managed && entry.username !== user ? <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>onToggle(entry.username,!entry.active)}>{entry.active ? 'Disable' : 'Enable'}</button> : <small class="admin-system-label">{entry.managed ? 'You' : 'System'}</small>}
+         {DEMO_MODE&&entry.managed&&entry.username!==user&&onDeleteUser&&<div class="admin-user-more"><button type="button" class="admin-header-action" aria-label={'More actions for '+entry.username} aria-expanded={userMenu===entry.username} onClick={()=>setUserMenu(current=>current===entry.username?null:entry.username)}><MoreVertical size={18}/></button>{userMenu===entry.username&&<button type="button" class="admin-user-remove" onClick={()=>{setDeleteConfirm(entry.username);setUserMenu(null);}}>Delete permanently</button>}</div>}
       </div>)}</div> : <p class="admin-muted">No account records loaded.</p>}
     </section>
+    {deleteConfirm&&<div class="admin-modal-backdrop" onClick={()=>setDeleteConfirm(null)}><section class="admin-modal admin-compact-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm permanent account deletion" onClick={event=>event.stopPropagation()}><h3>Delete {deleteConfirm} permanently?</h3><p>This removes the local demo account from this device. It cannot be undone. AWS accounts are not affected.</p><div class="admin-create-buttons"><button type="button" class="admin-outline" onClick={()=>setDeleteConfirm(null)}>Cancel</button><button type="button" class="admin-danger-button" disabled={busy} onClick={deleteLocal}>Delete account</button></div></section></div>}
     <div class="admin-info"><LockKeyhole size={19}/><p>{DEMO_MODE ? 'Demo user records stay on this phone only. Passwords are not saved or used for sign-in. Live admin accounts require the secure AWS backend.' : 'Account changes happen only via authenticated AWS endpoints. Built-in accounts cannot be disabled here.'}</p></div>
   </>;
 }
@@ -257,14 +266,14 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
       <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> Administrator</span></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span>{demo&&<button type="button" class="admin-header-action admin-approval-trigger" aria-label={'Approvals'+(state.requests.length?', '+state.requests.length+' pending':'')} onClick={()=>{setQuickOpen(false);setModal('approvals');}}><ClipboardCheck size={25}/>{state.requests.length>0&&<span>{state.requests.length}</span>}</button>}<button type="button" class="admin-header-action" aria-label="My profile" onClick={()=>{setQuickOpen(false);setModal('profile');}}><CircleUserRound size={27}/></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{demo ? '● Offline demo' : siteOnline() ? '● Connected' : '○ Last-known data'}</span><span class="admin-identity-name">{user}</span>{demo&&<button type="button" class="admin-header-action admin-approval-trigger" aria-label={'Approvals'+(state.requests.length?', '+state.requests.length+' pending':'')} onClick={()=>{setQuickOpen(false);setModal('approvals');}}><ClipboardCheck size={25}/>{state.requests.length>0&&<span>{state.requests.length}</span>}</button>}<button type="button" class="admin-header-action admin-profile-entry" aria-label="My profile and edit details" onClick={()=>{setQuickOpen(false);setModal('profile');}}><CircleUserRound size={27}/><span class="admin-profile-pencil" aria-hidden="true"><Pencil size={10}/></span></button></div></header>
       <main class="admin-main" ref={mainRef}>
         {demo&&!workspace&&<p class="admin-error" role="alert">Saved local workspace could not be read. No records will be overwritten.</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" fleet={fleet} modalOpen={!!modal}/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" fleet={fleet} modalOpen={!!modal} view="plants" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='reports'&&<ReportsPanel plant={selectedPlant} fleet={fleet} modalOpen={!!modal} onRootBack={()=>changePage('dashboard')}/>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" fleet={fleet} modalOpen={!!modal} view="alerts" onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
-        {active==='settings'&&<SettingsPanel users={demo?[{...demoUserSeed,plant_id:fleet.plants[0]?.id||"—"},...state.users]:users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} busy={busy} user={user} createRequest={createRequest} fleet={fleet} onAddUser={demo?startAddUser:undefined} onManage={demo?()=>changePage('manage'):undefined}/>}
+        {active==='settings'&&<SettingsPanel users={demo?[{...demoUserSeed,plant_id:fleet.plants[0]?.id||"—"},...state.users]:users} loading={loading} error={userError} onRefresh={loadUsers} onCreate={createUser} onToggle={toggleUser} onDeleteUser={demo?username=>commit(current=>permanentlyDeleteDemoUser(current,username)):undefined} busy={busy} user={user} createRequest={createRequest} fleet={fleet} onAddUser={demo?startAddUser:undefined} onManage={demo?()=>changePage('manage'):undefined}/>}
         {demo&&active.startsWith('create-')&&<AdminCreation key={active} kind={active.slice(7)} plants={fleet.plants} onCreate={values=>createRecord(active.slice(7),values)} onBack={()=>changePage(returnPage)} onView={()=>changePage('plants')} onApprovals={()=>setModal('approvals')} modalOpen={!!modal}/>}
         {demo&&active==='manage'&&<AdminManagement plants={fleet.plants} onSavePlant={(id,v)=>commit(current=>savePlant(adminDemoData,current,id,v))} onSaveMachine={(v,id)=>commit(current=>saveMachine(adminDemoData,current,v,id))} onDelete={(kind,id,pid)=>commit(current=>deleteRecord(adminDemoData,current,kind,id,pid))} onBack={()=>changePage('settings')} modalOpen={!!modal}/>}
         {!demo && <footer class="admin-footer">Jaw AI · Admin workspace <span>Read-only monitoring · Plant 1 configured</span></footer>}
@@ -283,7 +292,7 @@ export default function AdminPortal({ user, onLogout, demo = false }) {
         {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
-    {modal==='approvals'&&demo&&<ApprovalPopup state={state} plants={fleet.plants} onDecide={(id,accept)=>commit(current=>decideRequest(adminDemoData,current,id,accept))} onClose={()=>setModal('')}/>}
+    {modal==='approvals'&&demo&&<ApprovalPopup state={state} plants={fleet.plants} onDecide={(id,accept)=>commit(current=>decideRequest(adminDemoData,current,id,accept,user))} onClose={()=>setModal('')}/>}
     {modal==='profile'&&<ProfilePopup profile={state.profile||emptyWorkspace().profile} user={user} demo={demo} onSave={values=>commit(current=>saveProfile(current,values))} onLogout={onLogout} onClose={()=>setModal('')}/>}
   </div>;
 }

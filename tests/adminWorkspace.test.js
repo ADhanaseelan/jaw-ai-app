@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {temporaryDashboardData as base} from '../src/adminTemporaryData.js';
-import {emptyWorkspace,loadWorkspace,saveWorkspace,workspaceFleet,submitRequest,decideRequest,savePlant,saveMachine,deleteRecord,saveProfile,WORKSPACE_KEY} from '../src/adminWorkspace.js';
+import {emptyWorkspace,loadWorkspace,saveWorkspace,workspaceFleet,submitRequest,decideRequest,savePlant,saveMachine,deleteRecord,saveProfile,permanentlyDeleteDemoUser,WORKSPACE_KEY} from '../src/adminWorkspace.js';
 import {DEMO_PLANTS_KEY,DEMO_USERS_KEY} from '../src/adminDemoRecords.js';
 import {makeAdminReportSnapshot,defaultReportFilters} from '../src/adminReportFilters.js';
 
@@ -62,4 +62,21 @@ test('plant coordinates require valid pair and machine metadata never injects te
  assert.throws(()=>submitRequest(base,emptyWorkspace(),'plant',{...plant,latitude:100}),/Invalid latitude/);
  const s=saveMachine(base,emptyWorkspace(),{plantId:'plant-001',name:'New',type:'Crusher',state:'RUNNING',production:200},'x');
  const m=workspaceFleet(base,s).plants[0].machines.at(-1);assert.equal(m.state,'UNKNOWN');assert.equal(m.production,null);
+});
+
+test('approval history records reviewer and persists decisions across loads',()=>{
+  const storage=disk();let s=submitRequest(base,emptyWorkspace(),'plant',plant,'review-1');
+  s=decideRequest(base,s,'review-1',false,'Master');saveWorkspace(storage,s);
+  assert.equal(loadWorkspace(storage).decisions[0].actor,'Master');
+  assert.equal(loadWorkspace(storage).decisions[0].status,'Rejected');
+  assert.equal(loadWorkspace(storage).requests.length,0);
+});
+test('permanent delete affects only locally created demo users',()=>{
+  let s=submitRequest(base,emptyWorkspace(),'user',user,'review-user');
+  s=decideRequest(base,s,'review-user',true,'Master');
+  assert.equal(s.users.length,1);
+  s=permanentlyDeleteDemoUser(s,'newoperator');
+  assert.equal(s.users.length,0);
+  assert.throws(()=>permanentlyDeleteDemoUser(s,'Master'),/Only locally created/);
+  assert.equal(s.decisions[0].actor,'Master');
 });
