@@ -229,7 +229,7 @@ export default function AdminPortal({account,onLogout}){
     </div>
     {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account submitted for approval.');}}/>}
     <div class="admin-mobile-dock">
-      {quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
+      {!canManage&&quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
         {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
         <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
         <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
@@ -238,7 +238,7 @@ export default function AdminPortal({account,onLogout}){
       <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'?0:1}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
         {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
-        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
+        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={canManage?showAddUser:quickOpen} aria-label={canManage?'Add user':quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>canManage?startAddUser():setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
         {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
