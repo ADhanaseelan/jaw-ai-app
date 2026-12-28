@@ -150,6 +150,11 @@ class Store:
                 id INTEGER PRIMARY KEY, ts REAL NOT NULL, actor TEXT NOT NULL,
                 action TEXT NOT NULL, target TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS user_profiles(
+                username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+                display_name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+                phone TEXT NOT NULL DEFAULT ''
+            );
             """)
         # Never seed fake plants or reset an existing administrator's password.
         with self.db(True) as db:
@@ -205,6 +210,37 @@ class Store:
     def users(self):
         with self.db() as db:
             return [dict(r) for r in db.execute("SELECT username,role,plant_id,active,managed FROM users ORDER BY username")]
+
+    def profile(self, username):
+        with self.db() as db:
+            row=db.execute("SELECT display_name,email,phone FROM user_profiles WHERE username=?",(username,)).fetchone()
+            return dict(row) if row else {"display_name":"","email":"","phone":""}
+
+    def update_profile(self, username, body):
+        with self.db(True) as db:
+            if not db.execute("SELECT 1 FROM users WHERE username=?",(username,)).fetchone():
+                raise KeyError(username)
+            db.execute("""INSERT INTO user_profiles(username,display_name,email,phone) VALUES(?,?,?,?)
+                ON CONFLICT(username) DO UPDATE SET display_name=excluded.display_name,
+                email=excluded.email,phone=excluded.phone""",
+                (username,body.display_name,body.email,body.phone))
+            self.audit(db,username,"profile.update",username)
+
+    def activity(self, limit=100):
+        with self.db() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT id,ts,actor,action,target FROM audit ORDER BY id DESC LIMIT ?",(limit,))]
+
+    def delete_user(self, actor, username):
+        with self.db(True) as db:
+            user=db.execute("SELECT role,managed FROM users WHERE username=?",(username,)).fetchone()
+            if user is None: raise KeyError(username)
+            if not user["managed"] or actor==username:
+                raise ValueError("Cannot permanently delete a system account or your own account")
+            db.execute("DELETE FROM sessions WHERE username=?",(username,))
+            db.execute("DELETE FROM user_profiles WHERE username=?",(username,))
+            db.execute("DELETE FROM users WHERE username=?",(username,))
+            self.audit(db,actor,"user.delete",username)
 
     def create_user(self, actor, b):
         salt = secrets.token_hex(16)

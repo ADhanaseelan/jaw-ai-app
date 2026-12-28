@@ -45,6 +45,10 @@ export async function signOut(){
   catch{/* Local credentials were already discarded. */}
 }
 
+export const getMyProfile=()=>request('/api/auth/profile');
+export const updateMyProfile=body=>request('/api/auth/profile',{method:'PUT',body});
+export const adminListActivity=()=>request('/api/admin/activity');
+export const adminDeleteUser=name=>request('/api/admin/users/'+encodeURIComponent(name),{method:'DELETE'});
 export const adminListUsers=()=>request('/api/admin/users');
 export const adminCreateUser=body=>request('/api/admin/users',{method:'POST',body});
 export const adminSetUserActive=(name,active)=>request('/api/admin/users/'+encodeURIComponent(name),{method:'PATCH',body:{active}});

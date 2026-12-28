@@ -1,9 +1,9 @@
 import { Component } from 'preact';
 import { useEffect,useState } from 'preact/hooks';
-import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Pencil, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
+import { LayoutDashboard, Factory, ChartColumn, Settings2, UsersRound, ShieldCheck, LogOut, ChevronRight, CircleUserRound, Pencil, MoreVertical, Trash2, ClipboardCheck, Plus, RefreshCw, Sun, Moon, X, AlertCircle, HardDrive } from 'lucide-preact';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminReports from './AdminReports.jsx';
-import {useLiveFleet,adminListUsers,adminCreateUser,adminSetUserActive,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
+import {useLiveFleet,adminListUsers,adminCreateUser,adminSetUserActive,adminDeleteUser,adminListActivity,getMyProfile,updateMyProfile,createPlant,createMachine,rotateMachineKey} from './liveApi.js';
 
 class DashboardRecovery extends Component {
   constructor(props){super(props);this.state={error:null};}
@@ -78,6 +78,11 @@ function SettingsPanel({account,fleet,createRequest}){
   const [role,setRole]=useState('operator');
   const [staffPlant,setStaffPlant]=useState('');
   const [users,setUsers]=useState([]);
+  const [userMenu,setUserMenu]=useState('');
+  const [deleteConfirm,setDeleteConfirm]=useState('');
+  const [activityOpen,setActivityOpen]=useState(false);
+  const [activity,setActivity]=useState([]);
+  const [activityError,setActivityError]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(null);
   const [loading,setLoading]=useState(false);
@@ -94,6 +99,12 @@ function SettingsPanel({account,fleet,createRequest}){
   const toggle=async u=>{setBusy(true);setNotice(null);
     try{await adminSetUserActive(u.username,!u.active);await loadUsers();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
   };
+  const remove=async()=>{if(!deleteConfirm||busy)return;setBusy(true);setNotice(null);
+    try{await adminDeleteUser(deleteConfirm);setDeleteConfirm('');setUserMenu('');setNotice({ok:true,message:'Account permanently deleted.'});await loadUsers();}
+    catch(e){setNotice({ok:false,message:e.message});}
+    finally{setBusy(false);}
+  };
+  const loadActivity=async()=>{setActivityError('');try{const result=await adminListActivity();setActivity(result.events||[]);}catch(e){setActivityError(e.message);}};
   return <>
     <div class="admin-section-heading"><div><span class="admin-eyebrow">WORKSPACE</span><h2>Settings & access</h2></div><ShieldCheck size={23}/></div>
     <section class="admin-panel admin-appearance-panel"><div class="admin-panel-heading"><h3>Appearance</h3><Sun size={19}/></div>
@@ -114,9 +125,17 @@ function SettingsPanel({account,fleet,createRequest}){
       <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={loadUsers} disabled={loading||busy||!fleet.connected}><RefreshCw size={15}/> Refresh</button></div>
       {loading?<p class="admin-muted">Loading accounts…</p>:!fleet.connected?<p class="admin-muted">Account list requires a server connection.</p>:users.length?<div class="admin-users-list">{users.map(u=><div class="admin-user-row" key={u.username}>
         <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{u.username}</b><span>{u.role==='admin'?'Administrator · All plants':'Employee · '+(fleet.plants.find(p=>p.id===u.plant_id)?.name||u.plant_id)}</span></div><span class={'admin-user-status '+(u.active?'on':'off')}>{u.active?'Active':'Disabled'}</span>
-        {u.managed&&u.username!==account.username?<button type="button" class="admin-small-btn" disabled={busy} onClick={()=>toggle(u)}>{u.active?'Disable':'Enable'}</button>:<small>{u.username===account.username?'You':'System'}</small>}
+        {u.managed&&u.username!==account.username?<div class="admin-user-action-group">
+          <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>toggle(u)}>{u.active?'Disable':'Enable'}</button>
+          <button type="button" class="admin-header-action" disabled={busy} aria-label={'More actions for '+u.username} aria-expanded={userMenu===u.username} onClick={()=>setUserMenu(x=>x===u.username?'':u.username)}><MoreVertical size={18}/></button>
+          {userMenu===u.username&&<button type="button" class="admin-user-remove" onClick={()=>{setDeleteConfirm(u.username);setUserMenu('');}}><Trash2 size={15}/> Delete permanently</button>}
+          </div>:<small>{u.username===account.username?'You':'System'}</small>}
       </div>)}</div>:<p class="admin-muted">No account records.</p>}
-    </section></>}
+    </section>
+    {deleteConfirm&&<div class="admin-modal-backdrop" onClick={()=>setDeleteConfirm('')}><section class="admin-modal admin-compact-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm permanent account deletion" onClick={e=>e.stopPropagation()}><h3>Delete {deleteConfirm} permanently?</h3><p>This revokes the account's sessions and cannot be undone.</p><div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setDeleteConfirm('')}>Cancel</button><button type="button" class="admin-action" disabled={busy} onClick={remove}>Delete account</button></div></section></div>}
+    <section class="admin-panel"><div class="admin-panel-heading"><h3>Admin activity</h3><button type="button" class="admin-outline" onClick={()=>{setActivityOpen(x=>!x);if(!activityOpen)loadActivity();}} aria-expanded={activityOpen}><ClipboardCheck size={16}/> {activityOpen?'Hide':'View'} history</button></div>
+    {activityOpen&&<>{activityError&&<p class="admin-error" role="alert">{activityError}</p>}
+    <div class="admin-activity-list">{activity.length?activity.map(e=><div class="admin-activity-entry" key={e.id}><b>{e.action}</b><span>{e.target} · by {e.actor}</span><small>{new Date(e.ts*1000).toLocaleString('en-IN')}</small></div>):!activityError&&<p class="admin-muted">No recorded admin activity.</p>}</div></>}</section></>}
     <section class="admin-panel"><div class="admin-panel-heading"><h3>App build</h3></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>
   </>;
 }
@@ -126,6 +145,19 @@ export default function AdminPortal({account,onLogout}){
   const [active,setActive]=useState('dashboard');
   const [quickOpen,setQuickOpen]=useState(false);
   const [profile,setProfile]=useState(false);
+  const [profileEdit,setProfileEdit]=useState(false);
+  const [profileData,setProfileData]=useState({display_name:'',email:'',phone:''});
+  const [profileBusy,setProfileBusy]=useState(false);
+  const [profileError,setProfileError]=useState('');
+  const openProfile=async()=>{if(profile){setProfile(false);setProfileEdit(false);return;}setProfile(true);setProfileError('');
+    try{const info=await getMyProfile();setProfileData({display_name:info.display_name||'',email:info.email||'',phone:info.phone||''});}
+    catch(e){setProfileError(e.message);}
+  };
+  const saveProfile=async e=>{e.preventDefault();setProfileBusy(true);setProfileError('');
+    try{const result=await updateMyProfile(profileData);setProfileData(result.profile);setProfileEdit(false);}
+    catch(e){setProfileError(e.message);}
+    finally{setProfileBusy(false);}
+  };
   const [createRequest,setCreateRequest]=useState(0);
   const changePage=id=>{setActive(id);setQuickOpen(false);setProfile(false);};
   const startAddUser=()=>{if(canManage){setCreateRequest(v=>v+1);changePage('settings');}};
@@ -137,9 +169,11 @@ export default function AdminPortal({account,onLogout}){
       <div class="admin-sidebar-bottom"><span class="admin-role"><ShieldCheck size={16}/> {canManage?"Administrator":"Operator"}</span></div>
     </aside>
     <div class="admin-body">
-      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button admin-profile-edit-entry" aria-label="Open account profile" aria-expanded={profile} onClick={()=>setProfile(open=>!open)}><CircleUserRound size={28}/><span class="admin-profile-edit-badge" aria-hidden="true"><Pencil size={10}/></span></button></div></header>
+      <header class="admin-topbar"><div class="admin-top-title admin-logo-title"><img class="admin-header-logo on-light" src="./logo.png" alt="Nithil Innovations"/><img class="admin-header-logo on-dark" src="./logo-light.png" alt="Nithil Innovations"/></div><div class="admin-identity"><span class="admin-online-indicator">{fleet.connected?'● Server connected':'○ Disconnected'}</span><span class="admin-identity-name">{account.username}</span><button type="button" class="admin-profile-button admin-profile-edit-entry" aria-label="Open account profile" aria-expanded={profile} onClick={openProfile}><CircleUserRound size={28}/><span class="admin-profile-edit-badge" aria-hidden="true"><Pencil size={10}/></span></button></div></header>
       <main class="admin-main">
-        {profile&&<section class="admin-panel admin-account-profile"><div class="admin-panel-heading"><h3>My profile</h3><button type="button" class="admin-header-action" aria-label="Close profile" onClick={()=>setProfile(false)}><X size={18}/></button></div><p><b>{account.username}</b> · {canManage?"Administrator":"Operator · "+(fleet.plants.find(p=>p.id===account.plant_id)?.name||account.plant_id||'Assigned plant')}</p><p class="admin-muted">Account details are managed securely by the server. Profile editing is not available until the backend supports it.</p><button type="button" class="admin-outline admin-profile-signout" onClick={onLogout}><LogOut size={17}/> Sign out</button></section>}
+        {profile&&<section class="admin-panel admin-account-profile"><div class="admin-panel-heading"><h3>My profile</h3><button type="button" class="admin-header-action" aria-label="Close profile" onClick={()=>setProfile(false)}><X size={18}/></button></div><p><b>{account.username}</b> · {canManage?"Administrator":"Operator · "+(fleet.plants.find(p=>p.id===account.plant_id)?.name||account.plant_id||'Assigned plant')}</p>{profileError&&<p class="admin-error" role="alert">{profileError}</p>}
+          {profileEdit?<form class="admin-user-form" onSubmit={saveProfile}><label>Full name<input maxLength={80} value={profileData.display_name||''} onInput={e=>setProfileData(x=>({...x,display_name:e.currentTarget.value}))}/></label><label>Email<input type="email" maxLength={100} value={profileData.email||''} onInput={e=>setProfileData(x=>({...x,email:e.currentTarget.value}))}/></label><label>Phone<input type="tel" maxLength={25} value={profileData.phone||''} onInput={e=>setProfileData(x=>({...x,phone:e.currentTarget.value}))}/></label><div class="admin-form-actions"><button class="admin-outline" type="button" onClick={()=>setProfileEdit(false)}>Cancel</button><button class="admin-action" disabled={profileBusy}>{profileBusy?'Saving…':'Save changes'}</button></div></form>:<><p>{profileData.display_name||account.username}</p><p class="admin-muted">{profileData.email||'No email'} · {profileData.phone||'No phone'}</p><button class="admin-outline" type="button" onClick={()=>setProfileEdit(true)}><Pencil size={15}/> Edit profile</button></>}
+          <button type="button" class="admin-outline admin-profile-signout" onClick={onLogout}><LogOut size={17}/> Sign out</button></section>}
         {error&&<p class="admin-error" role="status">{error}</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
         {active==='plants'&&<DashboardRecovery><AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}

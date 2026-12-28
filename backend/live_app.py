@@ -44,6 +44,18 @@ class UserCreate(StrictModel):
 class UserStatus(StrictModel):
     active: bool
 
+class ProfileUpdate(StrictModel):
+    display_name: Annotated[str,Field(max_length=80)]=""
+    email: Annotated[str,Field(max_length=100)]=""
+    phone: Annotated[str,Field(max_length=25)]=""
+
+    @field_validator("email")
+    @classmethod
+    def valid_email(cls,value):
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",value):
+            raise ValueError("Enter a valid email")
+        return value
+
 class PlantCreate(StrictModel):
     id: ID
     name: Name
@@ -224,6 +236,16 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
     @app.get("/api/auth/me")
     def me(user=Depends(current)): return user
 
+    @app.get("/api/auth/profile")
+    def get_profile(user=Depends(current)):
+        return {"username":user["username"],"role":user["role"],**store.profile(user["username"])}
+
+    @app.put("/api/auth/profile")
+    def update_profile(body:ProfileUpdate,user=Depends(current)):
+        try: store.update_profile(user["username"],body)
+        except (KeyError,ValueError) as e: raise err(e)
+        return {"ok":True,"profile":store.profile(user["username"])}
+
     @app.post("/api/auth/logout")
     def logout(token=Depends(bearer)):
         store.logout(token);return {"ok":True}
@@ -242,6 +264,16 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
         try: store.set_user(user["username"],username,body.active)
         except (KeyError,ValueError,Conflict) as e: raise err(e)
         return {"ok":True}
+
+    @app.delete("/api/admin/users/{username}")
+    def delete_user(username:Username,user=Depends(admin)):
+        try: store.delete_user(user["username"],username)
+        except (KeyError,ValueError,Conflict) as e: raise err(e)
+        return {"ok":True}
+
+    @app.get("/api/admin/activity")
+    def activity(user=Depends(admin)):
+        return {"events":store.activity()}
 
     @app.get("/api/admin/plants")
     def plants(user=Depends(admin)): return {"plants":store.snapshot(user)["plants"],"multi_plant_enabled":True}

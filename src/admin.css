@@ -881,3 +881,12 @@
 .admin-account-profile p{margin:0;font-size:13px;line-height:1.55}
 .admin-account-profile .admin-panel-heading{align-items:center}
 .admin-profile-signout{display:inline-flex;align-items:center;justify-content:center;gap:9px;align-self:flex-start;min-height:42px}
+
+/* Compact production account actions and activity: Admin-only. */
+.admin-user-action-group{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end;position:relative}
+.admin-user-action-group .admin-header-action{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px}
+.admin-user-remove{display:inline-flex;align-items:center;gap:6px;border:1px solid #f0c8c6;border-radius:8px;background:var(--admin-panel);color:#aa3834;padding:7px 10px;font-size:12px;min-height:34px}
+.admin-activity-list{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:7px}
+.admin-activity-entry{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--admin-border)}
+.admin-activity-entry b{font-size:12px}.admin-activity-entry span,.admin-activity-entry small{color:var(--admin-muted);font-size:11px}
+.admin-account-profile .admin-user-form{max-width:560px}
