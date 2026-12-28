@@ -374,3 +374,15 @@ export function openCameraVideoSocket() {
   return ws;
 }
 
+
+// Operator-visible request inbox uses existing authenticated session (not device scanning).
+export async function listMyExportRequests() {
+  return (await request('/api/export-requests')).json();
+}
+export async function rejectMyExportRequest(id) {
+  return (await request('/api/export-requests/'+encodeURIComponent(id)+'/reject',{method:'POST'})).json();
+}
+export async function approveMyExportRequest(id,pdf_base64) {
+  return (await request('/api/export-requests/'+encodeURIComponent(id)+'/approve',{
+    method:'POST',body:JSON.stringify({pdf_base64})})).json();
+}

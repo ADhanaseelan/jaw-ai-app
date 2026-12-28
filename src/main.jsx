@@ -2,6 +2,7 @@ import { render, Component } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Session, Screen, Login, Dashboard, Alerts, Camera, Settings, Nav } from './screens';
 import Reports from './Reports';
+import UserExportRequests from './UserExportRequests.jsx';
 import { useDeviceAlerts } from './deviceAlerts.js';
 import { API_URL, login, restoreSession, clearSession, logoutSession, getSessionExpiry, checkSessionExpiry, setExpiredHandler, useLiveData } from './api';
 import './style.css';
@@ -112,6 +113,7 @@ function App() {
       <div class="shell">
         <PageErrorBoundary key={key}>
           <Page store={store} />
+          {key==='settings' && API_URL && <UserExportRequests />}
         </PageErrorBoundary>
         <Nav active={key} />
       </div>
