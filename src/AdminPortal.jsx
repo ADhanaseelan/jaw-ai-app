@@ -23,8 +23,18 @@ const MENU=[
 const forms={plant:{id:'',name:'',client:'',district:'',logo:'default'},machine:{plantId:'',id:'',name:'',type:'',camera_id:'',source:'plc'}};
 const changeField=(set,key)=>e=>set(s=>({...s,[key]:e.currentTarget.value}));
 
-function Registry({plants,connected}){
+function Registry({plants,connected,requestedAction}){
   const [mode,setMode]=useState('');
+  const [registryFormOpen,setRegistryFormOpen]=useState(false);
+  useEffect(()=>{
+    if(!requestedAction?.kind)return;
+    const kind=requestedAction.kind;
+    if(kind!=='plant'&&kind!=='machine')return;
+    setMode(kind);
+    setSecret(null);
+    setRegistryFormOpen(true);
+    if(kind==='machine')setMachine({...forms.machine,plantId:plants[0]?.id||''});
+  },[requestedAction?.id]);
   const [plant,setPlant]=useState(forms.plant);
   const [machine,setMachine]=useState(forms.machine);
   const [secret,setSecret]=useState(null);
@@ -34,29 +44,28 @@ function Registry({plants,connected}){
     if(busy)return;setBusy(true);setNotice(null);
     try{await fn();}catch(e){setNotice({ok:false,message:e.message});}finally{setBusy(false);}
   };
-  const addPlant=e=>{e.preventDefault();task(async()=>{await createPlant(plant);setPlant(forms.plant);setMode('');setNotice({ok:true,message:'Plant registered. Add its actual machines next.'});});};
+  const addPlant=e=>{e.preventDefault();task(async()=>{await createPlant(plant);setPlant(forms.plant);setMode('');setRegistryFormOpen(false);setNotice({ok:true,message:'Plant registered. Add its actual machines next.'});});};
   const addMachine=e=>{e.preventDefault();task(async()=>{
     const {plantId,camera_id,...body}=machine;
     const r=await createMachine(plantId,{...body,camera_id:camera_id||null});
-    setSecret(r);setMachine(forms.machine);setMode('');setNotice({ok:true,message:'Machine registered. Copy its gateway configuration now.'});
+    setSecret(r);setMachine(forms.machine);setMode('');setRegistryFormOpen(false);setNotice({ok:true,message:'Machine registered. Copy its gateway configuration now.'});
   });};
   const rotate=(pid,mid)=>{if(!window.confirm('Rotate this gateway key? The previous key will stop working.'))return;
     task(async()=>{setSecret(await rotateMachineKey(pid,mid));setNotice({ok:true,message:'Gateway key rotated.'});});
   };
   const input=(obj,set,key,label,placeholder,required=true)=><label>{label}<input required={required} value={obj[key]} placeholder={placeholder} maxLength={key==='id'||key==='camera_id'?64:100} pattern={key==='id'||key==='camera_id'?'[A-Za-z0-9][A-Za-z0-9_-]*':undefined} onInput={changeField(set,key)}/></label>;
   return <section class="admin-panel">
-    <div class="admin-panel-heading"><h3>Plants & machine registration</h3><Factory size={20}/></div>
-    <div class="admin-form-actions"><button type="button" class="admin-action" disabled={!connected||busy} onClick={()=>{setMode(mode==='plant'?'':'plant');setSecret(null);}}><Plus size={16}/> Add plant</button><button type="button" class="admin-outline" disabled={!connected||busy||!plants.length} onClick={()=>{setMode(mode==='machine'?'':'machine');setSecret(null);setMachine({...forms.machine,plantId:plants[0]?.id||''});}}><Plus size={16}/> Add machine</button></div>
-    {mode==='plant'&&<form class="admin-user-form" onSubmit={addPlant}>
+    <div class="admin-panel-heading"><h3>Registered plants & machines</h3><Factory size={20}/></div>
+    {registryFormOpen&&mode==='plant'&&<form class="admin-user-form" onSubmit={addPlant}>
       {input(plant,setPlant,'id','Plant ID','plant-001')}{input(plant,setPlant,'name','Plant name','Registered plant')}{input(plant,setPlant,'client','Client / company','Company name')}{input(plant,setPlant,'district','District','District',false)}
       <label>Company logo<select value={plant.logo} onChange={changeField(setPlant,'logo')}><option value="default">Nithil / default</option><option value="kannan">Kannan Blue Metals</option><option value="nesans">NESANS</option><option value="pithal">PITHAL</option><option value="rmx">RMX</option></select></label>
-      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save plant</button></div>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setMode('');setRegistryFormOpen(false);}}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save plant</button></div>
     </form>}
-    {mode==='machine'&&<form class="admin-user-form" onSubmit={addMachine}>
+    {registryFormOpen&&mode==='machine'&&<form class="admin-user-form" onSubmit={addMachine}>
       <label>Plant<select required value={machine.plantId} onChange={changeField(setMachine,'plantId')}>{plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>
       {input(machine,setMachine,'id','Machine ID','crusher-01')}{input(machine,setMachine,'name','Machine name','Jaw Crusher 01')}{input(machine,setMachine,'type','Machine type','Primary crusher')}{input(machine,setMachine,'camera_id','Camera ID (optional)','CAM-01',false)}
       <label>Gateway source<select value={machine.source} onChange={changeField(setMachine,'source')}><option value="plc">Direct Modbus PLC / AI</option><option value="api">Existing factory software API</option></select></label>
-      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>setMode('')}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save machine</button></div>
+      <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setMode('');setRegistryFormOpen(false);}}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save machine</button></div>
     </form>}
     {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
     {secret&&<div class="admin-gateway-secret"><strong>Gateway key — shown once</strong><p>Copy privately to this machine's plant PC .env. Do not share or commit it.</p>
@@ -201,10 +210,19 @@ export default function AdminPortal({account,onLogout}){
     finally{setProfileBusy(false);}
   };
   const [showAddUser,setShowAddUser]=useState(false);
+  const [registryAction,setRegistryAction]=useState(null);
   const [usersRefreshKey,setUsersRefreshKey]=useState(0);
   const [accountNotice,setAccountNotice]=useState('');
   const changePage=id=>{setActive(id);setQuickOpen(false);setProfile(false);};
   const startAddUser=()=>{if(canManage){setQuickOpen(false);setShowAddUser(true);setAccountNotice('');}};
+  const startPlantAction=kind=>{
+    if(!canManage||!fleet.connected)return;
+    if(kind==='machine'&&!fleet.plants.length)return;
+    setQuickOpen(false);
+    setProfile(false);
+    setRegistryAction({kind,id:Date.now()});
+    setActive('plants');
+  };
   return <div class="admin-root">
     <aside class="admin-sidebar">
       <div class="admin-brand"><img src="./logo-light.png" alt="Nithil Innovations"/><span>{canManage?"ADMIN CONSOLE":"PLANT WORKSPACE"}</span></div>
@@ -221,7 +239,7 @@ export default function AdminPortal({account,onLogout}){
         {error&&<p class="admin-error" role="status">{error}</p>}
         {accountNotice&&<p class="admin-success" role="status">{accountNotice}</p>}
         {active==='dashboard'&&<DashboardRecovery><AdminDashboard key="dashboard" data={fleet} canManage={canManage}/></DashboardRecovery>}
-        {active==='plants'&&<DashboardRecovery><>{canManage&&<Registry plants={fleet.plants} connected={fleet.connected}/>}<AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></></DashboardRecovery>}
+        {active==='plants'&&<DashboardRecovery><>{canManage&&<Registry plants={fleet.plants} connected={fleet.connected} requestedAction={registryAction}/>}<AdminDashboard key="plants" view="plants" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></></DashboardRecovery>}
         {active==='reports'&&<DashboardRecovery><AdminReports fleet={fleet}/></DashboardRecovery>}
         {active==='alerts'&&<DashboardRecovery><AdminDashboard key="alerts" view="alerts" data={fleet} canManage={canManage} onRootBack={()=>changePage('dashboard')}/></DashboardRecovery>}
         {active==='settings'&&<DashboardRecovery><SettingsPanel account={account} fleet={fleet} usersRefreshKey={usersRefreshKey}/></DashboardRecovery>}
@@ -229,16 +247,22 @@ export default function AdminPortal({account,onLogout}){
     </div>
     {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account created successfully.');}}/>}
     <div class="admin-mobile-dock">
-      {!canManage&&quickOpen && <div class="admin-quick-actions" role="group" aria-label="Quick admin actions">
-        {canManage&&<button type="button" onClick={startAddUser}><UsersRound size={17}/> Create user</button>}
-        <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
-        <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
-        <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
+      {quickOpen&&<div class="admin-quick-actions" role="group" aria-label="Quick creation actions">
+        {canManage&&<>
+          <button type="button" disabled={!fleet.connected} onClick={()=>startPlantAction('plant')}><Factory size={17}/> Add plant</button>
+          <button type="button" disabled={!fleet.connected||!fleet.plants.length} onClick={()=>startPlantAction('machine')}><HardDrive size={17}/> Add machine</button>
+          <button type="button" disabled={!fleet.connected} onClick={startAddUser}><UsersRound size={17}/> Add user</button>
+        </>}
+        {!canManage&&<>
+          <button type="button" onClick={()=>changePage('plants')}><Factory size={17}/> View plants</button>
+          <button type="button" onClick={()=>changePage('reports')}><ChartColumn size={17}/> View reports</button>
+          <button type="button" onClick={()=>changePage('alerts')}><AlertCircle size={17}/> View alerts</button>
+        </>}
       </div>}
       <nav class="admin-mobile-nav admin-floating-nav" aria-label="Admin mobile navigation" style={{'--active-slot':active==='dashboard'?0:active==='plants'?1:active==='reports'?3:4,'--nav-indicator-opacity':active==='alerts'?0:1}}>
         <span class="admin-nav-indicator" aria-hidden="true"/>
         {MENU.slice(0,2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
-        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={canManage?showAddUser:quickOpen} aria-label={canManage?'Add user':quickOpen?'Close quick actions':'Open admin quick actions'} onClick={()=>canManage?startAddUser():setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
+        <button type="button" class={'admin-fab '+(quickOpen?'opened':'')} aria-expanded={quickOpen} aria-label={quickOpen?'Close quick actions':'Open quick actions'} onClick={()=>setQuickOpen(value=>!value)}>{quickOpen?<X size={25}/>:<Plus size={27}/>}</button>
         {MENU.slice(2).map(item=>{const Icon=item.icon;return <button key={item.id} type="button" class={active===item.id?'selected':''} aria-current={active===item.id?'page':undefined} onClick={()=>changePage(item.id)}><Icon size={20}/><span>{item.label}</span></button>;})}
       </nav>
     </div>
