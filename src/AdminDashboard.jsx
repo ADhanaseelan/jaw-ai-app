@@ -220,7 +220,6 @@ function PerformanceGraph() {
       <span><i class="dash-graph-dot prod"/> Production <strong>{value(last('production')==null?null:Math.round(last('production')*100)/100,' t')}</strong></span>
       <span><i class="dash-graph-dot run"/> Runtime <strong>{value(last('runtime')==null?null:Math.round(last('runtime')*100)/100,' h')}</strong></span>
     </div>
-    <small class="dash-performance-caption">{period==='day'?'Daily cumulative readings by hour':'Daily totals for the last 7 days'} · Lines scaled to each metric’s maximum; gaps indicate missing readings. Totals are machine readings, not net site output.</small>
   </section>;
 }
 function Home({openPlant,onNavigate,onStatusClick}) {

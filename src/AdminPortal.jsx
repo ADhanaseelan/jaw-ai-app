@@ -154,7 +154,6 @@ function SettingsPanel({account,fleet,createRequest}){
     <section class="admin-panel"><div class="admin-panel-heading"><h3>Admin activity</h3><button type="button" class="admin-outline" onClick={()=>{setActivityOpen(x=>!x);if(!activityOpen)loadActivity();}} aria-expanded={activityOpen}><ClipboardCheck size={16}/> {activityOpen?'Hide':'View'} history</button></div>
     {activityOpen&&<>{activityError&&<p class="admin-error" role="alert">{activityError}</p>}
     <div class="admin-activity-list">{activity.length?activity.map(e=><div class="admin-activity-entry" key={e.id}><b>{e.action.startsWith('approval.')?e.action.replace('approval.','Approval '):e.action}</b><span>{e.target} · by {e.actor}</span><small>{e.timestamp?new Date(e.timestamp).toLocaleString('en-IN'):'Time unavailable'}</small></div>):!activityError&&<p class="admin-muted">No recorded admin activity.</p>}</div></>}</section></>}
-    <section class="admin-panel"><div class="admin-panel-heading"><h3>App build</h3></div><p class="admin-muted" aria-label="Installed build revision">{__JAWAI_BUILD_REVISION__}</p></section>
   </>;
 }
 export default function AdminPortal({account,onLogout}){
