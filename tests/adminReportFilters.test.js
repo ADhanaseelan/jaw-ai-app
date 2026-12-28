@@ -77,3 +77,20 @@ test('PDF paginates additional rows',()=>{
   assert.ok(Number(pdf.match(/\/Count (\d+)/)[1])>1);
   assert.ok(pdf.includes('Filtered machine details') && pdf.includes('continued'));
 });
+
+test('PDF contains only real alerts for selected plant and machine',()=>{
+  const s=makeAdminReportSnapshot(data,select(initial(),['plant','plant-001']));
+  assert.deepEqual(s.alerts.map(alert=>alert.id),['a01','a04']);
+  const pdf=buildAdminReportPdf(s);
+  assert.match(pdf,/Filtered alerts/);
+  assert.match(pdf,/Motor load above expected range/);
+  assert.match(pdf,/Feeder throughput adjustment/);
+  assert.ok(!pdf.includes('Cone crusher stopped'));
+  assert.match(pdf,/Plant summary/);
+});
+test('PDF does not fabricate alert records from numerical machine counts',()=>{
+  const fake={...data,alerts:[]};
+  const s=makeAdminReportSnapshot(fake,initial());
+  assert.equal(s.alerts.length,0);
+  assert.ok(!buildAdminReportPdf(s).includes('Filtered alerts'));
+});

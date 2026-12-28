@@ -48,6 +48,24 @@ class LiveTests(unittest.TestCase):
     def ws_sample(self,ws,packet):
         ws.send_json(packet);return ws.receive_json()
 
+    def test_profile_updates_and_permanent_deletion_are_server_persisted(self):
+        before=self.client.get("/api/auth/profile",headers=self.auth)
+        self.assertEqual(before.status_code,200,before.text)
+        result=self.client.put("/api/auth/profile",headers=self.auth,json={
+            "display_name":"Admin Example","email":"admin@example.com","phone":"1234567890"})
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client.get("/api/auth/profile",headers=self.auth).json()["display_name"],"Admin Example")
+        self.assertEqual(self.client.delete("/api/admin/users/testadmin",headers=self.auth).status_code,400)
+        self.add_plant("p1")
+        auth=self.add_operator("p1")
+        self.assertEqual(self.client.delete("/api/admin/users/operator1",headers=auth).status_code,403)
+        self.assertEqual(self.client.delete("/api/admin/users/operator1",headers=self.auth).status_code,200)
+        self.assertEqual(self.client.get("/api/auth/me",headers=auth).status_code,401)
+        self.assertFalse(any(u["username"]=="operator1" for u in self.client.get("/api/admin/users",headers=self.auth).json()["users"]))
+        events=self.client.get("/api/admin/activity",headers=self.auth)
+        self.assertEqual(events.status_code,200)
+        self.assertTrue(any(e["action"]=="user.delete" and e["target"]=="operator1" for e in events.json()["events"]))
+
     def test_empty_registry_requires_auth_no_demo_seed(self):
         self.assertEqual(self.client.get("/api/live").status_code,401)
         self.assertEqual(self.client.post("/api/auth/login",content="x"*262145).status_code,413)
