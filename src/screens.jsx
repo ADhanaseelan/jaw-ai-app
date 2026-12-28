@@ -6,6 +6,7 @@ import { isSample, machine, live, alerts, matrix, status } from './data';
 import { recentPlantAlerts } from './plantAlerts.js';
 import { API_URL } from './api';
 import LiveCameraVideo from './LiveCameraVideo.jsx';
+import OperatorExportRequests from './OperatorExportRequests.jsx';
 import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
 
 const TABS = {
@@ -519,6 +520,7 @@ export function Settings({ store }) {
     <Screen title="Settings" sub={`Signed in as ${user}`}>
       <h2>Appearance</h2>
       <Appearance store={store} />
+      {API_URL && <OperatorExportRequests />}
       <h2>Notifications</h2>
       <AlertToggle key={user + ':push'} scope={alertScope(API_URL, user)} name="push" title="Push notification" note="New alarms and warnings while connected" />
       <AlertToggle key={user + ':sound'} scope={alertScope(API_URL, user)} name="sound" title="Alarm sound" note="Play a sound for new alarms" />

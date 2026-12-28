@@ -150,6 +150,18 @@ export async function logoutSession() {
   return revoked;
 }
 
+// The installed User App session authorizes only this operator's export inbox.
+export async function listOperatorExportRequests(){
+  return (await request('/api/export-requests')).json();
+}
+export async function rejectOperatorExportRequest(id){
+  return (await request('/api/export-requests/'+encodeURIComponent(id)+'/reject',{method:'POST'})).json();
+}
+export async function approveOperatorExportRequest(id,pdf_base64){
+  return (await request('/api/export-requests/'+encodeURIComponent(id)+'/approve',{
+    method:'POST',body:JSON.stringify({pdf_base64})})).json();
+}
+
 export const getReportData = async (mode, start, end, signal) => {
   // Never substitute legacy/simulator reports for original plant telemetry.
   const params = new URLSearchParams({mode, start, end});
