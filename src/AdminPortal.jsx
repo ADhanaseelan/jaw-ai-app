@@ -22,6 +22,8 @@ const MENU=[
 ];
 const forms={plant:{id:'',name:'',client:'',district:'',logo:'default'},machine:{plantId:'',id:'',name:'',type:'',camera_id:'',source:'plc'}};
 const changeField=(set,key)=>e=>set(s=>({...s,[key]:e.currentTarget.value}));
+const cleanLabel=value=>String(value??'').replace(/\u00c2(?=[\u00a0·])/g,'').replace(/\u00e2\u20ac[\u201c\u201d\u2122]/g,'–').trim();
+
 
 function Registry({plants,connected,requestedAction}){
   const [mode,setMode]=useState('');
@@ -54,7 +56,7 @@ function Registry({plants,connected,requestedAction}){
     task(async()=>{setSecret(await rotateMachineKey(pid,mid));setNotice({ok:true,message:'Gateway key rotated.'});});
   };
   const input=(obj,set,key,label,placeholder,required=true)=><label>{label}<input required={required} value={obj[key]} placeholder={placeholder} maxLength={key==='id'||key==='camera_id'?64:100} pattern={key==='id'||key==='camera_id'?'[A-Za-z0-9][A-Za-z0-9_-]*':undefined} onInput={changeField(set,key)}/></label>;
-  return <section class="admin-panel">
+  return <section class="admin-panel admin-registry-panel">
     <div class="admin-panel-heading"><h3>Registered plants & machines</h3><Factory size={20}/></div>
     {registryFormOpen&&mode==='plant'&&<form class="admin-user-form" onSubmit={addPlant}>
       {input(plant,setPlant,'id','Plant ID','plant-001')}{input(plant,setPlant,'name','Plant name','Registered plant')}{input(plant,setPlant,'client','Client / company','Company name')}{input(plant,setPlant,'district','District','District',false)}
@@ -62,7 +64,7 @@ function Registry({plants,connected,requestedAction}){
       <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setMode('');setRegistryFormOpen(false);}}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save plant</button></div>
     </form>}
     {registryFormOpen&&mode==='machine'&&<form class="admin-user-form" onSubmit={addMachine}>
-      <label>Plant<select required value={machine.plantId} onChange={changeField(setMachine,'plantId')}>{plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>
+      <label>Plant<select required value={machine.plantId} onChange={changeField(setMachine,'plantId')}>{plants.map(p=><option key={p.id} value={p.id}>{cleanLabel(p.name)} · {cleanLabel(p.client)}</option>)}</select></label>
       {input(machine,setMachine,'id','Machine ID','crusher-01')}{input(machine,setMachine,'name','Machine name','Jaw Crusher 01')}{input(machine,setMachine,'type','Machine type','Primary crusher')}{input(machine,setMachine,'camera_id','Camera ID (optional)','CAM-01',false)}
       <label>Gateway source<select value={machine.source} onChange={changeField(setMachine,'source')}><option value="plc">Direct Modbus PLC / AI</option><option value="api">Existing factory software API</option></select></label>
       <div class="admin-form-actions"><button type="button" class="admin-outline" onClick={()=>{setMode('');setRegistryFormOpen(false);}}>Cancel</button><button class="admin-action" disabled={busy||!connected}>Save machine</button></div>
@@ -73,8 +75,8 @@ function Registry({plants,connected,requestedAction}){
       <button class="admin-outline" type="button" onClick={()=>setSecret(null)}>Hide key</button>
     </div>}
     {!plants.length&&<p class="admin-muted">No plants registered yet.</p>}
-    {plants.map(p=><div key={p.id} class="admin-registry-row"><strong>{p.name} · {p.client}</strong><small>{p.id} · {p.district||'District not set'}</small>
-      {p.machines.map(m=><div key={m.id} class="admin-registry-machine"><HardDrive size={17}/><div><b>{m.name}</b><small>{m.id} · {m.source} · {m.online?'Receiving data':'Offline'}</small></div><button type="button" class="admin-small-btn" disabled={busy||!connected} onClick={()=>rotate(p.id,m.id)}>Rotate key</button></div>)}
+    {plants.map(p=><div key={p.id} class="admin-registry-row"><strong>{cleanLabel(p.name)} · {cleanLabel(p.client)}</strong><small>{p.id} · {p.district||'District not set'}</small>
+      {p.machines.map(m=><div key={m.id} class="admin-registry-machine"><HardDrive size={17}/><div><b>{cleanLabel(m.name)}</b><small>{m.id} · {m.source} · {m.online?'Receiving data':'Offline'}</small></div><button type="button" class="admin-small-btn" disabled={busy||!connected} onClick={()=>rotate(p.id,m.id)}>Rotate key</button></div>)}
       {!p.machines.length&&<small>No registered machines</small>}
     </div>)}
   </section>;
@@ -126,7 +128,7 @@ function SettingsPanel({account,fleet,usersRefreshKey}){
       {notice&&<p class={notice.ok?'admin-success':'admin-error'} role="status">{notice.message}</p>}
       <div class="admin-users-header"><span>Users</span><button type="button" class="admin-link" onClick={loadUsers} disabled={loading||busy||!fleet.connected}><RefreshCw size={15}/> Refresh</button></div>
       {loading?<p class="admin-muted">Loading accounts…</p>:!fleet.connected?<p class="admin-muted">Account list requires a server connection.</p>:users.length?<div class="admin-users-list">{users.map(u=><div class="admin-user-row" key={u.username}>
-        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{u.username}</b><span>{u.role==='admin'?'Administrator · All plants':'Employee · '+(fleet.plants.find(p=>p.id===u.plant_id)?.name||u.plant_id)}</span></div><span class={'admin-user-status '+(u.active?'on':'off')}>{u.active?'Active':'Disabled'}</span>
+        <div class="admin-user-avatar"><UsersRound size={18}/></div><div class="admin-user-meta"><b>{cleanLabel(u.username)}</b><span>{u.role==='admin'?'Administrator · All plants':'Employee · '+cleanLabel(fleet.plants.find(p=>p.id===u.plant_id)?.name||u.plant_id||'Unassigned plant')}</span></div><span class={'admin-user-status '+(u.active?'on':'off')}>{u.active?'Active':'Disabled'}</span>
         {u.managed&&u.username!==account.username?<div class="admin-user-action-group">
           <button type="button" class="admin-small-btn" disabled={busy} onClick={()=>toggle(u)}>{u.active?'Disable':'Enable'}</button>
           <button type="button" class="admin-header-action" disabled={busy} aria-label={'More actions for '+u.username} aria-expanded={userMenu===u.username} onClick={()=>setUserMenu(x=>x===u.username?'':u.username)}><MoreVertical size={18}/></button>
@@ -173,17 +175,17 @@ function AddUserDialog({fleet,onClose,onCreated}){
   };
   return <div class="admin-modal-backdrop" onClick={()=>{if(!busy)onClose();}}>
     <section class="admin-modal admin-add-user-modal" role="dialog" aria-modal="true" aria-labelledby="admin-add-user-title" onClick={e=>e.stopPropagation()}>
-      <div class="admin-panel-heading"><h3 id="admin-add-user-title">Add user</h3>
+      <div class="admin-panel-heading"><h3 id="admin-add-user-title">Create user</h3>
         <button type="button" class="admin-header-action" aria-label="Close add user" disabled={busy} onClick={onClose}><X size={19}/></button>
       </div>
-      <p class="admin-muted">Create an account request for an employee or administrator.</p>
+      <p class="admin-muted">Create a new account for a registered employee or administrator.</p>
       {error&&<p class="admin-error" role="alert">{error}</p>}
       <form class="admin-user-form" onSubmit={submit}>
-        <label>Username<input required minLength={3} maxLength={40} autoComplete="off" value={name} onInput={e=>setName(e.currentTarget.value)}/></label>
-        <label>Password<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={password} onInput={e=>setPassword(e.currentTarget.value)}/></label>
+        <label>Username<input required minLength={3} maxLength={40} autoComplete="off" value={name} autoCapitalize="none" spellCheck={false} onInput={e=>setName(e.currentTarget.value)}/></label>
+        <label>Password<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" spellCheck={false} value={password} onInput={e=>setPassword(e.currentTarget.value)}/></label>
         <label>Access role<select value={role} onChange={e=>setRole(e.currentTarget.value)}><option value="operator">Employee / User</option><option value="admin">Administrator</option></select></label>
-        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option key={p.id} value={p.id}>{p.name} · {p.client}</option>)}</select></label>}
-        <div class="admin-form-actions"><button type="button" class="admin-outline" disabled={busy} onClick={onClose}>Cancel</button>
+        {role==='operator'&&<label>Assigned plant<select required value={staffPlant} onChange={e=>setStaffPlant(e.currentTarget.value)}><option value="">Choose registered plant</option>{fleet.plants.map(p=><option key={p.id} value={p.id}>{cleanLabel(p.name)} · {cleanLabel(p.client)}</option>)}</select></label>}
+        <div class="admin-form-actions admin-add-user-actions"><button type="button" class="admin-outline" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="submit" class="admin-action" disabled={busy||!fleet.connected}>{busy?'Submitting…':'Create account'}</button>
         </div>
       </form>
@@ -220,7 +222,7 @@ export default function AdminPortal({account,onLogout}){
     if(kind==='machine'&&!fleet.plants.length)return;
     setQuickOpen(false);
     setProfile(false);
-    setRegistryAction({kind,id:Date.now()});
+    setRegistryAction({kind,id:Date.now()+Math.random()});
     setActive('plants');
   };
   return <div class="admin-root">
@@ -247,7 +249,7 @@ export default function AdminPortal({account,onLogout}){
     </div>
     {showAddUser&&canManage&&<AddUserDialog fleet={fleet} onClose={()=>setShowAddUser(false)} onCreated={()=>{setShowAddUser(false);setUsersRefreshKey(v=>v+1);setAccountNotice('Account created successfully.');}}/>}
     <div class="admin-mobile-dock">
-      {quickOpen&&<div class="admin-quick-actions" role="group" aria-label="Quick creation actions">
+      {quickOpen&&<div class="admin-quick-actions" role="group" aria-label="Quick creation actions"><p class="admin-quick-heading">Create new</p>
         {canManage&&<>
           <button type="button" disabled={!fleet.connected} onClick={()=>startPlantAction('plant')}><Factory size={17}/> Add plant</button>
           <button type="button" disabled={!fleet.connected||!fleet.plants.length} onClick={()=>startPlantAction('machine')}><HardDrive size={17}/> Add machine</button>

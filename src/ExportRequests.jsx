@@ -13,11 +13,12 @@ export default function ExportRequests({account}) {
   const [requests,setRequests]=useState([]);
   const [files,setFiles]=useState({});
   const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   const refresh=async()=>{
     const results=await listExportRequests();
-    setRequests(results.requests||[]);
+    setRequests((results.requests||[]).sort((a,b)=>(b.created||0)-(a.created||0)));
     if(admin){
       const result=await adminListUsers();
       setUsers((result.users||[]).filter(u=>u.role==='operator'&&u.active));
@@ -28,12 +29,13 @@ export default function ExportRequests({account}) {
     const load=async()=>{
       try {
         const results=await listExportRequests();
-        if(active)setRequests(results.requests||[]);
+        if(active)setRequests((results.requests||[]).sort((a,b)=>(b.created||0)-(a.created||0)));
         if(admin) {
           const result=await adminListUsers();
           if(active)setUsers((result.users||[]).filter(u=>u.role==='operator'&&u.active));
         }
-      }catch(e){if(active)setError(e.message);}
+      }catch(e){if(active)setError(e?.message||'Unable to load export requests.');}
+      finally{if(active)setLoading(false);}
     };
     load();
     return()=>{active=false;};
@@ -68,7 +70,7 @@ export default function ExportRequests({account}) {
   });
   return <section class="admin-panel export-request-panel">
     <div class="admin-panel-heading"><h3><FileText size={18}/> Data export requests</h3>
-      <button type="button" class="admin-outline" disabled={busy} onClick={()=>act(refresh)}><RefreshCw size={15}/> Refresh</button>
+      <button type="button" class="admin-outline" disabled={busy||loading} onClick={()=>act(refresh)}><RefreshCw size={15}/> Refresh</button>
     </div>
     <p class="admin-muted">30-day production, runtime and downtime report. A registered operator must select a local Jaw AI JSON file and explicitly approve before sharing its PDF. No automatic phone access.</p>
     {admin&&<div class="export-request-create">
@@ -78,14 +80,15 @@ export default function ExportRequests({account}) {
           {users.map(u=><option key={u.username} value={u.username}>{u.name||u.username} ({u.username})</option>)}
         </select>
       </label>
-      <button type="button" class="admin-action" disabled={busy||!selected} onClick={send}><Send size={16}/> Request 30-day PDF</button>
+      <button type="button" class="admin-action" disabled={busy||loading||!selected} onClick={send}><Send size={16}/> Request 30-day PDF</button>
     </div>}
-    {error&&<p role="alert" class="admin-error">{error}</p>}
+    {loading&&<p class="export-request-loading" role="status">Loading export requests…</p>}
+    {error&&<p role="alert" class="admin-error">{error} <button type="button" class="admin-outline" disabled={busy||loading} onClick={()=>act(refresh)}>Try again</button></p>}
     {message&&<p role="status" class="admin-success">{message}</p>}
     <div class="export-request-list">
-      {!requests.length&&<p class="admin-muted">No data export requests yet.</p>}
+      {!loading&&!error&&!requests.length&&<div class="export-request-empty"><FileText size={24} aria-hidden="true"/><strong>No export requests yet</strong><p class="admin-muted">{admin?'Select an active operator above to request a 30-day report.':'New requests from an administrator will appear here.'}</p></div>}
       {requests.map(r=><article class="export-request-card" key={r.id}>
-        <div class="export-request-top"><strong>{admin?'To: '+r.recipient:'From: '+r.requester}</strong><span class={'export-request-status status-'+r.status}>{r.status}</span></div>
+        <div class="export-request-top"><strong>{admin?'To: '+r.recipient:'From: '+r.requester}</strong><span class={'export-request-status status-'+r.status}>{r.status==='pending'?'Pending approval':r.status==='fulfilled'?'Ready to download':r.status}</span></div>
         <small>{r.start_date} to {r.end_date} · PDF · Local Jaw AI data</small>
         {!admin&&r.status==='pending'&&<div class="export-request-controls">
           <p>Review this request before sharing. Only records dated within this period will be included.</p>

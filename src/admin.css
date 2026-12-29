@@ -993,3 +993,40 @@
  .admin-root .admin-add-user-modal .admin-user-form{grid-template-columns:1fr}
  .admin-root .admin-desktop-add-user{display:none}
 }
+
+/* 2026-12-29 Admin mobile UI: safe flex sizing, compact controls, and accessible creation flows. */
+.admin-root .admin-registry-panel,.admin-root .admin-registry-row{min-width:0;overflow-wrap:anywhere}
+.admin-root .admin-registry-row strong,.admin-root .admin-registry-machine b{min-width:0;overflow-wrap:anywhere}
+.admin-root .admin-registry-machine{min-width:0;gap:8px;flex-wrap:wrap}
+.admin-root .admin-registry-machine>div{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
+.admin-root .admin-registry-machine button{min-height:38px;flex-shrink:0}
+.admin-root .admin-users-list,.admin-root .admin-user-row{min-width:0;max-width:100%}
+.admin-root .admin-user-meta,.admin-root .admin-user-meta>*{min-width:0;overflow-wrap:anywhere}
+.admin-root .admin-user-status{flex-shrink:0;white-space:nowrap}
+.admin-root .admin-user-action-group{min-width:0;max-width:100%;flex-wrap:wrap;gap:6px}
+.admin-root .admin-user-remove{white-space:normal;overflow-wrap:anywhere}
+.admin-root .admin-quick-actions{z-index:12;max-width:calc(100vw - 24px)}
+.admin-root .admin-quick-actions button:disabled{opacity:.5;cursor:not-allowed}
+.admin-root .admin-quick-heading{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--admin-muted);padding:6px 10px 3px;margin:0}
+.admin-root .admin-modal-backdrop{overscroll-behavior:contain}
+.admin-root .admin-add-user-modal{min-width:0;overscroll-behavior:contain}
+.admin-root .admin-add-user-modal .admin-user-form{background:transparent;padding:0;gap:13px}
+.admin-root .admin-add-user-modal .admin-user-form input,.admin-root .admin-add-user-modal .admin-user-form select{font-size:16px;min-height:46px}
+.admin-root .admin-add-user-modal .admin-panel-heading h3{font-size:18px}
+.admin-root .admin-add-user-actions{margin-top:5px;flex-wrap:wrap}
+.admin-root .admin-add-user-actions button{min-height:44px;justify-content:center;flex:1 1 135px}
+@media(max-width:760px){
+ .admin-root .admin-user-row{grid-template-columns:34px minmax(0,1fr) auto;row-gap:9px;align-items:start}
+ .admin-root .admin-user-meta{align-self:center}
+ .admin-root .admin-user-status{justify-self:end;align-self:center}
+ .admin-root .admin-user-action-group{grid-column:2/-1;grid-row:2;justify-content:flex-start;align-items:center}
+ .admin-root .admin-user-row>small{grid-column:2/-1;grid-row:2;justify-self:start}
+ .admin-root .admin-add-user-modal{width:100%;padding:18px;max-height:calc(100dvh - 28px);border-radius:15px}
+ .admin-root .admin-registry-machine button{min-width:100px}
+}
+@media(max-width:380px){
+ .admin-root .admin-user-row{grid-template-columns:32px minmax(0,1fr) auto;column-gap:7px}
+ .admin-root .admin-user-meta b{font-size:12px}
+ .admin-root .admin-user-status{font-size:10px;padding:4px 6px}
+ .admin-root .admin-add-user-modal{padding:14px}
+}

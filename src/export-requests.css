@@ -16,3 +16,31 @@
 .export-request-controls p{font-size:12px;margin:0}
 .export-request-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:760px){.export-request-create{display:grid}.export-request-create label{min-width:0}.export-request-actions button{flex:1 1 140px}}
+
+/* Export Requests: legible states and touch-friendly controls on narrow phones. */
+.export-request-panel{min-width:0;overflow-wrap:anywhere}
+.export-request-panel .admin-panel-heading{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.export-request-panel .admin-panel-heading h3{min-width:0;overflow-wrap:anywhere}
+.export-request-panel .admin-panel-heading button{min-height:40px;flex-shrink:0}
+.export-request-create{min-width:0}
+.export-request-create label,.export-request-create select{min-width:0}
+.export-request-create>button{min-height:44px;white-space:normal;text-align:center}
+.export-request-card{min-width:0}
+.export-request-card .export-request-top{min-width:0;flex-wrap:wrap;align-items:start}
+.export-request-card .export-request-top strong{flex:1 1 140px}
+.export-request-card .export-request-status{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.export-request-card .export-request-controls,.export-request-card .export-request-controls>*{min-width:0}
+.export-request-card .export-request-actions{display:flex;flex-wrap:wrap;gap:8px}
+.export-request-card .export-request-actions button{min-height:44px;white-space:normal;text-align:center;flex:1 1 145px}
+.export-request-card>button{min-height:44px;white-space:normal;text-align:center}
+.export-request-loading,.export-request-empty{padding:20px 12px;border:1px dashed var(--admin-border);border-radius:12px;color:var(--admin-muted);text-align:center}
+.export-request-empty{display:flex;flex-direction:column;align-items:center;gap:8px}
+.export-request-empty strong{font-size:13px;color:var(--admin-text)}
+.export-request-empty p{max-width:320px}
+.export-request-panel .admin-error button{margin-top:8px;min-height:36px}
+@media(max-width:380px){
+ .export-request-create{display:grid;grid-template-columns:minmax(0,1fr)}
+ .export-request-create>button{width:100%}
+ .export-request-card{padding:11px}
+ .export-request-panel .admin-panel-heading h3{font-size:14px}
+}
