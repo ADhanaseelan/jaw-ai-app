@@ -1,6 +1,7 @@
 {
   "appId": "com.jawai.monitor",
-  "appName": "Jaw AI",
+  "appName": "Factory Live",
   "webDir": "dist",
-  "android": { "allowMixedContent": true }
+  "android": { "allowMixedContent": false }
 }
+

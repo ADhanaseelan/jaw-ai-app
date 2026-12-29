@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="460" viewBox="0 0 720 460" role="img" aria-label="Illustrative tertiary screening plant">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#edf0e7"/><stop offset="1" stop-color="#e5dfc7"/></linearGradient><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#667a72"/><stop offset="1" stop-color="#354c4a"/></linearGradient></defs>
+<rect width="720" height="460" fill="url(#sky)"/>
+<path d="M0 318L105 254L196 319L292 253L412 325L524 253L720 321V460H0Z" fill="#bdc5b3"/>
+<path d="M0 374L113 329L218 366L343 322L482 365L603 328L720 367V460H0Z" fill="#d3c9a5"/>
+<path d="M83 316h495v15H83z" fill="#394d4c"/>
+<path d="M125 204l303 0 38 75H165Z" fill="url(#steel)" stroke="#2e4947" stroke-width="6"/>
+<path d="M134 207L164 278M194 207L226 278M255 207L286 278M316 207L347 278M377 207L408 278" stroke="#c2b78b" stroke-width="8" opacity=".86"/>
+<path d="M159 286h312v15H159Z" fill="#465954"/>
+<path d="M180 301l-40 90M436 301l40 90M270 301l-15 90M375 301l15 90" stroke="#405651" stroke-width="12"/>
+<path d="M433 216l164 84-13 25-167-85z" fill="#d8aa4c" stroke="#9c803c" stroke-width="5"/>
+<path d="M570 302l40 75M584 293l48 84" stroke="#435e56" stroke-width="9"/>
+<path d="M56 382q42-23 84 0q23-32 64-4q38-22 85 2H56Z" fill="#a4a995"/>
+<path d="M499 389q44-26 85-2q32-26 74 4q20-10 42 0H499Z" fill="#9da99b"/>
+<rect x="113" y="185" width="105" height="17" rx="4" fill="#e1b34f"/>
+<rect x="85" y="400" width="550" height="12" rx="5" fill="#b7b39a"/>
+</svg>

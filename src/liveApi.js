@@ -1,0 +1,129 @@
+// Production client: no demo fallback. Access token is memory-only.
+import {useEffect,useState} from 'preact/hooks';
+
+function configuredUrl(){
+  const raw=(import.meta.env.VITE_API_URL||'').trim();
+  try{
+    const u=new URL(raw);
+    const local=import.meta.env.DEV&&['localhost','127.0.0.1','[::1]'].includes(u.hostname);
+    if((u.protocol!=='https:'&&!(local&&u.protocol==='http:'))||u.username||u.password||u.search||u.hash||u.pathname!=='/')return '';
+    return u.origin;
+  }catch{return '';}
+}
+export const API_URL=configuredUrl();
+let token=null,expire=()=>{};
+export const setExpiredHandler=fn=>{expire=fn;};
+export const clearSession=()=>{token=null;};
+export const emptyFleet=()=>({plants:[],alerts:[],performance:{day:{labels:[],production:[],runtime:[]},week:{labels:[],production:[],runtime:[]}},connected:false,today:null});
+const wsUrl=path=>API_URL.replace(/^http/,'ws')+path;
+const pairPath=(plant,machine)=>encodeURIComponent(plant)+'/'+encodeURIComponent(machine);
+
+async function request(path,{method='GET',body,signal}={}){
+  if(!API_URL)throw Error('API server not configured. Set VITE_API_URL to the HTTPS server and rebuild.');
+  const sessionToken=token;
+  const headers={Accept:'application/json',...(sessionToken?{Authorization:'Bearer '+sessionToken}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})};
+  const timeout=AbortSignal.timeout(10000);
+  let r;
+  try{r=await fetch(API_URL+path,{method,headers,body:body!==undefined?JSON.stringify(body):undefined,
+    signal:signal?AbortSignal.any([signal,timeout]):timeout,cache:'no-store',redirect:'error'});}
+  catch(e){if(signal?.aborted)throw e;throw Error('Cannot reach API server. Check the network and server address.');}
+  if(r.status===401&&sessionToken&&sessionToken===token)expire();
+  if(!r.ok){const b=await r.json().catch(()=>null);throw Error(typeof b?.detail==='string'?b.detail:'Request failed ('+r.status+'). Check the entered values.');}
+  return r.json();
+}
+export async function signIn(username,password){
+  clearSession();
+  const result=await request('/api/auth/login',{method:'POST',body:{username,password,remember:false}});
+  if(!result.token||!['admin','operator'].includes(result.role))throw Error('Unexpected login response');
+  token=result.token;
+  return {username:result.user,role:result.role,plant_id:result.plant_id};
+}
+export async function signOut(){
+  const oldToken=token;clearSession();
+  if(!oldToken||!API_URL)return;
+  try{await fetch(API_URL+'/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+oldToken},redirect:'error',signal:AbortSignal.timeout(5000)});}
+  catch{/* Local credentials were already discarded. */}
+}
+
+export const adminListUsers=()=>request('/api/admin/users');
+export const adminCreateUser=body=>request('/api/admin/users',{method:'POST',body});
+export const adminSetUserActive=(name,active)=>request('/api/admin/users/'+encodeURIComponent(name),{method:'PATCH',body:{active}});
+export const createPlant=body=>request('/api/admin/plants',{method:'POST',body});
+export const createMachine=(pid,body)=>request('/api/admin/plants/'+encodeURIComponent(pid)+'/machines',{method:'POST',body});
+export const rotateMachineKey=(pid,mid)=>request('/api/admin/plants/'+encodeURIComponent(pid)+'/machines/'+encodeURIComponent(mid)+'/rotate-key',{method:'POST'});
+export const savePlantLocation=(pid,location)=>request('/api/admin/plants/'+encodeURIComponent(pid)+'/location',{method:'PUT',body:{location}});
+export const fetchReport=(start,end,signal)=>request('/api/reports?'+new URLSearchParams({start,end}),{signal});
+
+// Retain the registry only during an offline connection. Clear all telemetry so
+// old states are never treated as live. Nothing is persisted across sign-out.
+export function disconnectedFleet(previous){
+  return {...emptyFleet(),today:previous.today,plants:previous.plants.map(p=>({...p,
+    machines:p.machines.map(m=>({...m,state:'UNKNOWN',online:false,runtime:null,downtime:null,production:null,
+      hz:null,targetHz:null,amps:null,mode:null,feeder:null,aiConfidence:null,alertCount:null,hasReadings:false}))}))};
+}
+
+export function useLiveFleet(){
+  const [fleet,setFleet]=useState(emptyFleet);
+  const [error,setError]=useState('Connecting to server…');
+  useEffect(()=>{
+    let stopped=false,seq=0,ws,timer,watchdog,retry=0;
+    const lose=()=>{
+      if(stopped)return;
+      seq++;clearTimeout(watchdog);
+      try{ws?.close();}catch{}
+      setFleet(disconnectedFleet);setError('Server disconnected. Retrying…');
+      timer=setTimeout(connect,Math.min(1000*2**retry++,15000));
+    };
+    function connect(){
+      if(stopped||!token)return;
+      const id=++seq;
+      try{ws=new WebSocket(wsUrl('/ws/app'));}catch{lose();return;}
+      const arm=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(id===seq)lose();},8000);};
+      arm();
+      ws.onopen=()=>{if(id===seq)ws.send(JSON.stringify({token}));};
+      ws.onmessage=e=>{
+        if(stopped||id!==seq)return;
+        try{
+          const parsed=JSON.parse(e.data);
+          if(parsed.type!=='snapshot'||!Array.isArray(parsed.data?.plants))throw Error('Invalid snapshot');
+          retry=0;arm();setFleet(parsed.data);setError('');
+        }catch{lose();}
+      };
+      ws.onclose=e=>{if(stopped||id!==seq)return;if(e.code===4401){if(!stopped)expire();return;}lose();};
+    }
+    connect();
+    return()=>{stopped=true;seq++;clearTimeout(timer);clearTimeout(watchdog);ws?.close();};
+  },[]);
+  return {fleet,error};
+}
+
+// A new WebSocket is opened only for the selected plant/machine pair. Old URLs
+// and sockets are revoked on route changes, offline notices, logout and unmount.
+export function useMachineCamera(plantId,machineId){
+  const key=plantId+'/'+machineId;
+  const [frame,setFrame]=useState(null);
+  useEffect(()=>{
+    let stopped=false,ws,retryTimer,expiry,url;
+    const clear=()=>{clearTimeout(expiry);if(url)URL.revokeObjectURL(url);url=null;setFrame(null);};
+    const connect=()=>{
+      if(stopped||!token)return;
+      ws=new WebSocket(wsUrl('/ws/camera/'+pairPath(plantId,machineId)));
+      ws.binaryType='blob';
+      ws.onopen=()=>{if(!stopped)ws.send(JSON.stringify({token}));};
+      ws.onmessage=e=>{
+        if(stopped)return;
+        if(typeof e.data==='string'){
+          try{if(JSON.parse(e.data).online===false)clear();}catch{clear();}
+          return;
+        }
+        if(url)URL.revokeObjectURL(url);
+        url=URL.createObjectURL(new Blob([e.data],{type:'image/jpeg'}));
+        setFrame({key,url});clearTimeout(expiry);expiry=setTimeout(clear,6000);
+      };
+      ws.onclose=e=>{if(stopped)return;clear();if(e.code===4401){if(!stopped)expire();return;}if(e.code!==4403)retryTimer=setTimeout(connect,2500);};
+    };
+    setFrame(null);if(token&&plantId&&machineId)connect();
+    return()=>{stopped=true;clearTimeout(retryTimer);clearTimeout(expiry);if(url)URL.revokeObjectURL(url);ws?.close();};
+  },[plantId,machineId]);
+  return frame?.key===key?frame.url:null;
+}

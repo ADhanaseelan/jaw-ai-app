@@ -1,0 +1,483 @@
+/*
+ * Jaw AI color refresh: color properties ONLY.
+ * Keeps every layout, font, spacing, border radius, interaction and data binding unchanged.
+ * Premium neutral/slate surfaces, restrained teal accents, safety semantic colors.
+ */
+:root {
+  --navy: #244757;
+  --amber: #e7b96b;
+  --ink: #253442;
+  --muted: #576874;
+  --line: #dce5e9;
+  --ok: #15734d;
+  --warn: #986016;
+  --bad: #b03338;
+}
+body { background-color: #f1f5f6; color: var(--ink); }
+header, .hero { background-color: #203e4c; color: #ffffff; }
+header { border-bottom-color: #385765; }
+nav, .card, .sheet, .menu, .login { background-color: #ffffff; }
+nav { border-top-color: #d7e2e5; }
+nav a { color: #617480; }
+nav a[aria-current] { background-color: #286077; color: #ffffff; }
+.card { border-color: #dce5e9; }
+.title h1, h2, .state-name, .login h1 { color: #234757; }
+.title h1 em { color: #e3a75b; }
+.muted, .lead, th, .legend, .metric { color: #576874; }
+.metric b, .big, .gauge b { color: #233743; }
+button { border-color: #2b5365; }
+.primary { background-color: #e7b96b; border-color: #e7b96b; color: #243642; }
+.signin, .dark, .tab.on, .modes li.on { background-color: #286077; border-color: #286077; color: #ffffff; }
+.outline, .tab { background-color: #ffffff; color: #244d60; border-color: #a9c0c9; }
+.link { color: #286077; }
+.chip, .mode-badge.unknown, .feeder-chip.unknown { background-color: #e8eff1; color: #51636d; }
+.plant { background-color: #ffffff; border-color: #dce5e9; }
+.field { background-color: #edf3f4; color: #526c76; }
+.field:focus-within { outline-color: #286077; }
+input[type="checkbox"] { accent-color: #286077; }
+input[type="checkbox"].switch:checked { background-color: #286077; }
+.bar { background-color: #dfe9ec; }
+.bar > div { background-color: #3e8292; }
+.bar.thin > div { background-color: #b87c27; }
+.bar.go > div, .bar.thin.go > div { background-color: #20865e; }
+.frequency-gauge .frequency-gauge-track { stroke: #d8e3e7; }
+.frequency-gauge .frequency-gauge-number { fill: #234757; }
+.linechart .actual { stroke: #3d869e; }
+.linechart .target { stroke: #dc9456; }
+.linechart circle.actual { fill: #3d869e; }
+.linechart circle.target { fill: #dc9456; }
+.linechart .band { fill: rgba(61,134,158,.12); }
+.key-actual { background-color: #3d869e; }
+.key-target { background-color: #dc9456; }
+.legend .key-band { background-color: rgba(61,134,158,.2); }
+.chart-tooltip rect { fill: #234757; stroke: #8cafb9; }
+.chart-tooltip text { fill: #ffffff; }
+.state { background-color: #e8f5ed; border-color: #b6dec5; }
+.state.off { background-color: #fff0ee; border-color: #ecc2be; }
+.state.unknown { background-color: #eaf0f2; border-color: #cad7dc; }
+.state.unknown .status.neutral { color: #586a73; }
+.status.ok, .ok { color: #15734d; }
+.status.bad, .bad { color: #b03338; }
+.warn { color: #986016; }
+.feeder-chip.normal { background-color: #dcf3e5; color: #166e46; }
+.feeder-chip.caution, .pill { background-color: #fff0d9; color: #8c5914; }
+.feeder-chip.danger { background-color: #fbe5e2; color: #aa3035; }
+.mode-badge.automatic { background-color: #dff3ea; border-color: #afd6c1; color: #176947; }
+.mode-badge.manual { background-color: #fff0dc; border-color: #e7c899; color: #875518; }
+.modes li { border-color: #dce5e9; color: #576874; }
+.note { background-color: #233f4b; color: #ffffff; }
+.note a { color: #f3cf87; }
+.suggest { border-color: #b77723; }
+.accept { background-color: #b77723; border-color: #b77723; color: #ffffff; }
+.banner, .offline { background-color: #fff0ee; border-color: #ecc4c1; color: #a63436; }
+.latest-banner { background-color: #edf3f5; border-color: #dce5e9; }
+.alert-dot { background-color: #c7363d; border-color: #ffffff; }
+.alerts-table tbody tr.alarm-row td:first-child { border-left-color: #bb3038; }
+.alerts-table tbody tr.warning-row td:first-child { border-left-color: #c18a37; }
+.download-success { color: #15734d; }
+.stamp.stale b { color: #976018; }
+.cam { background-color: #172a33; }
+.camera-view { background-color: rgba(21,45,56,.91); color: #ffffff; }
+.camera-fullscreen { background-color: #0b161b; }
+.camera-close { background-color: #e8f1f3; color: #18323e; }
+.sheet.toast { background-color: #223d49; color: #ffffff; }
+:where(button, input, select, a, summary):focus-visible { outline-color: #c58a3c; }
+
+/* Dark: same visual hierarchy in graphite/blue-grey, not saturated neon. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #75acb9;
+  --ink: #e9f1f3;
+  --muted: #b2c4cb;
+  --line: #334b54;
+  --ok: #8ad8ab;
+  --warn: #f0c381;
+  --bad: #f5a5a0;
+  --amber: #e7bb79;
+}
+:root[data-theme="dark"] body { background-color: #111d23; color: #e9f1f3; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .hero { background-color: #182d37; border-color: #334c57; }
+:root[data-theme="dark"] :is(.card, nav, .menu, .sheet, .login, .tab, .outline) { background-color: #1d303a; border-color: #334b54; color: #e9f1f3; }
+:root[data-theme="dark"] :is(h2, .title h1, .login h1, .state-name) { color: #e2eff2; }
+:root[data-theme="dark"] .title h1 em { color: #e7ba78; }
+:root[data-theme="dark"] :is(.muted, .lead, th, .legend, .metric) { color: #b2c4cb; }
+:root[data-theme="dark"] :is(.metric b, .big, .gauge b) { color: #f0f6f6; }
+:root[data-theme="dark"] nav { background-color: #192b34; border-top-color: #34515e; }
+:root[data-theme="dark"] nav a { color: #afc2ca; }
+:root[data-theme="dark"] nav a[aria-current],
+:root[data-theme="dark"] .tab.on,
+:root[data-theme="dark"] .signin,
+:root[data-theme="dark"] .dark,
+:root[data-theme="dark"] .modes li.on { background-color: #326579; border-color: #4d8598; color: #ffffff; }
+:root[data-theme="dark"] .field, :root[data-theme="dark"] .chip { background-color: #293e48; color: #d2e0e4; }
+:root[data-theme="dark"] .linechart .actual { stroke: #85c0cd; }
+:root[data-theme="dark"] .linechart .target { stroke: #e1ae75; }
+:root[data-theme="dark"] .linechart circle.actual { fill: #85c0cd; }
+:root[data-theme="dark"] .linechart circle.target { fill: #e1ae75; }
+:root[data-theme="dark"] .key-actual { background-color: #85c0cd; }
+:root[data-theme="dark"] .key-target { background-color: #e1ae75; }
+:root[data-theme="dark"] .linechart .band { fill: rgba(133,192,205,.12); }
+:root[data-theme="dark"] .legend .key-band { background-color: rgba(133,192,205,.23); }
+:root[data-theme="dark"] .state { background-color: #1e3a30; border-color: #3b6d54; }
+:root[data-theme="dark"] .state.off { background-color: #402b2c; border-color: #764849; }
+:root[data-theme="dark"] .state.unknown { background-color: #303c43; border-color: #51616b; }
+:root[data-theme="dark"] .state.unknown .status.neutral { color: #c9d5d9; }
+:root[data-theme="dark"] .status.ok { color: #96dfb5; }
+:root[data-theme="dark"] .status.bad { color: #f6a9a4; }
+:root[data-theme="dark"] .feeder-chip.normal { background-color: #20543a; color: #b8efd0; }
+:root[data-theme="dark"] .feeder-chip.caution, :root[data-theme="dark"] .pill { background-color: #514029; color: #ffe0a1; }
+:root[data-theme="dark"] .feeder-chip.danger { background-color: #572f31; color: #ffb5b2; }
+:root[data-theme="dark"] .feeder-chip.unknown, :root[data-theme="dark"] .mode-badge.unknown { background-color: #344650; color: #d8e4e7; }
+:root[data-theme="dark"] .mode-badge.automatic { background-color: #204c39; border-color: #3e7659; color: #b6e9cc; }
+:root[data-theme="dark"] .mode-badge.manual { background-color: #51402b; border-color: #866b48; color: #f9da9f; }
+:root[data-theme="dark"] .latest-banner { background-color: #293d48; border-color: #3d5560; }
+:root[data-theme="dark"] .banner,
+:root[data-theme="dark"] .offline { background-color: #402b2d; border-color: #794b4f; color: #ffc2be; }
+:root[data-theme="dark"] .note { background-color: #263e4a; color: #e9f1f3; }
+:root[data-theme="dark"] .bar { background-color: #3b515b; }
+:root[data-theme="dark"] .bar > div { background-color: #73aab9; }
+:root[data-theme="dark"] .bar.go > div,
+:root[data-theme="dark"] .bar.thin.go > div { background-color: #6fbc91; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #3c535d; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #f0f6f7; }
+:root[data-theme="dark"] .modes li { background-color: #273b45; border-color: #425a64; color: #bdcdd3; }
+:root[data-theme="dark"] .chart-tooltip rect { fill: #365466; stroke: #7c9eac; }
+:root[data-theme="dark"] .camera-close { background-color: #e3eef0; color: #1e3945; }
+:root[data-theme="dark"] .cam { background-color: #101d23; border-color: #334b54; }
+:root[data-theme="dark"] .stamp.stale b { color: #f0c381; }
+
+/* AMOLED-inspired near-black dark mode. Color-only overrides; light mode unchanged. */
+:root[data-theme="dark"] {
+  --navy: #a4d2ed;
+  --ink: #f4f6f8;
+  --muted: #b6bdc5;
+  --line: #292e35;
+  --ok: #8ee1b2;
+  --warn: #ffd18d;
+  --bad: #ffaaa9;
+  --amber: #f3c383;
+}
+:root[data-theme="dark"] body { background: #08090b; color: #f4f6f8; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .hero { background: #090b0f; border-color: #232932; }
+:root[data-theme="dark"] :is(.card, .menu, .sheet, .login, .tab, .outline) {
+  background: #14161b;
+  border-color: #292e35;
+  color: #f3f5f8;
+}
+:root[data-theme="dark"] nav { background: #0d0f13; border-color: #272b33; }
+:root[data-theme="dark"] nav a { color: #bac2ca; }
+:root[data-theme="dark"] nav a[aria-current],
+:root[data-theme="dark"] .tab.on,
+:root[data-theme="dark"] .signin,
+:root[data-theme="dark"] .dark,
+:root[data-theme="dark"] .modes li.on {
+  background: #234f65; border-color: #39758d; color: #fff;
+}
+:root[data-theme="dark"] :is(h2, .title h1, .login h1, .state-name) { color: #f1f5f8; }
+:root[data-theme="dark"] :is(.muted, .stamp .muted, .lead, th, .legend, .metric) { color: #b6bdc5; }
+:root[data-theme="dark"] :is(.metric b, .big, .gauge b) { color: #fafbfc; }
+:root[data-theme="dark"] :is(.field, .chip, .feeder-chip.unknown, .mode-badge.unknown) {
+  background: #22262d; color: #e2e6eb;
+}
+:root[data-theme="dark"] .field:focus-within { outline-color: #82b8d1; }
+:root[data-theme="dark"] .state.state-running { background: #10231a; border-color: #28523b; }
+:root[data-theme="dark"] .state.state-stopped { background: #291516; border-color: #6a3339; }
+:root[data-theme="dark"] .state.state-warning { background: #2b2313; border-color: #74602e; }
+:root[data-theme="dark"] .state.state-unknown { background: #191b20; border-color: #3a3f49; }
+:root[data-theme="dark"] .crusher-status.running { color: #94e4b3; }
+:root[data-theme="dark"] .crusher-status.stopped { color: #ffaaa9; }
+:root[data-theme="dark"] .crusher-status.warning { color: #ffcf80; }
+:root[data-theme="dark"] .crusher-status.unknown { color: #c0c7cf; }
+:root[data-theme="dark"] .machine-link-badge.connected { background: #183b29; border-color: #387b55; color: #b7f2cd; }
+:root[data-theme="dark"] .machine-link-badge.disconnected { background: #22252c; border-color: #505761; color: #e2e7ec; }
+:root[data-theme="dark"] .mode-badge.automatic { background: #173b29; border-color: #367c54; color: #c0f5d3; }
+:root[data-theme="dark"] .mode-badge.manual { background: #372815; border-color: #88633a; color: #ffe2b2; }
+:root[data-theme="dark"] .feeder-chip.normal { background: #173b29; color: #b9f1d1; }
+:root[data-theme="dark"] .feeder-chip.caution { background: #382914; color: #ffe0aa; }
+:root[data-theme="dark"] .feeder-chip.danger { background: #3b1d22; color: #ffb2b9; }
+:root[data-theme="dark"] .latest-banner { background: #1c2026; border-color: #353b45; }
+:root[data-theme="dark"] .note { background: #1a1e25; color: #e8edf2; }
+:root[data-theme="dark"] .bar { background: #282e35; }
+:root[data-theme="dark"] .bar > div { background: #6d9fb4; }
+:root[data-theme="dark"] .bar.go > div,
+:root[data-theme="dark"] .bar.thin.go > div { background: #58bf87; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #353a43; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #f4f6f8; }
+:root[data-theme="dark"] .modes li { background: #1c2026; border-color: #343b45; color: #c1c9d2; }
+:root[data-theme="dark"] .cam { background: #050607; border-color: #30343a; }
+:root[data-theme="dark"] .camera-fullscreen { background: #000; }
+:root[data-theme="dark"] .connection-toast.warning { background: #342713; border-color: #806033; color: #ffdea4; }
+:root[data-theme="dark"] .connection-toast.alarm { background: #371a20; border-color: #88444f; color: #ffc0c5; }
+:root[data-theme="dark"] .chart-tooltip rect { fill: #222831; stroke: #617789; }
+
+/* Refined premium black mode: subtle elevation, clean dividers, distinct bottom dock. */
+:root[data-theme="dark"] body { background-color: #07090d; }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .hero {
+  background: linear-gradient(145deg, #0c1119 0%, #101b24 100%);
+  border-bottom: 1px solid #25313e;
+}
+:root[data-theme="dark"] .card {
+  background: linear-gradient(150deg, #171b22, #11151b);
+  border: 1px solid #303741;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .22);
+}
+:root[data-theme="dark"] .card.state.state-running { background: linear-gradient(145deg, #10231b, #13251e); border-color: #315a45; }
+:root[data-theme="dark"] .card.state.state-stopped { background: linear-gradient(145deg, #271719, #201416); border-color: #5f373d; }
+:root[data-theme="dark"] .card.state.state-warning { background: linear-gradient(145deg, #2c2315, #241d13); border-color: #705a32; }
+:root[data-theme="dark"] .card.state.state-unknown { background: linear-gradient(145deg, #1b2027, #15191f); border-color: #414a56; }
+:root[data-theme="dark"] .card .muted { color: #b7c0ca; }
+:root[data-theme="dark"] .cam { background: #06090e; border-color: #293541; }
+:root[data-theme="dark"] .vfd { border-color: #33404a; }
+:root[data-theme="dark"] .feeder-chip.unknown { background: #272e37; color: #e3e8ef; }
+:root[data-theme="dark"] .linechart .gridline { stroke: #34414e; }
+:root[data-theme="dark"] .linechart text { fill: #b8c5d0; }
+:root[data-theme="dark"] .date input,
+:root[data-theme="dark"] .date select {
+  background: #1c222c;
+  border-color: #38424f;
+  color: #eef3f8;
+}
+:root[data-theme="dark"] .page-recovery { background: #181d25; }
+:root[data-theme="dark"] .shell > nav {
+  background: linear-gradient(180deg, #141b23, #0c121a);
+  border-top: 1px solid #384755;
+  box-shadow: 0 -7px 22px rgba(0, 0, 0, .32);
+}
+:root[data-theme="dark"] .shell > nav a {
+  color: #aebbc8;
+  background: transparent;
+}
+:root[data-theme="dark"] .shell > nav a[aria-current="page"] {
+  background: linear-gradient(145deg, #1b5367, #286f7e);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .26), inset 0 0 0 1px #5392a1;
+}
+:root:not([data-theme="dark"]) .shell > nav {
+  background: #ffffff;
+  border-top-color: #dae2e8;
+  box-shadow: 0 -4px 15px rgba(24, 48, 61, .08);
+}
+:root:not([data-theme="dark"]) .shell > nav a[aria-current="page"] {
+  background: #286b7c;
+  color: #ffffff;
+  box-shadow: 0 3px 9px rgba(25, 87, 105, .18);
+}
+
+/* Nithil palette: replace blue/teal decorative accents with white + #ffc212.
+ * Status semantics (RUNNING green, STOPPED red, WARNING amber) stay unchanged. */
+:root { --navy: #473027; --amber: #ffc212; }
+:root:not([data-theme="dark"]) header,
+:root:not([data-theme="dark"]) .hero { background: #ffffff; color: #272025; border-color: #ffdbc3; }
+:root:not([data-theme="dark"]) .shell > nav a { color: #55483f; }
+:root:not([data-theme="dark"]) .shell > nav a[aria-current="page"],
+:root:not([data-theme="dark"]) nav a[aria-current] {
+  background: #ffc212; color: #2b1c16; border-color: #eaa577;
+  box-shadow: 0 3px 10px rgba(158, 89, 45, .15);
+}
+:root:not([data-theme="dark"]) :is(.tab.on, .signin, .dark, .modes li.on) {
+  background: #ffc212; border-color: #e7a879; color: #2c1d18;
+}
+:root:not([data-theme="dark"]) :is(.tab, .outline, .link, .title h1) { color: #6c4330; }
+:root:not([data-theme="dark"]) .primary { background: #ffc212; border-color: #e7a879; color: #302019; }
+:root:not([data-theme="dark"]) :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffc212; }
+:root:not([data-theme="dark"]) input[type="checkbox"] { accent-color: #b76a42; }
+:root:not([data-theme="dark"]) .bar:not(.go) > div { background: #eead81; }
+:root:not([data-theme="dark"]) .linechart .actual { stroke: #df9669; }
+:root:not([data-theme="dark"]) .linechart circle.actual { fill: #df9669; }
+:root:not([data-theme="dark"]) .key-actual { background: #df9669; }
+:root:not([data-theme="dark"]) .linechart .band { fill: rgba(255,194,18,.20); }
+:root:not([data-theme="dark"]) .legend .key-band { background: rgba(255,194,18,.3); }
+:root:not([data-theme="dark"]) .chart-tooltip rect { fill: #49332b; stroke: #f6c6a4; }
+:root:not([data-theme="dark"]) .camera-view { background: rgba(21,18,19,.90); }
+:root[data-theme="dark"] {
+  --navy: #ffc212;
+  --amber: #ffc212;
+  --ink: #f8f7f6;
+  --line: #393330;
+}
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] .hero {
+  background: linear-gradient(145deg, #09090a, #17120f);
+  border-color: #544032;
+  color: #ffffff;
+}
+:root[data-theme="dark"] :is(.title h1, h2, .login h1, .state-name) { color: #ffffff; }
+:root[data-theme="dark"] :is(.title h1 em, .link, a:not(nav a)) { color: #ffc212; }
+:root[data-theme="dark"] .shell > nav {
+  background: linear-gradient(180deg, #171311, #0b0a0a);
+  border-top-color: #594436;
+}
+:root[data-theme="dark"] .shell > nav a { color: #f1e6df; }
+:root[data-theme="dark"] .shell > nav a[aria-current="page"],
+:root[data-theme="dark"] nav a[aria-current],
+:root[data-theme="dark"] :is(.tab.on, .signin, .dark, .modes li.on) {
+  background: #ffc212;
+  border-color: #ffc212;
+  color: #261a16;
+  box-shadow: 0 4px 14px rgba(255,194,18,.14);
+}
+:root[data-theme="dark"] .primary { background: #ffc212; border-color: #ffc212; color: #261a16; }
+:root[data-theme="dark"] :is(.tab, .outline) { color: #ffc212; border-color: #755744; }
+:root[data-theme="dark"] :is(.field:focus-within, .date input:focus, .date select:focus) { outline-color: #ffc212; }
+:root[data-theme="dark"] input[type="checkbox"] { accent-color: #ffc212; }
+:root[data-theme="dark"] .bar:not(.go) > div { background: #ffc212; }
+:root[data-theme="dark"] .linechart .actual { stroke: #ffc212; }
+:root[data-theme="dark"] .linechart circle.actual { fill: #ffc212; }
+:root[data-theme="dark"] .key-actual { background: #ffc212; }
+:root[data-theme="dark"] .linechart .band { fill: rgba(255,194,18,.13); }
+:root[data-theme="dark"] .legend .key-band { background: rgba(255,194,18,.25); }
+:root[data-theme="dark"] .chart-tooltip rect { fill: #30241e; stroke: #ffc212; }
+:root[data-theme="dark"] .date input,
+:root[data-theme="dark"] .date select { border-color: #655142; background: #211c19; }
+:root[data-theme="dark"] .card { border-color: #3e3632; }
+:root[data-theme="dark"] .vfd { border-color: #5b4336; }
+:root[data-theme="dark"] .camera-view { background: rgba(17,12,10,.9); }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-track { stroke: #51433b; }
+:root[data-theme="dark"] .frequency-gauge .frequency-gauge-number { fill: #ffffff; }
+:root[data-theme="dark"] .page-recovery { background: #171413; }
+
+/* The brand header uses the white-on-dark Nithil logo image in both modes. */
+:root:not([data-theme="dark"]) header,
+:root:not([data-theme="dark"]) .hero {
+  background: #171412;
+  color: #ffffff;
+  border-color: #5b4135;
+}
+
+/* Requested light-peach Nithil header, preserving the white logo's readability. */
+:root:not([data-theme="dark"]) .shell > header {
+  background: linear-gradient(180deg, #fff8f3 0%, #ffeadb 100%);
+  border-bottom: 1px solid #efc8ab;
+  color: #30221d;
+}
+:root:not([data-theme="dark"]) .shell > header .brand {
+  display: inline-flex;
+  align-items: center;
+  background: #493128;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+:root:not([data-theme="dark"]) .shell > header .user-btn {
+  color: #392820;
+  background: #ffffff;
+  border: 1px solid #ecc09e;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px rgba(90, 53, 35, .10);
+}
+:root[data-theme="dark"] .shell > header {
+  background: linear-gradient(180deg, #201611 0%, #39251d 100%);
+  border-bottom: 1px solid #76503a;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
+
+/* Login polish: same black, white and yellow-gold visual system as the app.
+   Scoped to the login page; dashboard, data flow and auth stay unchanged. */
+:root[data-theme="dark"] .shell.login {
+  background: #09090b;
+  color: #f7f5f3;
+}
+:root[data-theme="dark"] .login h1 { color: #ffffff; }
+:root[data-theme="dark"] .login .lead { color: #c9c2be; }
+:root[data-theme="dark"] .login .field {
+  background: #1c1a1b;
+  border: 1px solid #493b34;
+  color: #ffc212;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .login .field:focus-within {
+  outline: 2px solid #ffc212;
+  outline-offset: 1px;
+  border-color: #ffc212;
+}
+:root[data-theme="dark"] .login .field input {
+  background: transparent;
+  color: #ffffff;
+  caret-color: #ffc212;
+}
+:root[data-theme="dark"] .login .field input::placeholder { color: #bbb2ad; }
+:root[data-theme="dark"] .login .eye {
+  color: #f5d4bc;
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-theme="dark"] .login .remind { color: #e6dfdb; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch { background: #625953; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked { background: #ffc212; }
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked::after { background: #29201c; }
+:root[data-theme="dark"] .login .signin {
+  background: #ffc212;
+  border-color: #ffc212;
+  color: #2e2019;
+  box-shadow: 0 6px 18px rgba(255,194,18,.13);
+}
+:root:not([data-theme="dark"]) .shell.login { background: #fffaf7; }
+:root:not([data-theme="dark"]) .login .field {
+  background: #ffffff;
+  border: 1px solid #ecd1be;
+  color: #8d624a;
+}
+:root:not([data-theme="dark"]) .login .field input { color: #30251f; }
+:root:not([data-theme="dark"]) .login .eye { color: #795841; }
+:root:not([data-theme="dark"]) .login .signin {
+  background: #ffc212;
+  border-color: #e6a878;
+  color: #2e2019;
+}
+:root:not([data-theme="dark"]) .login input[type="checkbox"].switch:checked { background: #da9a70; }
+
+/* Latest brand accent: #FFC212 replaces peach/orange (light + dark). */
+:root { --amber: #ffc212; }
+:root[data-theme="dark"] { --navy: #ffc212; --amber: #ffc212; }
+:root:not([data-theme="dark"]) .shell > nav a[aria-current="page"],
+:root:not([data-theme="dark"]) :is(.signin, .tab.on, .dark, .primary) {
+  background: #ffc212; border-color: #efad00; color: #231d0a;
+}
+:root[data-theme="dark"] .shell > nav a[aria-current="page"],
+:root[data-theme="dark"] :is(.signin, .tab.on, .dark, .primary) {
+  background: #ffc212; border-color: #ffc212; color: #171309;
+}
+:root[data-theme="dark"] .login .signin,
+:root:not([data-theme="dark"]) .login .signin {
+  background: #ffc212; border-color: #ffc212; color: #211908;
+}
+:root[data-theme="dark"] .login input[type="checkbox"].switch:checked,
+:root:not([data-theme="dark"]) .login input[type="checkbox"].switch:checked { background: #ffc212; }
+:root:not([data-theme="dark"]) .shell > header {
+  background: linear-gradient(180deg, #fffefa 0%, #fff4c9 100%);
+  border-bottom-color: #f6d876;
+}
+:root[data-theme="dark"] .shell > header .user-btn { color: #ffc212; }
+
+/* FactoryLive login wordmark only; signed-in headers retain Nithil Innovations. */
+.login .login-logo.factorylive-wordmark {
+  width: min(285px, 76vw); max-width: none; height: auto;
+  background: #fefefe; padding: 10px; border-radius: 12px; box-sizing: border-box;
+}
+.session-loading { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
+.session-loading img { width: min(285px, 76vw); padding: 12px; border-radius: 12px; background: #fefefe; }
+.session-loading p { color: var(--ink); font-size: 14px; }
+
+
+/* One visible focus ring around the complete login field, never a second
+   WebView input rectangle. The eye button retains its keyboard focus cue. */
+:root .login .field input:not([type="checkbox"]),
+:root .login .field input:not([type="checkbox"]):focus,
+:root .login .field input:not([type="checkbox"]):focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="dark"] .login .field:focus-within {
+  outline: none;
+  border-color: #ffc212;
+  box-shadow: 0 0 0 1px #ffc212;
+}
