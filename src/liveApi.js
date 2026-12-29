@@ -85,45 +85,123 @@ export async function exportRequest(path,{method='GET',body,binary=false}={}) {
 }
 
 
-// Retain the registry only during an offline connection. Clear all telemetry so
-// old states are never treated as live. Nothing is persisted across sign-out.
+// Keep the last verified measurements visible across temporary transport outages,
+// but never claim that cached telemetry is live. No values persist across logout.
 export function disconnectedFleet(previous){
-  return {...emptyFleet(),today:previous.today,plants:previous.plants.map(p=>({...p,
-    machines:p.machines.map(m=>({...m,state:'UNKNOWN',online:false,runtime:null,downtime:null,production:null,
-      hz:null,targetHz:null,amps:null,mode:null,feeder:null,aiConfidence:null,alertCount:null,hasReadings:false}))}))};
+  return {...previous,connected:false,plants:previous.plants.map(p=>({...p,
+    machines:p.machines.map(m=>({...m,state:'UNKNOWN',online:false,
+      // Retain reported runtime, downtime, production and lastSeen as historical data.
+      hz:null,targetHz:null,amps:null,mode:null,feeder:null,aiConfidence:null}))}))};
+}
+const FRESH_MS=30000;
+export function staleFleet(previous,now=Date.now()){
+  return {...previous,plants:previous.plants.map(p=>({...p,machines:p.machines.map(m=>{
+    const at=Date.parse(m.lastSeen||'');
+    return Number.isFinite(at)&&now-at>=0&&now-at<=FRESH_MS?m:
+      {...m,online:false,state:'UNKNOWN',hz:null,targetHz:null,amps:null,mode:null,feeder:null,aiConfidence:null};
+  })}))};
 }
 
 export function useLiveFleet(){
   const [fleet,setFleet]=useState(emptyFleet);
   const [error,setError]=useState('Connecting to server…');
   useEffect(()=>{
-    let stopped=false,seq=0,ws,timer,watchdog,retry=0;
+    let stopped=false,seq=0,ws,retryTimer,watchdog,pollTimer,pollAbort;
+    let retry=0,lastSocket=0,fetchSeq=0;
+    const freshSocket=()=>Date.now()-lastSocket<4500;
+    const clearTimers=()=>{clearTimeout(retryTimer);clearTimeout(watchdog);clearTimeout(pollTimer);};
+    const releaseSocket=()=>{
+      ++seq;clearTimeout(watchdog);
+      const old=ws;ws=null;
+      if(old){old.onclose=null;old.onmessage=null;old.onerror=null;try{old.close();}catch{}}
+    };
+    const showOffline=(message)=>{
+      setFleet(previous=>disconnectedFleet(previous));
+      setError(message);
+    };
+    const schedulePoll=()=>{
+      clearTimeout(pollTimer);
+      if(!stopped&&!document.hidden)pollTimer=setTimeout(poll,5000);
+    };
+    async function poll(){
+      if(stopped||document.hidden||!token)return;
+      if(pollAbort)return; // One in-flight REST request only.
+      const session=token,controller=new AbortController();
+      const generation=++fetchSeq;
+      pollAbort=controller;
+      try{
+        const data=await request('/api/live',{signal:controller.signal});
+        if(stopped||document.hidden||session!==token||generation!==fetchSeq)return;
+        if(!Array.isArray(data?.plants))throw Error('Invalid plant snapshot');
+        // A newer WebSocket snapshot wins an in-flight REST response.
+        if(!freshSocket()){setFleet(staleFleet(data));setError('');}
+      }catch(e){
+        if(!stopped&&!document.hidden&&!controller.signal.aborted&&!freshSocket()){
+          showOffline('Connection interrupted. Showing last readings; retrying…');
+        }
+      }finally{
+        if(pollAbort===controller)pollAbort=null;
+        schedulePoll();
+      }
+    }
     const lose=()=>{
-      if(stopped)return;
-      seq++;clearTimeout(watchdog);
-      try{ws?.close();}catch{}
-      setFleet(disconnectedFleet);setError('Server disconnected. Retrying…');
-      timer=setTimeout(connect,Math.min(1000*2**retry++,15000));
+      if(stopped||document.hidden)return;
+      releaseSocket();
+      if(!pollAbort)void poll(); // REST fallback immediately, no 8s blank dashboard.
+      showOffline('Reconnecting… Last readings retained.');
+      clearTimeout(retryTimer);
+      retryTimer=setTimeout(connect,Math.min(1000*2**retry++,15000));
     };
     function connect(){
-      if(stopped||!token)return;
-      const id=++seq;
+      if(stopped||document.hidden||!token)return;
+      clearTimeout(retryTimer);releaseSocket();
+      const id=seq;
       try{ws=new WebSocket(wsUrl('/ws/app'));}catch{lose();return;}
-      const arm=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(id===seq)lose();},8000);};
+      const arm=()=>{
+        clearTimeout(watchdog);
+        watchdog=setTimeout(()=>{if(id===seq&&!document.hidden)lose();},12000);
+      };
       arm();
-      ws.onopen=()=>{if(id===seq)ws.send(JSON.stringify({token}));};
+      ws.onopen=()=>{if(!stopped&&id===seq&&token)ws.send(JSON.stringify({token}));};
       ws.onmessage=e=>{
-        if(stopped||id!==seq)return;
+        if(stopped||id!==seq||document.hidden)return;
         try{
           const parsed=JSON.parse(e.data);
           if(parsed.type!=='snapshot'||!Array.isArray(parsed.data?.plants))throw Error('Invalid snapshot');
-          retry=0;arm();setFleet(parsed.data);setError('');
+          retry=0;lastSocket=Date.now();arm();
+          setFleet(staleFleet(parsed.data));setError('');
+          pollAbort?.abort();
         }catch{lose();}
       };
-      ws.onclose=e=>{if(stopped||id!==seq)return;if(e.code===4401){if(!stopped)expire();return;}lose();};
+      ws.onclose=e=>{
+        if(stopped||id!==seq||document.hidden)return;
+        if(e.code===4401){expire();return;}
+        lose();
+      };
+      ws.onerror=()=>{if(id===seq&&!document.hidden)lose();};
     }
-    connect();
-    return()=>{stopped=true;seq++;clearTimeout(timer);clearTimeout(watchdog);ws?.close();};
+    function suspend(){
+      clearTimers();
+      pollAbort?.abort();pollAbort=null;
+      releaseSocket();lastSocket=0;
+      setFleet(disconnectedFleet);
+    }
+    function resume(){
+      if(stopped||document.hidden||!token)return;
+      clearTimers();releaseSocket();lastSocket=0;retry=0;
+      setFleet(disconnectedFleet);setError('Refreshing live readings…');
+      void poll();connect();
+    }
+    const visibility=()=>{if(document.hidden)suspend();else resume();};
+    const pageShow=()=>{if(!document.hidden)resume();};
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pageshow',pageShow);
+    resume();
+    return()=>{
+      stopped=true;clearTimers();pollAbort?.abort();releaseSocket();
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pageshow',pageShow);
+    };
   },[]);
   return {fleet,error};
 }
