@@ -41,7 +41,7 @@ jobs:
       - run: npm test
       - name: Build and verify the User App Android bundle
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://54-252-58-123.sslip.io' }}
+          VITE_API_URL: https://13.204.243.60
         run: npm run sync
       - name: Check release signing configuration
         id: signing
