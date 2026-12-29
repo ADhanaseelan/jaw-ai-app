@@ -285,7 +285,8 @@ export async function refresh(signal) {
 }
 
 export function markTransportOffline(message) {
-  // Keep historical totals and a known status; never present them as fresh.
+  // Keep last verified runtime, downtime and production; they are historical,
+  // never live until fresh authorized AWS telemetry is received again.
   Object.assign(live, { running: null, hz: null, amps: null, mode: null, feeder: null, confidence: null, since: '--:--' });
   status.online = { plc: false, ai: false, camera: false };
   status.siteOnline = false;
@@ -306,10 +307,11 @@ export function useLiveData(active) {
     let current = 0, retry = 0;
     let timer, watchdog, socket, pollTimer, pollController;
     let lastCloudSocket = 0, lastRest = 0, lastValidSocket = 0;
+    let foreground = !document.hidden;
     const update = () => { if (!stopped) setVersion(v => v + 1); };
     const stillFresh = at => at > 0 && Date.now() - at < 8000;
     const lost = (message) => {
-      if (stopped) return;
+      if (stopped || !foreground || document.hidden) return;
       current += 1;
       clearTimeout(watchdog);
       try { socket?.close(); } catch { /* already closed */ }
@@ -320,12 +322,15 @@ export function useLiveData(active) {
       update();
       clearTimeout(timer);
       timer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000));
+      // Do not wait for WebSocket recovery to try the authenticated REST endpoint.
+      if (!pollController) void poll();
     };
 
     // A working HTTPS telemetry route keeps the dashboard updated even when
     // the device/network/proxy blocks WebSocket upgrade.
     async function poll() {
-      if (stopped || session !== token || !validActive()) return;
+      if (stopped || !foreground || document.hidden || session !== token || !validActive()) return;
+      if (pollController) return;
       if (!stillFresh(lastCloudSocket)) {
         const controller = new AbortController();
         pollController = controller;
@@ -334,23 +339,25 @@ export function useLiveData(active) {
           if (stopped) return;
           if (!controller.signal.aborted && kind !== 'cancelled') { lastRest = Date.now(); update(); }
         } catch (error) {
-          if (!stopped && !controller.signal.aborted && token && !stillFresh(lastValidSocket)) {
+          if (!stopped && foreground && !controller.signal.aborted && token && !stillFresh(lastValidSocket)) {
             markTransportOffline(error.message || 'Cannot reach factory cloud API.');
             update();
           }
+        } finally {
+          if (pollController === controller) pollController = null;
         }
       }
-      if (!stopped && token) pollTimer = setTimeout(poll, 5000);
+      if (!stopped && foreground && token) pollTimer = setTimeout(poll, 5000);
     }
 
     function connect() {
-      if (stopped || session !== token || !validActive()) return;
+      if (stopped || !foreground || document.hidden || session !== token || !validActive()) return;
       const id = ++current;
       try { socket = new WebSocket(API_URL.replace(/^http/, 'ws') + '/ws/app'); }
       catch { lost('WebSocket unavailable. Retrying factory API.'); return; }
       const arm = () => {
         clearTimeout(watchdog);
-        watchdog = setTimeout(() => id === current && lost('No WebSocket data. Retrying factory API.'), 8000);
+        watchdog = setTimeout(() => id === current && lost('No WebSocket data. Retrying factory API.'), 12000);
       };
       arm();
       socket.binaryType = "arraybuffer";
@@ -388,16 +395,47 @@ export function useLiveData(active) {
 
     const machineChange=()=>update();
     window.addEventListener('jaw-machine-selected',machineChange);
-    const visibility = () => { if (document.hidden) cameraPreview.clear(); };
+    const suspend = () => {
+      if (!foreground) return;
+      foreground = false;
+      current++;
+      clearTimeout(timer); clearTimeout(watchdog); clearTimeout(pollTimer);
+      pollController?.abort();
+      pollController = null;
+      lastCloudSocket = 0;lastValidSocket = 0;
+      cameraPreview.clear();
+      try { socket?.close(); } catch {}
+      socket = null;
+      // Old counters remain visible but cannot be shown as live while backgrounded.
+      markTransportOffline('Refreshing when you return to the app…');
+      update();
+    };
+    const resume = () => {
+      if (stopped || document.hidden || !validActive() || foreground) return;
+      foreground = true;retry = 0;
+      clearTimeout(timer);clearTimeout(watchdog);clearTimeout(pollTimer);
+      pollController?.abort();pollController = null;
+      current++;
+      try { socket?.close(); } catch {}
+      socket = null;
+      lastCloudSocket = 0;lastValidSocket = 0;lastRest = 0;
+      status.error = 'Refreshing factory data…';
+      // REST is immediate; socket can become live independently.
+      void poll();
+      connect();
+    };
+    const visibility = () => { if (document.hidden) suspend(); else resume(); };
+    const pageShow = () => { if (!document.hidden) { suspend();resume(); } };
     document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pageshow',pageShow);
     status.error = 'Connecting to factory cloud…';
-    connect();
-    poll();
+    if(foreground){connect();void poll();}
     return () => {
       stopped = true;
       current++;
       cameraPreview.clear();
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pageshow',pageShow);
       window.removeEventListener('jaw-machine-selected',machineChange);
       clearTimeout(timer); clearTimeout(watchdog); clearTimeout(pollTimer);
       pollController?.abort();
