@@ -75,13 +75,14 @@ try {
   const builtGradle=await readFile(gradlePath,'utf8');
   if (!/applicationId\s+"com\.jawai\.admin"/.test(builtGradle)) throw Error('Gradle is not configured for Admin.');
   console.log('Verified live Admin entry and com.jawai.admin Android package.');
-  run(process.platform === 'win32' ? 'cd android && gradlew.bat assembleDebug' : 'cd android && ./gradlew assembleDebug');
+  const releaseBuild = process.env.JAWAI_SIGNED_RELEASE === '1';
+  run(process.platform === 'win32' ? 'cd android && gradlew.bat ' + (releaseBuild ? 'assembleRelease' : 'assembleDebug') : 'cd android && ./gradlew ' + (releaseBuild ? 'assembleRelease' : 'assembleDebug'));
 
-  const source = join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
+  const source = join(root, 'android/app/build/outputs/apk', releaseBuild ? 'release/app-release.apk' : 'debug/app-debug.apk');
   await stat(source);
   const folder = join(root, 'builds');
   await mkdir(folder, { recursive: true });
-  const target=join(folder,'JawAI-Admin-debug.apk');
+  const target=join(folder,releaseBuild ? 'JawAI-Admin.apk' : 'JawAI-Admin-debug.apk');
   await copyFile(source,target);
   console.log('\nAdmin APK built: ' + target);
   console.log('Application ID: com.jawai.admin (User App remains com.jawai.monitor).');
