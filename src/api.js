@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { alerts, live, machine, reasons, status, resetLiveState } from './data';
 import { setRange } from './reportData';
 import { applyCloudData } from './cloudMapper';
+import { isFleet,scopeFleet,choicesFor,mapFleet,oneDay,combineDays } from './plantFleetAdapter.js';
 import { makeSessionPersistence } from './sessionPersistence.js';
 import { sessionClaims, validSession } from './sessionStore.js';
 import { createCameraPreviewStore } from './cameraPreview.js';
@@ -21,6 +22,16 @@ function configuredOrigin() {
 export const API_URL = configuredOrigin();
 
 let token = null, expiresAt = 0, expiryTimer = null;
+let assignedPlant=null, fleetData=null, selectedMachine='';
+export const getUserMachineChoices=()=>choicesFor(fleetData);
+export const getUserSelectedMachine=()=>selectedMachine;
+export function chooseUserMachine(key){
+  if(!getUserMachineChoices().some(x=>x.key===key))return false;
+  selectedMachine=key;
+  applyFleet(fleetData);
+  window.dispatchEvent(new Event('jaw-machine-selected'));
+  return true;
+}
 let onExpired = () => {};
 const persistence = makeSessionPersistence(API_URL);
 const cameraPreview = createCameraPreviewStore();
@@ -30,6 +41,7 @@ const localReset = () => {
   expiresAt = 0;
   clearTimeout(expiryTimer);
   cameraPreview.clear();
+  assignedPlant=null;fleetData=null;selectedMachine='';
   resetLiveState();
 };
 export function clearSession() {
@@ -52,6 +64,7 @@ function activate(record) {
   token = record.token;
   expiresAt = record.expiresAt;
   status.role = record.role ?? null;
+  assignedPlant=record.plantId||null;
   clearTimeout(expiryTimer);
   expiryTimer = setTimeout(expireNow, Math.max(0, expiresAt - Date.now()));
   expiryTimer?.unref?.(); // Node tests only; harmless in a browser.
@@ -101,7 +114,7 @@ export async function restoreSession() {
       await persistence.clear();
       throw new Error('Invalid remembered session.');
     }
-    activate({...record, role:result.role});
+    activate({...record, role:result.role, plantId:result.plant_id||record.plantId||null});
     return result.user;
   } catch (error) {
     if ([401,403].includes(error.status)) {
@@ -120,7 +133,7 @@ export async function login(username, password, remember) {
   const claims = sessionClaims(body.token);
   if (!claims || claims.user !== body.user || !['admin','operator'].includes(body.role))
     throw new Error('The server must be updated to support secure 20-day sessions.');
-  const record = {origin:API_URL, token:body.token, user:body.user, role:body.role, expiresAt:claims.expiresAt};
+  const record = {origin:API_URL, token:body.token, user:body.user, role:body.role, plantId:body.plant_id||null, expiresAt:claims.expiresAt};
   // The backend's fixed-duration session is independent of the Remember switch.
   if (remember) {
     try {
@@ -162,12 +175,22 @@ export async function approveOperatorExportRequest(id,pdf_base64){
     method:'POST',body:JSON.stringify({pdf_base64})})).json();
 }
 
-export const getReportData = async (mode, start, end, signal) => {
-  // Never substitute legacy/simulator reports for original plant telemetry.
-  const params = new URLSearchParams({mode, start, end});
-  const data = await (await request('/api/cloud/reports?' + params, {signal})).json();
-  if (data?.source !== 'plant_snapshots') throw new Error('Actual plant report history is unavailable.');
-  return data;
+export const getReportData = async (mode,start,end,signal) => {
+  const startMs=Date.parse(start+'T00:00:00Z'),endMs=Date.parse(end+'T00:00:00Z');
+  const count=(endMs-startMs)/86400000+1;
+  if(!Number.isInteger(count)||count<1||count>93)throw Error('Choose a report range of at most 93 days.');
+  const rows=[],machineKey=selectedMachine;
+  for(let i=0;i<count;i+=5){
+    const dates=Array.from({length:Math.min(5,count-i)},(_,n)=>
+      new Date(startMs+(i+n)*86400000).toISOString().slice(0,10));
+    const batch=await Promise.all(dates.map(async day=>{
+      const query=new URLSearchParams({start:day,end:day});
+      const value=await (await request('/api/reports?'+query,{signal})).json();
+      return oneDay(scopeFleet(value,status.role,assignedPlant),machineKey,day);
+    }));
+    rows.push(...batch);
+  }
+  return combineDays(rows);
 };
 
 export async function saveSettings(values) {
@@ -194,7 +217,20 @@ function applyCloud(source, role) {
   // preview store expires pictures itself, including with older cloud APIs.
 }
 
+function applyFleet(value) {
+  const scoped=scopeFleet(value,status.role,assignedPlant);
+  fleetData=scoped;
+  const result=mapFleet(scoped,selectedMachine);
+  selectedMachine=result.selected?.key||'';
+  if(result.machine)Object.assign(machine,result.machine);
+  if(result.live)Object.assign(live,result.live);
+  alerts.splice(0,alerts.length,...result.alerts);
+  reasons.splice(0);
+  Object.assign(status,result.status,{role:status.role});
+}
 export function applySnapshot(data) {
+  const fleet=data?.type==='snapshot'?data.data:data;
+  if(isFleet(fleet)){applyFleet(fleet);return 'fleet';}
   if (data?.source) {
     applyCloud(data.source, data.role);
     return 'cloud';
@@ -227,6 +263,11 @@ export async function refresh(signal) {
   if (!validActive()) throw new Error('Sign in to load factory data.');
   const session = token;
   try {
+    const value=await (await request('/api/live',{signal})).json();
+    if(signal?.aborted||session!==token||!validActive())return 'cancelled';
+    if(isFleet(value)){applyFleet(value);return 'fleet';}
+  }catch(error){if(error.status!==404)throw error;}
+  try {
     const source = await (await request('/api/cloud/latest', {signal})).json();
     if (signal?.aborted || session !== token || !validActive()) return 'cancelled';
     applyCloud(source, status.role);
@@ -237,7 +278,7 @@ export async function refresh(signal) {
     const data = await (await request('/api/live', {signal})).json();
     if (signal?.aborted || session !== token || !validActive()) return 'cancelled';
     const kind = applySnapshot(data);
-    if (kind !== 'cloud') status.error = 'Factory cloud endpoint unavailable; showing legacy telemetry.';
+    if (kind !== 'cloud' && kind !== 'fleet') status.error = 'Factory cloud endpoint unavailable; showing legacy telemetry.';
     if (kind === 'legacy-skipped') throw new Error('Factory cloud data unavailable.');
     return kind;
   }
@@ -319,7 +360,7 @@ export function useLiveData(active) {
         try {
           if (typeof event.data === 'string') {
             const kind = applySnapshot(JSON.parse(event.data));
-            if (kind === 'cloud') {
+            if (kind === 'cloud' || kind === 'fleet') {
               lastCloudSocket = Date.now();
               // A newer socket snapshot wins over an outstanding HTTP fetch.
               pollController?.abort();
@@ -345,6 +386,8 @@ export function useLiveData(active) {
       };
     }
 
+    const machineChange=()=>update();
+    window.addEventListener('jaw-machine-selected',machineChange);
     const visibility = () => { if (document.hidden) cameraPreview.clear(); };
     document.addEventListener('visibilitychange', visibility);
     status.error = 'Connecting to factory cloud…';
@@ -355,6 +398,7 @@ export function useLiveData(active) {
       current++;
       cameraPreview.clear();
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('jaw-machine-selected',machineChange);
       clearTimeout(timer); clearTimeout(watchdog); clearTimeout(pollTimer);
       pollController?.abort();
       try { socket?.close(); } catch {}

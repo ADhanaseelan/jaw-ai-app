@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { LayoutGrid, Bell, Video, ChartColumn, Settings as Gear, User, CircleUserRound, LogOut, Lock, Eye, EyeOff, ChevronRight, Sun, Moon } from 'lucide-preact';
 import { isSample, machine, live, alerts, matrix, status } from './data';
 import { recentPlantAlerts } from './plantAlerts.js';
-import { API_URL } from './api';
+import { API_URL,getUserMachineChoices,getUserSelectedMachine,chooseUserMachine } from './api';
 import LiveCameraVideo from './LiveCameraVideo.jsx';
 import OperatorExportRequests from './OperatorExportRequests.jsx';
 import { alertScope, notificationAllowed, previewAlarm, readAlertPreference, writeAlertPreference, stopAlarm } from './deviceAlerts.js';
@@ -91,6 +91,13 @@ export function Screen({ title, sub, popup, children }) {
             <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
           </div>
         )}
+        {!isSample && status.receivedSnapshot && getUserMachineChoices().length>1 &&
+          <label class="user-machine-picker"><span>Machine</span>
+            <select value={getUserSelectedMachine()} aria-label="Select authorized machine"
+              onChange={e=>chooseUserMachine(e.currentTarget.value)}>
+              {getUserMachineChoices().map(c=><option value={c.key} key={c.key}>{c.label}</option>)}
+            </select>
+          </label>}
         {children}
       </main>
       {popup}
