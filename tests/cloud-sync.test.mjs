@@ -31,6 +31,7 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     if(url.endsWith('/api/auth/session')) return revoked ? Response.json({detail:'Signed out'},{status:401}) : Response.json({user:'admin',role:'admin',issued_at:issued,expires_at:issued+1728000});
     if(url.endsWith('/api/auth/logout')) { revoked=true; return new Response(null,{status:204}); }
     if(url.endsWith('/api/cloud/latest')) return unauthorized?Response.json({detail:'Please sign in again'},{status:401}):forbidden?Response.json({detail:'Plant access denied'},{status:403}):Response.json(source);
+    if(url.includes('/api/reports?')) return Response.json({plants:[{id:'Plant1',name:'Plant 1',machines:[{id:'Crusher-01',name:'Crusher 01',hasReadings:true,production:40.4,runtime:'00:35:23',downtime:'01:08:27'}]}],alerts:[]});
     if(url.includes('/api/cloud/reports?')) return Response.json({source:'plant_snapshots',rows:[],totals:{tonnes:null,run:null,down:null},reasons:[]});
     if(url.endsWith('/api/live')) return Response.json({plants:[]});
     throw Error('Unexpected request');
@@ -66,7 +67,9 @@ test('authenticated REST and WebSocket snapshots use the original source fields,
     const report = await api.getReportData('Day','2026-12-21','2026-12-21');
     assert.equal(report.source,'plant_snapshots');
     assert.equal(requests.at(-1).auth,'Bearer '+signed);
-    assert.match(requests.at(-1).url,/api\/cloud\/reports/);
+    assert.match(requests.at(-1).url,/api\/reports\?/);
+    assert.equal(report.rows.length,1);
+    assert.equal(report.totals.tonnes,40.4);
     assert.equal(status.siteOnline,true);
     // A connected gateway can send a recent camera preview while its machine
     // telemetry is still catching up. Neither implies live crusher data.
