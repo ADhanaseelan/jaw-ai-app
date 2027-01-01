@@ -31,16 +31,23 @@ class LiveTests(unittest.TestCase):
         r=self.client.post("/api/auth/login",json={"username":name,"password":password})
         self.assertEqual(r.status_code,200,r.text)
         return r.json()["token"]
+    def register(self,kind,payload):
+        r=self.client.post("/api/admin/approvals",headers=self.auth,json={"kind":kind,"payload":payload})
+        self.assertEqual(r.status_code,201,r.text)
+        req_id=r.json()["request"]["id"]
+        review=self.client.post("/api/admin/approvals/"+req_id+"/review",
+                                headers=self.auth,json={"decision":"approve","note":"Verified test request"})
+        self.assertEqual(review.status_code,200,review.text)
+        return review.json()
     def add_plant(self,pid):
-        r=self.client.post("/api/admin/plants",headers=self.auth,json={"id":pid,"name":pid,"client":"Test facility"})
-        self.assertEqual(r.status_code,201,r.text)
+        self.register("plant",{"id":pid,"name":pid,"client":"Test facility"})
     def add_machine(self,pid,mid="m1",source="plc"):
-        r=self.client.post(f"/api/admin/plants/{pid}/machines",headers=self.auth,json={"id":mid,"name":mid,"type":"Crusher","camera_id":"camera1","source":source})
-        self.assertEqual(r.status_code,201,r.text)
-        return {"X-Plant-ID":pid,"X-Machine-ID":mid,"X-Ingest-Key":r.json()["ingest_key"]}
+        result=self.register("machine",{"plant_id":pid,"id":mid,"name":mid,
+            "type":"Crusher","camera_id":"camera1","source":source})
+        return {"X-Plant-ID":pid,"X-Machine-ID":mid,"X-Ingest-Key":result["ingest_key"]}
     def add_operator(self,pid):
-        r=self.client.post("/api/admin/users",headers=self.auth,json={"username":"operator1","password":PASSWORD,"role":"operator","plant_id":pid})
-        self.assertEqual(r.status_code,201,r.text)
+        self.register("user",{"username":"operator1","password":PASSWORD,
+            "role":"operator","plant_id":pid})
         return {"Authorization":"Bearer "+self.login("operator1")}
     def live(self,headers=None):
         r=self.client.get("/api/live",headers=headers or self.auth)
@@ -68,13 +75,11 @@ class LiveTests(unittest.TestCase):
 
     def test_user_password_boundary_eight_characters(self):
         self.add_plant("passwordplant")
-        valid = self.client.post("/api/admin/users", headers=self.auth, json={
-            "username": "eightpass", "password": "abcdefgh",
-            "role": "operator", "plant_id": "passwordplant"})
-        self.assertEqual(valid.status_code, 201, valid.text)
-        invalid = self.client.post("/api/admin/users", headers=self.auth, json={
-            "username": "sevenpass", "password": "abcdefg",
-            "role": "operator", "plant_id": "passwordplant"})
+        self.register("user",{"username":"eightpass","password":"abcdefgh",
+            "role":"operator","plant_id":"passwordplant"})
+        invalid = self.client.post("/api/admin/approvals", headers=self.auth, json={
+            "kind":"user","payload":{"username":"sevenpass","password":"abcdefg",
+            "role":"operator","plant_id":"passwordplant"}})
         self.assertEqual(invalid.status_code, 422, invalid.text)
         self.login("eightpass", "abcdefgh")
 
