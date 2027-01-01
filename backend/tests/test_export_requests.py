@@ -13,12 +13,9 @@ class ExportRequestTests(unittest.TestCase):
         self.context=TestClient(self.app)
         self.client=self.context.__enter__()
         self.admin=self._login("rootadmin","testpassword123")
-        response=self.client.post("/api/admin/plants",headers=self.admin,
-            json={"id":"plant1","name":"Plant One","client":"Test Company"})
-        self.assertEqual(response.status_code,201,response.text)
-        response=self.client.post("/api/admin/users",headers=self.admin,
-            json={"username":"operator1","password":"eightpass","role":"operator","plant_id":"plant1"})
-        self.assertEqual(response.status_code,201,response.text)
+        self._register("plant",{"id":"plant1","name":"Plant One","client":"Test Company"})
+        self._register("user",{"username":"operator1","password":"eightpass",
+                               "role":"operator","plant_id":"plant1"})
         self.operator=self._login("operator1","eightpass")
 
     def tearDown(self):
@@ -29,6 +26,16 @@ class ExportRequestTests(unittest.TestCase):
         result=self.client.post("/api/auth/login",json={"username":user,"password":password})
         self.assertEqual(result.status_code,200,result.text)
         return {"Authorization":"Bearer "+result.json()["token"]}
+
+    def _register(self,kind,payload):
+        response=self.client.post("/api/admin/approvals",headers=self.admin,
+            json={"kind":kind,"payload":payload})
+        self.assertEqual(response.status_code,201,response.text)
+        item=response.json()["request"]["id"]
+        result=self.client.post("/api/admin/approvals/"+item+"/review",headers=self.admin,
+            json={"decision":"approve","note":"Verified test fixture"})
+        self.assertEqual(result.status_code,200,result.text)
+        return result.json()
 
     def _new(self):
         r=self.client.post("/api/export-requests",headers=self.admin,json={"username":"operator1"})
