@@ -219,8 +219,8 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
         return user
 
     init_export_requests = register_export_routes(app,store,current,admin)
-    from approval_requests import register_approval_routes
-    init_approvals = register_approval_routes(app,store,admin,PlantCreate,MachineCreate,UserCreate)
+    from approval_requests import register_approval_routes,ChangeRequest
+    init_approvals, queue_approval = register_approval_routes(app,store,admin,PlantCreate,MachineCreate,UserCreate)
 
     @app.get("/health")
     def health():
@@ -265,7 +265,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/users",status_code=201)
     def create_user(body:UserCreate,user=Depends(admin)):
-        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
+        return queue_approval(ChangeRequest(kind="user",payload=body.model_dump()),user)
 
     @app.patch("/api/admin/users/{username}")
     def set_user(username:str,body:UserStatus,user=Depends(admin)):
@@ -288,7 +288,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/plants",status_code=201)
     def create_plant(body:PlantCreate,user=Depends(admin)):
-        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
+        return queue_approval(ChangeRequest(kind="plant",payload=body.model_dump()),user)
 
     @app.put("/api/admin/plants/{pid}/location")
     def location(pid:ID,body:LocationUpdate,user=Depends(admin)):
@@ -298,7 +298,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/plants/{pid}/machines",status_code=201)
     def create_machine(pid:ID,body:MachineCreate,user=Depends(admin)):
-        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
+        return queue_approval(ChangeRequest(kind="machine",payload={"plant_id":pid,**body.model_dump()}),user)
 
     @app.post("/api/admin/plants/{pid}/machines/{mid}/rotate-key")
     def rotate(pid:ID,mid:ID,user=Depends(admin)):
