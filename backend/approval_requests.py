@@ -173,4 +173,4 @@ def register_approval_routes(app, store, admin, PlantCreate, MachineCreate, User
             response["machine_id"]=p["id"]
         return response
 
-    return initialize
+    return initialize, submit_approval
