@@ -173,6 +173,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
         await asyncio.to_thread(store.init,admin_user or os.environ.get("LIVE_ADMIN_USER"),
                                admin_password or os.environ.get("LIVE_ADMIN_PASSWORD"))
         await asyncio.to_thread(init_export_requests)
+        await asyncio.to_thread(init_approvals)
         async def housekeeping():
             while True:
                 await asyncio.to_thread(store.prune_transient)
@@ -218,6 +219,8 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
         return user
 
     init_export_requests = register_export_routes(app,store,current,admin)
+    from approval_requests import register_approval_routes
+    init_approvals = register_approval_routes(app,store,admin,PlantCreate,MachineCreate,UserCreate)
 
     @app.get("/health")
     def health():
@@ -262,9 +265,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/users",status_code=201)
     def create_user(body:UserCreate,user=Depends(admin)):
-        try: store.create_user(user["username"],body)
-        except (KeyError,ValueError,Conflict) as e: raise err(e)
-        return {"ok":True}
+        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
 
     @app.patch("/api/admin/users/{username}")
     def set_user(username:str,body:UserStatus,user=Depends(admin)):
@@ -287,9 +288,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/plants",status_code=201)
     def create_plant(body:PlantCreate,user=Depends(admin)):
-        try: store.create_plant(user["username"],body)
-        except (KeyError,ValueError,Conflict) as e: raise err(e)
-        return {"ok":True}
+        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
 
     @app.put("/api/admin/plants/{pid}/location")
     def location(pid:ID,body:LocationUpdate,user=Depends(admin)):
@@ -299,9 +298,7 @@ def create_app(db_path=None,admin_user=None,admin_password=None):
 
     @app.post("/api/admin/plants/{pid}/machines",status_code=201)
     def create_machine(pid:ID,body:MachineCreate,user=Depends(admin)):
-        try: key=store.create_machine(user["username"],pid,body)
-        except (KeyError,ValueError,Conflict) as e: raise err(e)
-        return {"ok":True,"ingest_key":key,"plant_id":pid,"machine_id":body.id}
+        raise HTTPException(409,"Registration requires approval. Submit /api/admin/approvals.")
 
     @app.post("/api/admin/plants/{pid}/machines/{mid}/rotate-key")
     def rotate(pid:ID,mid:ID,user=Depends(admin)):
