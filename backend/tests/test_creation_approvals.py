@@ -28,9 +28,11 @@ class ApprovalTests(unittest.TestCase):
 
     def test_pending_is_not_created_and_cannot_bypass_review(self):
         self.assertEqual(self.client.get("/api/admin/approvals").status_code,401)
-        self.assertEqual(self.client.post("/api/admin/plants",headers=self.admin,
-            json={"id":"plant1","name":"Plant","client":"Company"}).status_code,409)
-        item=self.submit("plant",{"id":"plant1","name":"Plant","client":"Company"})
+        # Legacy create API must enqueue rather than bypass review.
+        legacy=self.client.post("/api/admin/plants",headers=self.admin,
+            json={"id":"plant1","name":"Plant","client":"Company"})
+        self.assertEqual(legacy.status_code,201,legacy.text)
+        item=legacy.json()["request"]
         self.assertEqual(item["status"],"pending")
         self.assertEqual(self.client.get("/api/live",headers=self.admin).json()["plants"],[])
         self.assertEqual(self.client.post("/api/admin/approvals",headers=self.admin,
