@@ -37,14 +37,13 @@ function RunStrip({ machine }) {
 }
 const Dot = ({ k }) => <i class={'nt-dot ' + k} />;
 
-function Header({ title, onBack, alerts, account, go }) {
+function Header({ title, onBack, alerts, account, go, showBell = true }) {
   return <header class="nt-head">
     {onBack ? <button type="button" class="nt-round" aria-label="Back" onClick={onBack}><ArrowLeft size={20} /></button>
       : <><img class="nt-logo on-light" src="./nithil-logo.png" alt="Nithil Innovations" /><img class="nt-logo on-dark" src="./nithil-logo-dark.png" alt="Nithil Innovations" /></>}
     {onBack && <h1 class="nt-head-title">{title}</h1>}
     <span class="nt-spacer" />
-    {!onBack && <button type="button" class="nt-round" aria-label="Alerts" onClick={() => go('alerts')}><Bell size={20} />{alerts > 0 && <b class="nt-badge" />}</button>}
-    {onBack && alerts > 0 && <button type="button" class="nt-round" aria-label="Alerts" onClick={() => go('alerts')}><Bell size={20} /><b class="nt-badge" /></button>}
+    {showBell && <button type="button" class="nt-round" aria-label="Alerts" onClick={() => go('alerts')}><Bell size={20} />{alerts > 0 && <b class="nt-badge" />}</button>}
     <button type="button" class="nt-avatar" aria-label="Profile" onClick={() => go('profile')}>{initials(account.username)}</button>
   </header>;
 }
@@ -241,10 +240,12 @@ function Preview({ r }) {
 /* ---------- Settings & account ---------- */
 function Settings({ account, theme, go, onLogout }) {
   const [out, setOut] = useState(false);
+  const [full, setFull] = useState('');
+  useEffect(() => { getMyProfile().then(i => setFull(clean(i.name))).catch(() => {}); }, []);
   const role = account.role === 'admin' ? 'Administrator' : 'Employee';
   return <>
     <h1 class="nt-title">Settings</h1>
-    <section class="nt-card nt-me"><span class="nt-avatar big">{initials(account.username)}</span><span><b>{account.username}</b><small>{account.username} · {role}</small></span></section>
+    <section class="nt-card nt-me"><span class="nt-avatar big">{initials(full || account.username)}</span><span><b>{full || account.username}</b><small>{account.username} · {role}</small></span></section>
     <section class="nt-card nt-list-card">
       <button type="button" class="nt-row" onClick={() => go('editProfile')}><User size={19} /><span>Edit profile</span><ChevronRight size={16} /></button>
       <button type="button" class="nt-row" onClick={() => go('appearance')}><Moon size={19} /><span>Appearance</span><em>{{ light: 'Light', dark: 'Dark', system: 'Auto' }[theme]}</em><ChevronRight size={16} /></button>
@@ -366,14 +367,14 @@ export default function NithilApp({ account, onLogout }) {
       : <Settings account={account} theme={theme} go={push} onLogout={onLogout} />;
   }
   if (top?.name === 'camera') return <div class="nt-root"><Camera fleet={fleet} plantId={top.plantId} machineId={top.machineId} onClose={pop} /></div>;
-  const nav = [['home', 'Home', LayoutGrid], ['plants', 'Plants', Factory], null, ['reports', 'Reports', FileText], ['settings', 'Settings', SettingsIcon]];
+  const nav = [['home', !top && tab === 'home' ? 'Dashboard' : 'Home', LayoutGrid], ['plants', 'Plants', Factory], null, ['reports', 'Reports', FileText], ['settings', 'Settings', SettingsIcon]];
   return <div class="nt-root">
-    <Header title={title} onBack={top ? pop : null} alerts={alertsProp} account={account} go={name => (name === 'profile' ? goTab('settings') : push(name))} />
+    <Header title={title} onBack={top ? pop : null} showBell={!top || ['plant', 'machine'].includes(top.name)} alerts={alertsProp} account={account} go={name => (name === 'profile' ? goTab('settings') : push(name))} />
     <main class="nt-main" key={top ? top.name + (top.plantId || '') + (top.machineId || '') : tab}>
       {!fleet.connected && !offline && error && <p class="nt-banner" role="status">{error}</p>}
       {body}
     </main>
-    <nav class="nt-nav" aria-label="Main navigation">
+    <nav class={'nt-nav' + (!top && tab === 'home' ? ' light' : '')} aria-label="Main navigation">
       {nav.map(n => n ? <button type="button" key={n[0]} class={!top && tab === n[0] ? 'on' : ''} aria-current={!top && tab === n[0] ? 'page' : undefined} onClick={() => goTab(n[0])}>{(() => { const I = n[2]; return <I size={20} />; })()}<span>{n[1]}</span></button>
         : <span class="nt-plus-slot" key="plus"><button type="button" class="nt-plus" aria-label="Create new" aria-expanded={create} onClick={() => setCreate(c => !c)}>{create ? <X size={26} /> : <Plus size={28} />}</button></span>)}
     </nav>
