@@ -122,3 +122,23 @@ button { cursor:pointer; }
 .nt-card:active, .nt-btn:active, .nt-chips button:active, .nt-row:active, .nt-sheet-row:active, .nt-nav > button:active, .nt-round:active, .nt-alert-card:active { transform:scale(.97); }
 .nt-nav > button.on { animation:nt-rise .3s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+/* Machine status donut */
+.nt-donut-wrap { display:flex; align-items:center; gap:18px; padding:6px 0 2px; }
+.nt-donut { position:relative; width:150px; height:150px; flex:none; }
+.nt-donut svg { width:100%; height:100%; transform:rotate(-90deg); overflow:visible; }
+.nt-donut circle { fill:none; stroke-width:13; stroke-linecap:round; }
+.nt-dn-track { stroke:var(--nt-line); opacity:.6; }
+.nt-dn-seg { stroke-dasharray:var(--len) 100; stroke-dashoffset:var(--off); animation:nt-dn-draw 1s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * .18s + .1s); }
+.nt-dn-seg.run { stroke:#2FBF71; } .nt-dn-seg.stop { stroke:#E5484D; } .nt-dn-seg.maint { stroke:#FFDB5C; } .nt-dn-seg.off { stroke:#9AA0AE; }
+@keyframes nt-dn-draw { from { stroke-dasharray:0 100; opacity:0; } }
+.nt-dn-mid { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; animation:nt-rise .5s .3s both; }
+.nt-dn-mid b { font:700 32px/1 var(--nt-display); } .nt-dn-mid b small { font-size:16px; color:var(--nt-muted); font-weight:600; }
+.nt-dn-mid span { font-size:12px; color:var(--nt-muted); margin-top:4px; font-weight:600; }
+.nt-dn-pulse { position:absolute; inset:14px; border-radius:50%; border:2px solid #2FBF71; opacity:0; animation:nt-dn-ping 2.6s ease-out infinite; pointer-events:none; }
+@keyframes nt-dn-ping { 0% { transform:scale(.8); opacity:.5; } 100% { transform:scale(1.18); opacity:0; } }
+.nt-dn-legend { flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.nt-dn-legend button { background:none; border:0; width:100%; display:flex; align-items:center; gap:8px; padding:9px 6px; border-radius:12px; font-weight:500; font-size:15px; color:var(--nt-ink); text-align:left; }
+.nt-dn-legend button span { flex:1; } .nt-dn-legend button b { font-weight:700; }
+.nt-dn-legend button:active { background:var(--nt-chip); transform:scale(.98); }
+@media (prefers-reduced-motion:reduce) { .nt-dn-seg,.nt-dn-mid,.nt-dn-pulse { animation:none; } .nt-dn-pulse { display:none; } }

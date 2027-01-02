@@ -64,8 +64,8 @@ function Home({ fleet, go, openMachine }) {
     <p class="nt-hello">{greeting()}</p><h1 class="nt-title">Dashboard</h1>
     <div class="nt-kpis"><div class="nt-card"><span>Total plants</span><b>{fleet.plants.length}</b></div><div class="nt-card"><span>Running machines</span><b>{run}</b></div></div>
     <section class="nt-card nt-list-card"><h2>Machine status</h2>
-      {[['run', 'Running', run], ['stop', 'Stopped', stop], ...(maint ? [['maint', 'Maintenance', maint]] : []), ['off', 'Offline', off]].map(([k, l, n]) =>
-        <button type="button" class="nt-row" key={k} onClick={() => (k === 'run' ? setSheet(true) : go('plants'))}><Dot k={k} /><span>{l}</span><b>{n}</b><ChevronRight size={16} /></button>)}
+      <StatusDonut parts={[['run', 'Running', run], ['stop', 'Stopped', stop], ['maint', 'Maintenance', maint], ['off', 'Offline', off]]} total={ms.length} run={run}
+        onPick={k => (k === 'run' ? setSheet(true) : go('plants'))} />
     </section>
     <section class="nt-card"><div class="nt-card-top"><h2>Production today</h2><small>tonnes</small></div>
       {bars.length ? <div class="nt-bars" role="img" aria-label="Production by period">{bars.map((v, i) => <i key={i} class={i === bars.length - 1 ? 'last' : ''} style={{ height: Math.max(8, (v / max) * 100) + '%' }} />)}</div>
@@ -77,6 +77,22 @@ function Home({ fleet, go, openMachine }) {
         : <p class="nt-muted">No machines are running right now.</p>}
     </Sheet>}
   </>;
+}
+function StatusDonut({ parts, total, run, onPick }) {
+  const shown = parts.filter(([k, , n]) => n > 0 || k === 'run' || k === 'stop' || k === 'off');
+  let acc = 0;
+  const pct = total ? Math.round((run / total) * 100) : 0;
+  return <div class="nt-donut-wrap">
+    <div class="nt-donut" role="img" aria-label={`${run} of ${total} machines running`}>
+      <svg viewBox="0 0 120 120"><circle class="nt-dn-track" cx="60" cy="60" r="48" pathLength="100" />
+        {total > 0 && shown.filter(([, , n]) => n > 0).map(([k, , n], i) => { const len = (n / total) * 100; const off = acc; acc += len;
+          return <circle key={k} class={'nt-dn-seg ' + k} cx="60" cy="60" r="48" pathLength="100" style={{ '--len': Math.max(len - 1.2, 0.5), '--off': -off, '--i': i }} />; })}
+      </svg>
+      <div class="nt-dn-mid"><b>{run}<small>/{total}</small></b><span>{pct}% running</span></div>
+      {run > 0 && <i class="nt-dn-pulse" />}
+    </div>
+    <div class="nt-dn-legend">{shown.map(([k, l, n]) => <button type="button" key={k} onClick={() => onPick(k)}><Dot k={k} /><span>{l}</span><b>{n}</b></button>)}</div>
+  </div>;
 }
 function Sheet({ title, onClose, children }) {
   useEffect(() => { const k = e => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
