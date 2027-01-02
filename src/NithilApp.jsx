@@ -56,7 +56,10 @@ function Home({ fleet, go, openMachine }) {
   const stop = ms.filter(m => stateKey(m) === 'stop').length;
   const maint = ms.filter(m => stateKey(m) === 'maint').length;
   const off = ms.filter(m => stateKey(m) === 'off').length;
-  const bars = (fleet.performance?.day?.production || []).filter(v => typeof v === 'number');
+  const [period, setPeriod] = useState('day');
+  const pd = fleet.performance?.[period] || { labels: [], production: [] };
+  const bars = (pd.production || []).map(v => (typeof v === 'number' && Number.isFinite(v) ? v : 0));
+  const hasBars = (pd.production || []).some(v => typeof v === 'number' && Number.isFinite(v));
   const max = Math.max(1, ...bars);
   const [sheet, setSheet] = useState(false);
   const listed = sheet ? ms.filter(m => stateKey(m) === sheet) : [];
@@ -67,9 +70,12 @@ function Home({ fleet, go, openMachine }) {
       <StatusDonut parts={[['run', 'Running', run], ['stop', 'Stopped', stop], ['maint', 'Maintenance', maint], ['off', 'Offline', off]]} total={ms.length} run={run}
         onPick={setSheet} />
     </section>
-    <section class="nt-card"><div class="nt-card-top"><h2>Production today</h2><small>tonnes</small></div>
-      {bars.length ? <div class="nt-bars" role="img" aria-label="Production by period">{bars.map((v, i) => <i key={i} class={i === bars.length - 1 ? 'last' : ''} style={{ height: Math.max(8, (v / max) * 100) + '%' }} />)}</div>
-        : <p class="nt-muted">No measured production data yet.</p>}
+    <section class="nt-card"><div class="nt-card-top"><h2>{period === 'day' ? 'Production today' : 'Production this week'}</h2>
+      <div class="nt-seg" role="group" aria-label="Date range">{[['day', 'Today'], ['week', 'Week']].map(([k, l]) => <button type="button" key={k} class={period === k ? 'on' : ''} aria-pressed={period === k} onClick={() => setPeriod(k)}>{l}</button>)}</div></div>
+      {hasBars ? <div key={period}><div class="nt-bars" role="img" aria-label="Production by period">{bars.map((v, i) => <i key={i} class={i === bars.length - 1 ? 'last' : ''} style={{ height: Math.max(8, (v / max) * 100) + '%' }} />)}</div>
+        <div class="nt-bar-labels">{bars.map((_, i) => <span key={i}>{(bars.length <= 8 || i % 4 === 0 || i === bars.length - 1) ? (pd.labels?.[i] ?? '') : ''}</span>)}</div>
+        <small class="nt-muted">tonnes</small></div>
+        : <p class="nt-muted">No measured production data for this period.</p>}
     </section>
     <button type="button" class="nt-alert-card" onClick={() => go('alerts')}><Bell size={18} /><span>Alerts today</span><b>{fleet.alerts.length}</b><ChevronRight size={16} /></button>
     {sheet && <Sheet onClose={() => setSheet(false)} title={`${stateLabel[sheet]} machines (${listed.length})`}>

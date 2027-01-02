@@ -142,3 +142,8 @@ button { cursor:pointer; }
 .nt-dn-legend button span { flex:1; } .nt-dn-legend button b { font-weight:700; }
 .nt-dn-legend button:active { background:var(--nt-chip); transform:scale(.98); }
 @media (prefers-reduced-motion:reduce) { .nt-dn-seg,.nt-dn-mid,.nt-dn-pulse { animation:none; } .nt-dn-pulse { display:none; } }
+
+.nt-seg { display:inline-flex; background:var(--nt-soft); border:1.5px solid var(--nt-line); border-radius:999px; padding:2px; }
+.nt-seg button { border:0; background:none; color:var(--nt-muted); font-weight:600; font-size:13px; padding:5px 12px; border-radius:999px; transition:background-color .2s, color .2s; }
+.nt-seg button.on { background:var(--nt-y); color:#14120a; }
+.nt-bar-labels { display:flex; gap:8px; margin-top:6px; } .nt-bar-labels span { flex:1; text-align:center; font-size:10px; color:var(--nt-muted); white-space:nowrap; overflow:visible; }
