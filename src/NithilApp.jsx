@@ -59,22 +59,22 @@ function Home({ fleet, go, openMachine }) {
   const bars = (fleet.performance?.day?.production || []).filter(v => typeof v === 'number');
   const max = Math.max(1, ...bars);
   const [sheet, setSheet] = useState(false);
-  const running = ms.filter(m => stateKey(m) === 'run');
+  const listed = sheet ? ms.filter(m => stateKey(m) === sheet) : [];
   return <>
     <p class="nt-hello">{greeting()}</p><h1 class="nt-title">Dashboard</h1>
     <div class="nt-kpis"><div class="nt-card"><span>Total plants</span><b>{fleet.plants.length}</b></div><div class="nt-card"><span>Running machines</span><b>{run}</b></div></div>
     <section class="nt-card nt-list-card"><h2>Machine status</h2>
       <StatusDonut parts={[['run', 'Running', run], ['stop', 'Stopped', stop], ['maint', 'Maintenance', maint], ['off', 'Offline', off]]} total={ms.length} run={run}
-        onPick={k => (k === 'run' ? setSheet(true) : go('plants'))} />
+        onPick={setSheet} />
     </section>
     <section class="nt-card"><div class="nt-card-top"><h2>Production today</h2><small>tonnes</small></div>
       {bars.length ? <div class="nt-bars" role="img" aria-label="Production by period">{bars.map((v, i) => <i key={i} class={i === bars.length - 1 ? 'last' : ''} style={{ height: Math.max(8, (v / max) * 100) + '%' }} />)}</div>
         : <p class="nt-muted">No measured production data yet.</p>}
     </section>
     <button type="button" class="nt-alert-card" onClick={() => go('alerts')}><Bell size={18} /><span>Alerts today</span><b>{fleet.alerts.length}</b><ChevronRight size={16} /></button>
-    {sheet && <Sheet onClose={() => setSheet(false)} title={`Running machines (${running.length})`}>
-      {running.length ? running.map(m => <button type="button" class="nt-sheet-row" key={m.plantId + m.id} onClick={() => { setSheet(false); openMachine(m.plantId, m.id); }}><Dot k="run" /><span><b>{m.name}</b><small>{m.plantName}</small></span><ChevronRight size={16} /></button>)
-        : <p class="nt-muted">No machines are running right now.</p>}
+    {sheet && <Sheet onClose={() => setSheet(false)} title={`${stateLabel[sheet]} machines (${listed.length})`}>
+      {listed.length ? listed.map(m => <button type="button" class="nt-sheet-row" key={m.plantId + m.id} onClick={() => { setSheet(false); openMachine(m.plantId, m.id); }}><Dot k={sheet} /><span><b>{m.name}</b><small>{m.plantName}</small></span><ChevronRight size={16} /></button>)
+        : <p class="nt-muted">No {stateLabel[sheet].toLowerCase()} machines right now.</p>}
     </Sheet>}
   </>;
 }
@@ -406,7 +406,7 @@ export default function NithilApp({ account, onLogout }) {
       {!fleet.connected && !offline && error && <p class="nt-banner" role="status">{error}</p>}
       {body}
     </main>
-    <nav class={'nt-nav' + (!top && tab === 'home' ? ' light' : '')} aria-label="Main navigation">
+    <nav class="nt-nav" aria-label="Main navigation">
       {nav.map(n => n ? <button type="button" key={n[0]} class={!top && tab === n[0] ? 'on' : ''} aria-current={!top && tab === n[0] ? 'page' : undefined} onClick={() => goTab(n[0])}>{(() => { const I = n[2]; return <I size={20} />; })()}<span>{n[1]}</span></button>
         : <span class="nt-plus-slot" key="plus"><button type="button" class="nt-plus" aria-label="Create new" aria-expanded={create} onClick={() => setCreate(c => !c)}>{create ? <X size={26} /> : <Plus size={28} />}</button></span>)}
     </nav>
