@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { App as NativeApp } from '@capacitor/app';
 import { ArrowLeft, Bell, Factory, LayoutGrid, FileText, Settings as SettingsIcon, Plus, ChevronRight, X, Video, User, Moon, Download, LogOut, Clock3, ImagePlus, WifiOff, Filter, Sun, Smartphone, Check, Share2 } from 'lucide-preact';
 import { useLiveFleet, useMachineCamera, getMyProfile, updateMyProfile, createPlant, createMachine, fetchReport, emptyFleet } from './liveApi.js';
 import { defaultReportFilters, updateReportFilters, reportFilterOptions, makeAdminReportSnapshot, reportProductionLabel } from './adminReportFilters.js';
@@ -335,12 +336,27 @@ export default function NithilApp({ account, onLogout }) {
     apply(); if (theme !== 'system') return; const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', apply); return () => mq.removeEventListener('change', apply);
   }, [theme]);
   const top = stack[stack.length - 1];
+  const navState = useRef({});
+  navState.current = { top, tab, depth: stack.length };
   const push = (name, params = {}) => { setCreate(false); setStack(s => [...s, { name, ...params }]); };
   const pop = () => setStack(s => s.slice(0, -1));
   const goTab = t => { setCreate(false); setStack([]); setTab(t); };
   const go = name => { if (name === 'profile') { goTab('settings'); return; } if (name === 'camera') { push('camera', { plantId: top.plantId, machineId: top.machineId }); return; } if (name === 'history') { push('history', { plantId: top.plantId, machineId: top.machineId }); return; } push(name); };
   const openMachine = (plantId, machineId) => push('machine', { plantId, machineId });
   const openPlant = plantId => push('plant', { plantId });
+  // Android back button: close the open sheet, else go back one page, else return Home, else leave the app.
+  useEffect(() => {
+    let handle;
+    NativeApp.addListener('backButton', () => {
+      if (document.querySelector('.nt-scrim')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
+      const { depth, tab: t } = navState.current;
+      if (depth > 0) setStack(x => x.slice(0, -1));
+      else if (t !== 'home') setTab('home');
+      else NativeApp.exitApp();
+    }).then(h => { handle = h; }).catch(() => {});
+    return () => { handle?.remove(); };
+  }, []);
+  useEffect(() => { document.querySelector('.nt-main')?.scrollTo(0, 0); }, [tab, stack.length]);
   const unseen = fleet.alerts.filter(a => !seen[a.id]).length;
   const offline = !fleet.connected && fleet.plants.length === 0 && error;
   const alertsProp = unseen;

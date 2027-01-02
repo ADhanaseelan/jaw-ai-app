@@ -99,7 +99,7 @@ button { cursor:pointer; }
 
 /* ---------- Motion (matches the approved design) ---------- */
 @property --p { syntax:'<number>'; inherits:false; initial-value:0; }
-@keyframes nt-rise { from { opacity:0; transform:translateY(14px); } }
+@keyframes nt-rise { from { opacity:0; transform:translateY(8px); } }
 @keyframes nt-fade { from { opacity:0; } }
 @keyframes nt-grow { from { transform:scaleY(.05); } }
 @keyframes nt-seg { from { transform:scaleX(0); opacity:0; } }
@@ -107,8 +107,8 @@ button { cursor:pointer; }
 @keyframes nt-pulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
 @keyframes nt-glow { 0%,100% { box-shadow:0 12px 22px -8px rgba(255,219,92,.45); } 50% { box-shadow:0 12px 30px -4px rgba(255,219,92,.8); } }
 @keyframes nt-zoom { from { transform:scale(1); } to { transform:scale(1.08); } }
-.nt-main > * { animation:nt-rise .5s cubic-bezier(.2,.8,.2,1) both; }
-.nt-main > *:nth-child(2) { animation-delay:.06s; } .nt-main > *:nth-child(3) { animation-delay:.12s; } .nt-main > *:nth-child(4) { animation-delay:.18s; } .nt-main > *:nth-child(5) { animation-delay:.24s; } .nt-main > *:nth-child(6) { animation-delay:.3s; } .nt-main > *:nth-child(n+7) { animation-delay:.36s; }
+.nt-main > * { animation:nt-rise .28s cubic-bezier(.2,.8,.2,1) both; }
+.nt-main > *:nth-child(2) { animation-delay:.03s; } .nt-main > *:nth-child(3) { animation-delay:.06s; } .nt-main > *:nth-child(4) { animation-delay:.09s; } .nt-main > *:nth-child(5) { animation-delay:.12s; } .nt-main > *:nth-child(n+6) { animation-delay:.15s; }
 .nt-bars i { transform-origin:bottom; animation:nt-grow .7s cubic-bezier(.2,.8,.2,1) both; }
 .nt-bars i:nth-child(2) { animation-delay:.08s; } .nt-bars i:nth-child(3) { animation-delay:.16s; } .nt-bars i:nth-child(4) { animation-delay:.24s; } .nt-bars i:nth-child(5) { animation-delay:.32s; } .nt-bars i:nth-child(6) { animation-delay:.4s; } .nt-bars i:nth-child(n+7) { animation-delay:.48s; }
 .nt-strip i { transform-origin:left; animation:nt-seg .45s ease-out both; animation-delay:calc(var(--i,0) * 18ms + .15s); }
