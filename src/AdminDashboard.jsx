@@ -81,6 +81,7 @@ function PlantCards({openPlant,compact=false,items}) {
 function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilter,setMachineFilter,plantSearch,setPlantSearch,mapInfoOpen,setMapInfoOpen}) {
   const {plants,canManage}=useFleet();
   const [filtersOpen,setFiltersOpen]=useState(false);
+  const [statusChip,setStatusChip]=useState('all');
   const districts=[...new Set(plants.map(p=>p.district).filter(Boolean))].sort();
   const types=[...new Set(plants.flatMap(p=>p.machines.map(m=>m.type)))].sort();
   const filtered=filterAdminPlants(plants,{district:districtFilter,machineType:machineFilter,search:plantSearch});
@@ -88,7 +89,7 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
   const reset=()=>{setDistrictFilter('all');setMachineFilter('all');setPlantSearch('');};
   return <>
     <div class="dash-directory-top">
-      <div class="dash-directory-heading"><span>CLIENT DIRECTORY</span><h1>Client plants</h1></div>
+      <div class="dash-directory-heading"><h1>Plants</h1></div>
       <button type="button" class="dash-filter-toggle" aria-label="Toggle plant filters"
         aria-expanded={filtersOpen} aria-controls="plant-filter-controls" onClick={()=>{if(filtersOpen)setMapInfoOpen(false);setFiltersOpen(open=>!open);}}>
         <SlidersHorizontal size={17}/> Filters{activeCount>0&&<span class="dash-filter-count">{activeCount}</span>}
@@ -129,7 +130,10 @@ function PlantsDirectory({openPlant,districtFilter,setDistrictFilter,machineFilt
       {mapInfoOpen && <AdminPlantMap plants={filtered} allPlants={plants} openPlant={openPlant} canManage={canManage}/>}
     </section>}
     {!filtersOpen&&activeCount>0&&<div class="dash-filter-summary" role="status"><span>{filtered.length} of {plants.length} plants match</span><button type="button" onClick={reset}>Clear filters</button></div>}
-    <PlantCards openPlant={openPlant} compact items={filtered}/>
+    <div class="dash-status-chips" role="group" aria-label="Filter by status">
+      {[['all','All'],['running','Running'],['stopped','Stopped']].map(([k,l])=><button type="button" key={k} class={statusChip===k?'selected':''} aria-pressed={statusChip===k} onClick={()=>setStatusChip(k)}>{l}</button>)}
+    </div>
+    <PlantCards openPlant={openPlant} compact items={filtered.filter(pl=>{const st=plantStatus(pl);return statusChip==='all'||(statusChip==='running'?(st==='All running'||st==='Partially active'):(st==='Not running'));})}/>
   </>;
 }
 function Overview({openMachine}) {

@@ -172,3 +172,15 @@ html.nta[data-theme="dark"] .admin-root .admin-registry-machine { background: #1
 html.nta[data-theme] .admin-root .admin-topbar { padding-left: 20px !important; padding-right: 20px !important; }
 html.nta[data-theme] .admin-root .admin-topbar .admin-top-title { flex-direction: row !important; align-items: center !important; }
 html.nta[data-theme] .admin-root .admin-topbar .admin-header-logo { margin: 0 !important; object-position: left center !important; }
+
+/* status chips (design: All / Running / Stopped) */
+html.nta[data-theme] .admin-root .dash-status-chips { display: flex; gap: 8px; margin: 4px 0 12px; }
+html.nta[data-theme] .admin-root .dash-status-chips button { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--admin-border); background: transparent; color: var(--admin-text); font: 500 14px Inter, system-ui, sans-serif; }
+html.nta[data-theme] .admin-root .dash-status-chips button.selected { background: #ffdb5c; border-color: #ffdb5c; color: #14120a; font-weight: 700; }
+/* Plants section heading: the design has no extra "Client plants" sub-title */
+html.nta[data-theme] .admin-root .dash-section-plants > .dash-heading { display: none; }
+html.nta[data-theme] .admin-root .dash-section-plants { background: transparent !important; border: 0 !important; padding: 0 !important; }
+/* Plants page: plant list first (as in the design); admin registry tools sit below it. An open add-plant/machine form moves to the top. */
+html.nta[data-theme] .admin-root .admin-main:has(.admin-registry-panel) { display: flex; flex-direction: column; }
+html.nta[data-theme] .admin-root .admin-registry-panel { order: 5; margin-top: 16px; }
+html.nta[data-theme] .admin-root .admin-registry-panel:has(.admin-user-form) { order: -1; margin: 0 0 16px; }
