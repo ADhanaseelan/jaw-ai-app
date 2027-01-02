@@ -1,9 +1,9 @@
 // Archived standalone admin entry; intentionally not imported by the User App.
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { User, Lock, Eye, EyeOff } from 'lucide-preact';
 import AdminPortal from './AdminPortal.jsx';
-import { API_URL,signIn,signOut,clearSession,setExpiredHandler } from './liveApi.js';
+import { API_URL,signIn,signOut,clearSession,setExpiredHandler,restoreAdminSession,checkAdminSession } from './liveApi.js';
 import './style.css';
 import './responsive.css';
 import './color-theme.css';
@@ -35,8 +35,34 @@ function Login({onLogin}){
 }
 function App(){
   const [account,setAccount]=useState(null);
-  setExpiredHandler(()=>{clearSession();setAccount(null);});
+  const [restoring,setRestoring]=useState(Boolean(API_URL));
+  const [restoreError,setRestoreError]=useState('');
+  setExpiredHandler(()=>{clearSession();setAccount(null);setRestoreError('Your 10-hour Admin session ended. Sign in again.');});
+  useEffect(()=>{
+    let mounted=true;
+    if(!API_URL)return undefined;
+    restoreAdminSession().then(saved=>{if(mounted)setAccount(saved);})
+      .catch(e=>{if(mounted)setRestoreError(e.message);})
+      .finally(()=>{if(mounted)setRestoring(false);});
+    return()=>{mounted=false;};
+  },[]);
+  useEffect(()=>{
+    if(!account)return undefined;
+    const check=()=>{checkAdminSession();};
+    window.addEventListener('focus',check);
+    document.addEventListener('visibilitychange',check);
+    let cancelled=false,listener=null;
+    import('@capacitor/app').then(({App})=>App.addListener('appStateChange',({isActive})=>{
+      if(isActive)check();
+    })).then(result=>{if(cancelled)result.remove();else listener=result;}).catch(()=>{});
+    return()=>{cancelled=true;listener?.remove();window.removeEventListener('focus',check);
+      document.removeEventListener('visibilitychange',check);};
+  },[account]);
   const logout=()=>{const pending=signOut();setAccount(null);pending.catch(()=>{});};
-  return account?<AdminPortal key={account.username} account={account} onLogout={logout}/>:<Login onLogin={setAccount}/>;
+  if(restoring)return <div class="shell login" role="status"><p>Validating Admin session…</p></div>;
+  return account?<AdminPortal key={account.username} account={account} onLogout={logout}/>:<>
+    {restoreError&&<div class="shell login"><p class="bad" role="alert">{restoreError}</p></div>}
+    <Login onLogin={value=>{setRestoreError('');setAccount(value);}}/>
+  </>;
 }
 render(<App/>,document.getElementById('app'));
