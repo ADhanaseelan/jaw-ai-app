@@ -27,12 +27,12 @@ function RunStrip({ machine }) {
   // The server reports daily runtime/downtime totals, not an hourly log, so the bar shows today's share.
   const up = hms(machine.runtime), down = hms(machine.downtime);
   const cells = 24;
-  if (up == null && down == null) return <div class="nt-strip" aria-label="No runtime data yet">{Array.from({ length: cells }, (_, i) => <i key={i} class="off" />)}</div>;
+  if (up == null && down == null) return <div class="nt-strip" aria-label="No runtime data yet">{Array.from({ length: cells }, (_, i) => <i key={i} class="off" style={{ '--i': i }} />)}</div>;
   const total = (up || 0) + (down || 0) || 1;
   const on = Math.round(((up || 0) / total) * cells);
   const bad = Math.min(cells - on, Math.round(((down || 0) / total) * cells));
   return <div class="nt-strip" role="img" aria-label={`Runtime ${machine.runtime || '—'}, downtime ${machine.downtime || '—'} today`}>
-    {Array.from({ length: cells }, (_, i) => <i key={i} class={i < on ? 'ok' : i < on + bad ? 'bad' : 'off'} />)}
+    {Array.from({ length: cells }, (_, i) => <i key={i} class={i < on ? 'ok' : i < on + bad ? 'bad' : 'off'} style={{ '--i': i }} />)}
   </div>;
 }
 const Dot = ({ k }) => <i class={'nt-dot ' + k} />;
