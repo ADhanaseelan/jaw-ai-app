@@ -11,7 +11,7 @@ import './admin.css';
 
 try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light';}catch{}
 
-function Login({onLogin}){
+function Login({onLogin,initialError=''}){
   const [username,setUsername]=useState('');
   const [password,setPassword]=useState('');
   const [show,setShow]=useState(false);
@@ -29,7 +29,7 @@ function Login({onLogin}){
     <div class="field"><User size={18}/><input aria-label="Username" autoComplete="username" autoCapitalize="none" placeholder="Username" required value={username} onInput={e=>setUsername(e.currentTarget.value)}/></div>
     <div class="field"><Lock size={18}/><input aria-label="Password" type={show?'text':'password'} autoComplete="current-password" required placeholder="Password" value={password} onInput={e=>setPassword(e.currentTarget.value)}/><button type="button" class="eye" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(v=>!v)}>{show?<Eye size={18}/>:<EyeOff size={18}/>}</button></div>
     {!API_URL&&<p class="bad" role="alert">API server not configured. Set VITE_API_URL and rebuild.</p>}
-    {error&&<p class="bad" role="alert">{error}</p>}
+    {(error||initialError)&&<p class="bad" role="alert">{error||initialError}</p>}
     <button class="signin" disabled={busy||!API_URL}>{busy?'Signing in…':'Sign In'}</button>
   </form></div>;
 }
@@ -60,9 +60,7 @@ function App(){
   },[account]);
   const logout=()=>{const pending=signOut();setAccount(null);pending.catch(()=>{});};
   if(restoring)return <div class="shell login" role="status"><p>Validating Admin session…</p></div>;
-  return account?<AdminPortal key={account.username} account={account} onLogout={logout}/>:<>
-    {restoreError&&<div class="shell login"><p class="bad" role="alert">{restoreError}</p></div>}
-    <Login onLogin={value=>{setRestoreError('');setAccount(value);}}/>
-  </>;
+  return account?<AdminPortal key={account.username} account={account} onLogout={logout}/>:
+    <Login initialError={restoreError} onLogin={value=>{setRestoreError('');setAccount(value);}}/>;
 }
 render(<App/>,document.getElementById('app'));
