@@ -55,21 +55,23 @@ def register_cloud_image_routes(app, store, object_store, current, admin):
         if kind == "plant":
             if not SAFE_ID.fullmatch(identifier):
                 raise HTTPException(404, "Plant not found")
-            if not store._get_plant_item(identifier):
+            plant = store._get_plant_item(identifier)
+            if not plant:
                 raise HTTPException(404, "Plant not found")
             if user.get("role") != "admin" and user.get("plant_id") != identifier:
                 raise HTTPException(403, "Plant access denied")
-            return "PLANT#" + identifier, "current"
+            return "PLANT#" + identifier, str(plant.get("created_at", 0))
         if kind == "machine":
             pair = identifier.split("~")
             if len(pair) != 2 or not all(SAFE_ID.fullmatch(p) for p in pair):
                 raise HTTPException(404, "Machine not found")
             pid, mid = pair
-            if not store._get_machine_item(pid, mid):
+            machine = store._get_machine_item(pid, mid)
+            if not machine:
                 raise HTTPException(404, "Machine not found")
             if user.get("role") != "admin" and user.get("plant_id") != pid:
                 raise HTTPException(403, "Machine access denied")
-            return "MACHINE#" + pid + "#" + mid, "current"
+            return "MACHINE#" + pid + "#" + mid, str(machine.get("created_at", 0))
         raise HTTPException(404, "Image not found")
 
     def meta(kind, identifier, user):
