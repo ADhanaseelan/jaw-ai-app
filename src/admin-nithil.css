@@ -1,0 +1,102 @@
+/*
+ * Nithil UI for the Admin app: new colours, type, shapes, navigation and login.
+ * Loaded last and only by AdminPortalEntry.jsx. Data, API and session code are untouched.
+ * Rules are prefixed html.nta so they win over admin.css / admin-dashboard.css without editing them.
+ */
+html.nta[data-theme] .admin-root {
+  --admin-bg: #eef0f5; --admin-panel: #ffffff; --admin-text: #14120a; --admin-muted: #596070; --admin-border: #e2e5ec;
+  --admin-accent: #ffdb5c; --admin-dark: #121210;
+  --chip: #fff3c4; --hero: #121210; --ok: #0f7a50; --bad: #c62f34; --warn: #8a5a00;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --hazard: repeating-linear-gradient(-45deg, #ffdb5c 0 8px, #14120a 8px 16px);
+  font-family: Inter, system-ui, sans-serif;
+}
+html.nta[data-theme="dark"] .admin-root {
+  --admin-bg: #0a0a0b; --admin-panel: #161618; --admin-text: #f5f5f0; --admin-muted: #a9adb8; --admin-border: #2b2b2f;
+  --chip: #24221a; --hero: #1d1c17; --ok: #3dd68c; --bad: #ff7a7e; --warn: #f5b912;
+}
+html.nta[data-theme] body { background: #eef0f5; }
+html.nta[data-theme="dark"] body { background: #0a0a0b; }
+html.nta[data-theme] .admin-root :is(h1, h2, h3, .dash-heading h2, .admin-section-heading h2, .admin-stat strong, .dash-metric strong, .admin-panel-heading h3) { font-family: var(--display); letter-spacing: -.01em; }
+html.nta[data-theme] .admin-root :focus-visible { outline: 3px solid #f5b912; outline-offset: 2px; }
+
+/* ---- shapes: big rounded cards ---- */
+html.nta[data-theme] .admin-root :is(.admin-panel, .admin-stat, .admin-plant-card, .dash-section, .dash-metric, .dash-plant-tile, .dash-home-intro, .dash-kpi, .admin-empty) { border-radius: 26px; box-shadow: none; }
+html.nta[data-theme] .admin-root :is(.admin-panel, .admin-stat, .admin-plant-card, .dash-section, .dash-metric, .dash-plant-tile) { border-color: var(--admin-border); }
+html.nta[data-theme] .admin-root .admin-main { background: var(--admin-bg) !important; }
+
+/* ---- top bar: logo left, round identity buttons, no divider ---- */
+html.nta[data-theme] .admin-root .admin-topbar { background: transparent !important; border: 0 !important; box-shadow: none; }
+html.nta[data-theme="dark"] .admin-root .admin-topbar { background: transparent !important; }
+html.nta[data-theme] .admin-root .admin-header-logo { max-height: 36px; }
+html.nta[data-theme] .admin-root .admin-identity { color: var(--admin-text); }
+html.nta[data-theme] .admin-root .admin-header-action { width: 44px; height: 44px; border-radius: 50%; background: #ffdb5c !important; color: #14120a !important; border: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+html.nta[data-theme] .admin-root .admin-online-indicator { background: rgba(31, 169, 113, .16); color: var(--ok); }
+
+/* ---- buttons ---- */
+html.nta[data-theme] .admin-root .admin-action, html.nta[data-theme] .admin-root .admin-primary { background: #ffdb5c !important; color: #14120a !important; border: 0 !important; border-radius: 26px; font-weight: 700; letter-spacing: .04em; min-height: 48px; }
+html.nta[data-theme] .admin-root .admin-outline { border-radius: 24px; border: 1px solid var(--admin-border) !important; background: transparent !important; color: var(--admin-text) !important; min-height: 44px; }
+html.nta[data-theme] .admin-root .admin-small-btn { border-radius: 16px; }
+html.nta[data-theme] .admin-root :is(.admin-user-form input, .admin-user-form select) { border: 0; background: var(--chip); border-radius: 14px; height: 48px; color: var(--admin-text); }
+html.nta[data-theme] .admin-root .admin-user-form { background: transparent; padding: 0; }
+
+/* ---- dashboard hero gets the crusher hazard stripe ---- */
+html.nta[data-theme] .admin-root .dash-home-intro { position: relative; overflow: hidden; background: var(--hero) !important; color: #fff; border: 1px solid #2b2b2f; }
+html.nta[data-theme] .admin-root .dash-home-intro::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--hazard); }
+html.nta[data-theme] .admin-root .dash-home-intro :is(h1, h2, h3, p, span, small, strong) { color: inherit; }
+html.nta[data-theme] .admin-root .dash-state-pill.running { color: var(--ok); }
+html.nta[data-theme] .admin-root .dash-state-pill.stopped { color: var(--bad); }
+
+/* ---- mobile bottom navigation: black pill, yellow active, rounded-square plus ---- */
+@media (max-width: 899px) {
+  html.nta[data-theme] .admin-root .admin-mobile-dock .admin-floating-nav { background: #121210 !important; border: 1px solid #2b2b2f; border-radius: 33px !important; box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .6); }
+  html.nta[data-theme] .admin-root .admin-floating-nav .admin-nav-indicator { background: #ffdb5c; border-radius: 22px; }
+  html.nta[data-theme] .admin-root .admin-floating-nav button:not(.admin-fab) { color: #c9cbd3 !important; border-radius: 22px; }
+  html.nta[data-theme] .admin-root .admin-floating-nav button:not(.admin-fab).selected { color: #14120a !important; font-weight: 700 !important; }
+  html.nta[data-theme] .admin-root .admin-floating-nav .admin-fab { background: #ffdb5c !important; color: #14120a !important; border-radius: 20px; border: 5px solid var(--admin-bg) !important; box-shadow: 0 12px 22px -8px rgba(255, 219, 92, .55); }
+  html.nta[data-theme] .admin-root .admin-quick-actions { background: var(--admin-panel); border: 1px solid var(--admin-border); border-radius: 28px; box-shadow: 0 20px 40px -10px rgba(0, 0, 0, .5); }
+  html.nta[data-theme] .admin-root .admin-quick-actions button { color: var(--admin-text); }
+}
+
+/* ---- desktop sidebar ---- */
+html.nta[data-theme] .admin-root .admin-sidebar { background: #121210 !important; color: #f5f5f0; border-right: 1px solid #2b2b2f; }
+html.nta[data-theme] .admin-root .admin-menu button { border-radius: 22px; color: #c9cbd3; }
+html.nta[data-theme] .admin-root .admin-menu button.selected { background: #ffdb5c; color: #14120a; font-weight: 700; }
+
+/* ---- login: photo on top, form sheet below ---- */
+html.nta[data-theme] .nta-login { position: relative; display: flex; flex-direction: column; overflow: auto; background: #eef0f5; height: 100dvh; }
+html.nta[data-theme="dark"] .nta-login { background: #0a0a0b; }
+html.nta[data-theme] .nta-login .login-photo { position: absolute; left: 0; right: 0; top: 0; height: 400px; background: #1d1c17; overflow: hidden; }
+html.nta[data-theme] .nta-login .login-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.nta[data-theme] .nta-login .login-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 11, .15), rgba(10, 10, 11, .78)); }
+html.nta[data-theme] .nta-login .hazard { position: absolute; left: 0; right: 0; top: 0; height: 8px; z-index: 1; background: repeating-linear-gradient(-45deg, #ffdb5c 0 8px, #14120a 8px 16px); }
+html.nta[data-theme] .nta-login .login-brand { position: relative; z-index: 1; align-self: flex-start; margin: calc(44px + env(safe-area-inset-top, 0px)) 0 0 24px; background: #fff; border-radius: 16px; padding: 9px 14px; }
+html.nta[data-theme] .nta-login .login-brand img { height: 34px; width: auto; display: block; }
+html.nta[data-theme] .nta-login .login-welcome { position: relative; z-index: 1; margin: 150px 24px 0; color: #fff; }
+html.nta[data-theme] .nta-login .login-welcome h2 { color: #fff; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 34px; line-height: 1.05; margin: 0; }
+html.nta[data-theme] .nta-login .login-welcome p { margin: 6px 0 0; font-size: 14px; color: #f0f0ea; }
+html.nta[data-theme] .nta-login form { position: relative; z-index: 1; width: auto; max-width: none; margin: 28px 0 0; flex: 1 0 auto; justify-content: flex-start; gap: 8px; min-height: 0; background: var(--card, #fff); background: #fff; border-radius: 32px 32px 0 0; padding: 26px 24px calc(28px + env(safe-area-inset-bottom, 0px)); }
+html.nta[data-theme="dark"] .nta-login form { background: #161618; color: #f5f5f0; }
+@media (min-width: 560px) { html.nta[data-theme] .nta-login form { max-width: 520px; margin-left: auto; margin-right: auto; border-radius: 32px; margin-bottom: 24px; } }
+html.nta[data-theme] .nta-login form > h1, html.nta[data-theme] .nta-login .lead, html.nta[data-theme] .nta-login .login-logo { display: none; }
+html.nta[data-theme] .nta-login .field-label { font-size: 13px; font-weight: 600; margin-top: 6px; color: inherit; }
+html.nta[data-theme] .nta-login .field { background: #fff3c4; border-radius: 14px; color: #596070; }
+html.nta[data-theme="dark"] .nta-login .field { background: #24221a; color: #a9adb8; }
+html.nta[data-theme] .nta-login .field input { color: #14120a; }
+html.nta[data-theme="dark"] .nta-login .field input { color: #f5f5f0; }
+html.nta[data-theme] .nta-login .signin { background: #ffdb5c; color: #14120a; border: 0; border-radius: 27px; min-height: 52px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 14px; }
+html.nta[data-theme] .nta-login .bad { color: #c62f34; }
+html.nta[data-theme="dark"] .nta-login .bad { color: #ff7a7e; }
+@media (prefers-reduced-motion: reduce) { html.nta * { animation: none !important; transition: none !important; } }
+
+/* ---- overrides for rules in admin.css that use !important ---- */
+html.nta[data-theme] .admin-root .admin-profile-button { width: 44px; height: 44px; border-radius: 50%; background: #ffdb5c !important; color: #14120a !important; border: 0 !important; padding: 0; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+html.nta[data-theme] .admin-root .admin-profile-edit-badge { background: #14120a !important; color: #ffdb5c !important; border-color: #ffdb5c !important; }
+@media (max-width: 899px) {
+  html.nta[data-theme] .admin-root .admin-mobile-dock .admin-floating-nav { background: #121210 !important; border-color: #2b2b2f !important; }
+  html.nta[data-theme] .admin-root .admin-floating-nav .admin-nav-indicator { background: #ffdb5c !important; }
+  html.nta[data-theme] .admin-root .admin-floating-nav button:not(.admin-fab) { color: #c9cbd3 !important; }
+  html.nta[data-theme] .admin-root .admin-floating-nav button:not(.admin-fab).selected { color: #14120a !important; }
+  html.nta[data-theme] .admin-root .admin-floating-nav .admin-fab { border-color: #121210 !important; border-radius: 20px !important; background: #ffdb5c !important; }
+}
+html.nta[data-theme] .admin-root .admin-floating-nav { color-scheme: dark; }
