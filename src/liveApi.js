@@ -80,6 +80,7 @@ async function request(path,{method='GET',body,signal}={}){
 }
 export async function signIn(username,password){
   clearSession();
+  await (await storage()).clear();
   const result=await request('/api/auth/login',{method:'POST',body:{username,password,remember:false}});
   if(!result.token||!['admin','operator'].includes(result.role))throw Error('Unexpected login response');
   const account={username:result.user,role:result.role,plant_id:result.plant_id};
