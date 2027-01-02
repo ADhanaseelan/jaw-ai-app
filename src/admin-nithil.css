@@ -100,3 +100,75 @@ html.nta[data-theme] .admin-root .admin-profile-edit-badge { background: #14120a
   html.nta[data-theme] .admin-root .admin-floating-nav .admin-fab { border-color: #121210 !important; border-radius: 20px !important; background: #ffdb5c !important; }
 }
 html.nta[data-theme] .admin-root .admin-floating-nav { color-scheme: dark; }
+
+/* =========== pass 2: inner pages =========== */
+/* top bar: logo left, avatar right */
+html.nta[data-theme] .admin-root .admin-topbar { justify-content: space-between; padding-left: 20px; padding-right: 20px; }
+html.nta[data-theme] .admin-root .admin-top-title { margin: 0; justify-content: flex-start; flex: 1; text-align: left; }
+html.nta[data-theme] .admin-root .admin-header-logo { height: 32px; width: auto; max-height: 32px; }
+html.nta[data-theme] .admin-root .admin-identity-name { display: none; }
+@media (min-width: 900px) { html.nta[data-theme] .admin-root .admin-identity-name { display: inline; } }
+
+/* page titles */
+html.nta[data-theme] .admin-root .dash-directory-heading { display: flex; flex-direction: column; gap: 2px; }
+html.nta[data-theme] .admin-root .dash-directory-heading span { color: var(--admin-muted); letter-spacing: .12em; font-size: 11px; font-weight: 700; }
+html.nta[data-theme] .admin-root .dash-directory-heading h1, html.nta[data-theme] .admin-root .dash-page-title h1 { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: var(--admin-text); }
+
+/* plant list: one card per row, left status stripe, small logo */
+html.nta[data-theme] .admin-root .dash-plant-grid, html.nta[data-theme] .admin-root .dash-v3 .dash-plant-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+html.nta[data-theme] .admin-root .dash-plant-tile { position: relative; flex-direction: row !important; align-items: center; border-radius: 26px !important; background: var(--admin-panel) !important; border: 1px solid var(--admin-border) !important; box-shadow: none !important; padding: 0 !important; min-height: 104px; }
+html.nta[data-theme] .admin-root .dash-plant-tile::before { content: ''; align-self: stretch; width: 8px; flex: none; background: #8b90a0; }
+html.nta[data-theme] .admin-root .dash-plant-tile:has(.dash-plant-state.running)::before { background: var(--ok); }
+html.nta[data-theme] .admin-root .dash-plant-tile:has(.dash-plant-state.partial)::before { background: #f5b912; }
+html.nta[data-theme] .admin-root .dash-plant-tile:has(.dash-plant-state.stopped)::before { background: var(--bad); }
+html.nta[data-theme] .admin-root .dash-plant-tile>.dash-site-art { width: 72px !important; height: 72px !important; min-height: 0 !important; flex: none; margin: 14px 0 14px 14px; border-radius: 18px; overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; }
+html.nta[data-theme] .admin-root .dash-plant-image { width: 100% !important; height: 100% !important; object-fit: contain !important; padding: 4px; transform: none !important; }
+html.nta[data-theme] .admin-root .dash-plant-content { padding: 14px !important; gap: 4px !important; flex: 1; min-width: 0; }
+html.nta[data-theme] .admin-root .dash-plant-content h3 { font-family: var(--display); font-size: 17px !important; font-weight: 700; color: var(--admin-text); }
+html.nta[data-theme] .admin-root .dash-client-label { font-size: 12px; color: var(--admin-muted); }
+html.nta[data-theme] .admin-root .dash-client-location { font-size: 13px !important; color: var(--admin-muted) !important; }
+html.nta[data-theme] .admin-root .dash-client-metrics span { background: var(--chip) !important; border: 0 !important; border-radius: 12px; color: var(--admin-text); }
+html.nta[data-theme] .admin-root .dash-count { background: var(--chip) !important; color: var(--admin-text) !important; border-radius: 14px; }
+html.nta[data-theme] .admin-root .dash-client-footer { border-top: 0 !important; padding-top: 0 !important; }
+html.nta[data-theme] .admin-root .dash-plant-state { border-radius: 14px !important; }
+html.nta[data-theme] .admin-root .dash-plant-state.running { background: rgba(31, 169, 113, .16) !important; color: var(--ok) !important; }
+html.nta[data-theme] .admin-root .dash-plant-state.partial { background: rgba(245, 185, 18, .18) !important; color: var(--warn) !important; }
+html.nta[data-theme] .admin-root .dash-plant-state.stopped { background: rgba(229, 72, 77, .14) !important; color: var(--bad) !important; }
+
+/* machine rows / state pills / chips / segmented controls */
+html.nta[data-theme] .admin-root .dash-machine-entry, html.nta[data-theme] .admin-root .admin-registry-machine, html.nta[data-theme] .admin-root .admin-registry-row { border-radius: 20px !important; }
+html.nta[data-theme] .admin-root .admin-registry-machine { background: var(--chip) !important; border: 0 !important; }
+html.nta[data-theme] .admin-root .dash-state-pill { border-radius: 14px; font-weight: 700; }
+html.nta[data-theme] .admin-root .dash-state-pill.running { background: rgba(31, 169, 113, .16) !important; color: var(--ok) !important; }
+html.nta[data-theme] .admin-root .dash-state-pill.stopped { background: rgba(229, 72, 77, .14) !important; color: var(--bad) !important; }
+html.nta[data-theme] .admin-root .dash-graph-selector button, html.nta[data-theme] .admin-root .dash-filter-toggle, html.nta[data-theme] .admin-root .dash-back { border-radius: 22px !important; }
+html.nta[data-theme] .admin-root .dash-graph-selector button.selected, html.nta[data-theme] .admin-root .dash-graph-selector button[aria-pressed="true"] { background: #ffdb5c !important; color: #14120a !important; border-color: #ffdb5c !important; font-weight: 700; }
+html.nta[data-theme] .admin-root .dash-back { background: var(--admin-panel) !important; border: 1px solid var(--admin-border) !important; color: var(--admin-text) !important; min-height: 44px; }
+html.nta[data-theme] .admin-root .dash-plant-detail-hero { border-radius: 26px !important; overflow: hidden; }
+html.nta[data-theme] .admin-root .dash-machine-feature-card, html.nta[data-theme] .admin-root .dash-machine-booking, html.nta[data-theme] .admin-root .dash-machine-camera-preview { border-radius: 26px !important; }
+html.nta[data-theme] .admin-root .dash-plant-search, html.nta[data-theme] .admin-root .dash-plant-filter-fields :is(input, select) { border-radius: 22px !important; background: var(--chip) !important; border: 0 !important; color: var(--admin-text) !important; }
+
+/* Reports / Settings / forms */
+html.nta[data-theme] .admin-root :is(.admin-reports, .admin-settings, .admin-section-heading) h1 { font-family: var(--display); font-size: 28px; letter-spacing: -.01em; }
+html.nta[data-theme] .admin-root .admin-eyebrow, html.nta[data-theme] .admin-root .admin-kicker { color: var(--admin-muted) !important; letter-spacing: .12em; }
+html.nta[data-theme] .admin-root select, html.nta[data-theme] .admin-root input:not([type=checkbox]):not([type=radio]) { border-radius: 16px; }
+html.nta[data-theme] .admin-root .admin-theme-option, html.nta[data-theme] .admin-root .theme-option, html.nta[data-theme] .admin-root [class*="appearance"] button { border-radius: 22px !important; }
+html.nta[data-theme] .admin-root .admin-theme-option.selected, html.nta[data-theme] .admin-root .theme-option.selected, html.nta[data-theme] .admin-root [class*="appearance"] button.selected, html.nta[data-theme] .admin-root [class*="appearance"] button[aria-pressed="true"] { background: #ffdb5c !important; border-color: #ffdb5c !important; color: #14120a !important; font-weight: 700; }
+
+/* profile / dialogs / quick create */
+html.nta[data-theme] .admin-root .admin-profile-dialog, html.nta[data-theme] .admin-root .admin-profile-panel, html.nta[data-theme] .admin-root [role="dialog"] { border-radius: 28px !important; background: var(--admin-panel) !important; border: 1px solid var(--admin-border) !important; color: var(--admin-text); }
+html.nta[data-theme] .admin-root .admin-quick-heading { color: var(--admin-muted); letter-spacing: .12em; font-weight: 700; }
+html.nta[data-theme] .admin-root .admin-quick-actions button { border-radius: 18px; min-height: 48px; }
+html.nta[data-theme] .admin-root .admin-quick-actions button svg { color: #14120a; background: #ffdb5c; padding: 6px; width: 32px; height: 32px; border-radius: 12px; box-sizing: border-box; }
+html.nta[data-theme] .admin-root .admin-error { color: var(--bad) !important; } 
+html.nta[data-theme] .admin-root .admin-success { color: var(--ok) !important; }
+
+/* pass 3 tweaks */
+html.nta[data-theme] .admin-root .admin-topbar { display: flex !important; justify-content: space-between !important; }
+html.nta[data-theme] .admin-root .admin-topbar .admin-top-title { position: static !important; transform: none !important; margin: 0 !important; flex: 1 !important; justify-content: flex-start !important; text-align: left !important; }
+html.nta[data-theme] .admin-root .admin-topbar .admin-identity { margin-left: auto; }
+html.nta[data-theme] .admin-root .admin-registry-machine { background: #eef0f5 !important; }
+html.nta[data-theme="dark"] .admin-root .admin-registry-machine { background: #1d1c17 !important; }
+html.nta[data-theme] .admin-root .admin-topbar { padding-left: 20px !important; padding-right: 20px !important; }
+html.nta[data-theme] .admin-root .admin-topbar .admin-top-title { flex-direction: row !important; align-items: center !important; }
+html.nta[data-theme] .admin-root .admin-topbar .admin-header-logo { margin: 0 !important; object-position: left center !important; }
