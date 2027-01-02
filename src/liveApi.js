@@ -1,5 +1,6 @@
 // Production client: no demo fallback. Access token is memory-only.
 import {useEffect,useState} from 'preact/hooks';
+import {ADMIN_SESSION_MS,validAdminSession,adminSessionRecord,adminSessionStorage} from './adminSession.js';
 
 function configuredUrl(){
   const raw=(import.meta.env.VITE_API_URL||'').trim();
@@ -11,15 +12,61 @@ function configuredUrl(){
   }catch{return '';}
 }
 export const API_URL=configuredUrl();
-let token=null,expire=()=>{};
+let token=null,expire=()=>{},expiresAt=0,expiryTimer=null;
+let persistence=null;
+const storage=async()=>persistence||(persistence=await adminSessionStorage());
+const forget=()=>{
+  token=null;expiresAt=0;clearTimeout(expiryTimer);
+  void storage().then(store=>store.clear()).catch(()=>{});
+};
 export const setExpiredHandler=fn=>{expire=fn;};
-export const clearSession=()=>{token=null;};
+export const clearSession=forget;
+const expireNow=()=>{if(!token)return;forget();expire();};
+export function checkAdminSession(){
+  if(token&&Date.now()>=expiresAt)expireNow();
+  return !!token;
+}
+const activate=record=>{
+  if(!validAdminSession(record,API_URL))throw Error('Admin session expired. Sign in again.');
+  token=record.token;expiresAt=record.expiresAt;
+  clearTimeout(expiryTimer);
+  expiryTimer=setTimeout(expireNow,Math.max(0,expiresAt-Date.now()));
+  expiryTimer?.unref?.();
+};
+export async function restoreAdminSession(){
+  const store=await storage();
+  let record;
+  try{record=JSON.parse(await store.read()||'null');}catch{await store.clear().catch(()=>{});return null;}
+  if(!record)return null;
+  if(!validAdminSession(record,API_URL)){await store.clear().catch(()=>{});return null;}
+  // Revalidate with backend before displaying protected Admin screens.
+  let result;
+  try{
+    const response=await fetch(API_URL+'/api/auth/session',{
+      headers:{Authorization:'Bearer '+record.token,Accept:'application/json'},
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)
+    });
+    if(response.status===401||response.status===403){await store.clear().catch(()=>{});return null;}
+    if(!response.ok)throw Error('Unable to validate saved Admin session ('+response.status+').');
+    result=await response.json();
+  }catch(e){throw Error('Cannot verify saved Admin session. Check the network.');}
+  const username=result.username||result.user;
+  if(username!==record.username||result.role!==record.role){
+    await store.clear().catch(()=>{});
+    return null;
+  }
+  // Never extend the absolute ten-hour boundary on restore.
+  if(!validAdminSession(record,API_URL)){await store.clear().catch(()=>{});return null;}
+  activate(record);
+  return {username:record.username,role:record.role,plant_id:record.plant_id};
+}
 export const emptyFleet=()=>({plants:[],alerts:[],performance:{day:{labels:[],production:[],runtime:[]},week:{labels:[],production:[],runtime:[]}},connected:false,today:null});
 const wsUrl=path=>API_URL.replace(/^http/,'ws')+path;
 const pairPath=(plant,machine)=>encodeURIComponent(plant)+'/'+encodeURIComponent(machine);
 
 async function request(path,{method='GET',body,signal}={}){
   if(!API_URL)throw Error('API server not configured. Set VITE_API_URL to the HTTPS server and rebuild.');
+  if(token&&!checkAdminSession())throw Error('Admin session expired. Sign in again.');
   const sessionToken=token;
   const headers={Accept:'application/json',...(sessionToken?{Authorization:'Bearer '+sessionToken}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})};
   const timeout=AbortSignal.timeout(10000);
@@ -35,8 +82,17 @@ export async function signIn(username,password){
   clearSession();
   const result=await request('/api/auth/login',{method:'POST',body:{username,password,remember:false}});
   if(!result.token||!['admin','operator'].includes(result.role))throw Error('Unexpected login response');
-  token=result.token;
-  return {username:result.user,role:result.role,plant_id:result.plant_id};
+  const account={username:result.user,role:result.role,plant_id:result.plant_id};
+  const record=adminSessionRecord(API_URL,result.token,account);
+  try{await (await storage()).write(JSON.stringify(record));}
+  catch{
+    // Do not leave a long-lived server token on a device that cannot store securely.
+    await fetch(API_URL+'/api/auth/logout',{method:'POST',
+      headers:{Authorization:'Bearer '+result.token},signal:AbortSignal.timeout(5000)}).catch(()=>{});
+    throw Error('Secure Admin session storage unavailable. Please sign in again.');
+  }
+  activate(record);
+  return account;
 }
 export async function signOut(){
   const oldToken=token;clearSession();
@@ -64,7 +120,7 @@ export const fetchReport=(start,end,signal)=>request('/api/reports?'+new URLSear
 // Export requests use the same authenticated Admin/Operator session.
 // HTTP errors are surfaced; PDF bytes are never placed in localStorage.
 export async function exportRequest(path,{method='GET',body,binary=false}={}) {
-  if (!API_URL || !token) throw Error('Sign in to use export requests.');
+  if (!API_URL || !checkAdminSession()) throw Error('Sign in to use export requests.');
   const sessionToken=token;
   let response;
   try {
@@ -124,7 +180,7 @@ export function useLiveFleet(){
       if(!stopped&&!document.hidden)pollTimer=setTimeout(poll,5000);
     };
     async function poll(){
-      if(stopped||document.hidden||!token)return;
+      if(stopped||document.hidden||!checkAdminSession())return;
       if(pollAbort)return; // One in-flight REST request only.
       const session=token,controller=new AbortController();
       const generation=++fetchSeq;
@@ -153,7 +209,7 @@ export function useLiveFleet(){
       retryTimer=setTimeout(connect,Math.min(1000*2**retry++,15000));
     };
     function connect(){
-      if(stopped||document.hidden||!token)return;
+      if(stopped||document.hidden||!checkAdminSession())return;
       clearTimeout(retryTimer);releaseSocket();
       const id=seq;
       try{ws=new WebSocket(wsUrl('/ws/app'));}catch{lose();return;}
@@ -187,7 +243,7 @@ export function useLiveFleet(){
       setFleet(disconnectedFleet);
     }
     function resume(){
-      if(stopped||document.hidden||!token)return;
+      if(stopped||document.hidden||!checkAdminSession())return;
       clearTimers();releaseSocket();lastSocket=0;retry=0;
       setFleet(disconnectedFleet);setError('Refreshing live readings…');
       void poll();connect();
@@ -215,7 +271,7 @@ export function useMachineCamera(plantId,machineId){
     let stopped=false,ws,retryTimer,expiry,url;
     const clear=()=>{clearTimeout(expiry);if(url)URL.revokeObjectURL(url);url=null;setFrame(null);};
     const connect=()=>{
-      if(stopped||!token)return;
+      if(stopped||!checkAdminSession())return;
       ws=new WebSocket(wsUrl('/ws/camera/'+pairPath(plantId,machineId)));
       ws.binaryType='blob';
       ws.onopen=()=>{if(!stopped)ws.send(JSON.stringify({token}));};
